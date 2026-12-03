@@ -71,7 +71,7 @@ Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi H
 - **Proyek Baru** dengan ukuran siap pakai: TikTok/Reels 1080×1920, YouTube 1920×1080, Kotak, atau Instagram 4:5. Ukuran lain bisa diketik sendiri.
 - Proyek **tersimpan otomatis**. Foto, video, dan lagu disalin ke folder proyek.
 - Untuk audio dan video ada **Volume** dan **Fade** masuk/keluar.
-- **Ekspor MP4** lewat tombol Ekspor atau dari terminal.
+- **Ekspor** lewat tombol Ekspor atau dari terminal. Tombol Ekspor membuka jendela pengaturan dulu, seperti Render di Remotion Studio. Pilihannya: jenis (video, gambar diam, atau audio saja), format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), nama file, rentang frame (bisa dari posisi playhead), kualitas (CRF atau bitrate), skala, tanpa suara, profil ProRes, pixel format, pengaturan GIF (ambil tiap n frame, jumlah putaran), dan jumlah render bersamaan. Pengaturan terakhir diingat per proyek.
 
 ![Proyek baru](docs/screens/07-proyek-baru.png)
 ![Ekspor](docs/screens/08-ekspor.png)
@@ -99,7 +99,7 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 2. Tambah layer dengan tombol **+**. Pilih layer, lalu atur di panel kanan. Lebar panel kanan dan tinggi timeline bisa diubah dengan menyeret garis pembatasnya.
 3. Pindahkan playhead, ubah nilai, lalu tekan ◆ untuk keyframe. Klik garis di antara dua ◆ untuk membuka kurva.
 4. Untuk gerakan kamera, tambah **Null**. Setiap Null untuk satu gerakan.
-5. Tekan **Ekspor**. Hasilnya ada di folder `ekspor`.
+5. Tekan **Ekspor**, atur pilihannya, lalu tekan **Mulai ekspor**. Hasilnya ada di folder `ekspor`.
 
 ### Tombol pintas
 
@@ -129,6 +129,8 @@ Ekspor dari terminal:
 ```bash
 cd app
 npm run ekspor -- <nama-folder-proyek>
+# dengan pengaturan, sama seperti jendela Ekspor:
+npm run ekspor -- <nama-folder-proyek> '{"codec":"gif","dari":0,"sampai":120,"tiapN":2,"skala":0.5}'
 ```
 
 ## Isi folder

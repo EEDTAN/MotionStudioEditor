@@ -18,7 +18,7 @@ export const saveProject = (slug: string, p: Project) => call<{ok: true}>('/api/
 export const createProject = (p: Project) => call<{slug: string}>('/api/proyek/baru', {method: 'POST', body: JSON.stringify(p)});
 /** Salin file pilihan ke folder media proyek; hasilnya path relatif untuk proyek.json. */
 export const uploadMedia = (slug: string, f: File) => call<{src: string}>(`/api/media${q(slug)}&nama=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
-export const startExport = (slug: string) => call<ExportJob>('/api/ekspor' + q(slug), {method: 'POST'});
+export const startExport = (slug: string, opsi: object = {}) => call<ExportJob>('/api/ekspor' + q(slug), {method: 'POST', body: JSON.stringify(opsi)});
 export const exportStatus = () => call<ExportJob>('/api/ekspor');
 export const openExportFolder = () => call('/api/buka-folder', {method: 'POST'});
 /** File adegan kode proyek: ["kode/film.tsx", ...] */

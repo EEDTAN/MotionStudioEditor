@@ -10,6 +10,7 @@ import {Icon, Logo} from './icons';
 import {kodeLoader} from './kode';
 import type {Seg} from './CurvePanel';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
+import {EksporDialog, type Ekspor} from './EksporDialog';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
 
@@ -270,13 +271,16 @@ export function App() {
 	}, [project, update]);
 
 	// ---------------- ekspor MP4 (Langkah 7)
-	const doExport = async () => {
+	// tombol Ekspor membuka jendela pengaturan dulu; ekspor mulai dari jendela itu
+	const [ekspor, setEkspor] = useState(false);
+	const doExport = () => { if (slug && exp?.state !== 'jalan') setEkspor(true); };
+	const mulaiEkspor = async (o: Ekspor) => {
 		if (!slug) return;
-		if (exp?.state === 'jalan') return;
+		setEkspor(false);
 		try {
 			await saveProject(slug, project);
 			setSaved(true);
-			setExp(await startExport(slug));
+			setExp(await startExport(slug, o));
 		} catch (e) { setExp({state: 'gagal', error: (e as Error).message}); }
 	};
 	useEffect(() => {
@@ -349,13 +353,13 @@ export function App() {
 			<div className="geser h" role="separator" aria-orientation="horizontal" aria-label="Seret untuk mengubah tinggi timeline" onPointerDown={geser('bawah')} />
 			<header className="menubar">
 				<div className="brand"><Logo />MotionStudioEditor</div>
-				<Menu name="Proyek" open={menu === 'Proyek'} setOpen={setMenu} items={[['Proyek Baru…', '', () => setDlg('baru')], ['Buka Proyek…', '', () => setDlg('buka')], ['Ukuran & Durasi…', '', () => setDlg('ubah')], ['Ekspor MP4', '', doExport], ['Buka folder ekspor', '', () => openExportFolder()]]} />
+				<Menu name="Proyek" open={menu === 'Proyek'} setOpen={setMenu} items={[['Proyek Baru…', '', () => setDlg('baru')], ['Buka Proyek…', '', () => setDlg('buka')], ['Ukuran & Durasi…', '', () => setDlg('ubah')], ['Ekspor…', '', doExport], ['Buka folder ekspor', '', () => openExportFolder()]]} />
 				<Menu name="Edit" open={menu === 'Edit'} setOpen={setMenu} items={[['Undo', 'Ctrl+Z', undo], ['Redo', 'Ctrl+Y', redo], ['Potong (belah dua)', 'S', () => doCut('belah')], ['Potong Kiri', '[', () => doCut('kiri')], ['Potong Kanan', ']', () => doCut('kanan')], ['Duplikat Layer', 'Ctrl+D', doDup], ['Hapus Layer', 'Delete', doDelete]]} />
 				<Menu name="Tambah Layer" open={menu === 'Tambah Layer'} setOpen={setMenu} items={SHEET.map(([t, n]): MenuItem => [n, '', () => doAdd(t)])} />
 				<Menu name="Tampilan" open={menu === 'Tampilan'} setOpen={setMenu}
 					items={[['Bingkai semua Null', showAllNull ? 'nyala' : 'mati', () => setShowAllNull((v) => !v)], ['Preview layar penuh', '', () => player.current?.requestFullscreen()]]} />
 				<div className="projname">Proyek: <b>{project.name}</b> · {project.width}×{project.height} · {project.fps} fps · {Math.round((DUR / project.fps) * 10) / 10} detik<span className="saved" role="status">{saved ? 'Tersimpan' : 'Menyimpan…'}</span></div>
-				<button className="btn-acc" onClick={doExport} disabled={exp?.state === 'jalan'}>{exp?.state === 'jalan' ? 'Mengekspor…' : 'Ekspor'}</button>
+				<button className="btn-acc" onClick={doExport} disabled={exp?.state === 'jalan'}>{exp?.state === 'jalan' ? 'Mengekspor…' : 'Ekspor…'}</button>
 			</header>
 
 			<section className="center" ref={center} aria-label="Preview">
@@ -432,10 +436,11 @@ export function App() {
 			<input ref={fileImg} type="file" accept="image/*,video/*" hidden onChange={onFile('gambar')} />
 			<input ref={fileAud} type="file" accept="audio/*" hidden onChange={onFile('audio')} />
 			{dlg && <ProjectDialog mode={dlg} project={project} slug={slug} onClose={() => setDlg(null)} onSubmit={(st) => submitDlg(st).catch((e) => toast('Gagal: ' + e.message))} onOpen={(s) => openSlug(s).catch((e) => toast('Gagal membuka: ' + e.message))} />}
+			{ekspor && slug && <EksporDialog project={project} slug={slug} frame={frame} onClose={() => setEkspor(false)} onStart={mulaiEkspor} />}
 			{exp && exp.state !== 'idle' && (
 				<div className="exportbox" role="status" aria-live="polite">
 					<div className="top">
-						<b>{exp.state === 'jalan' ? 'Mengekspor MP4…' : exp.state === 'selesai' ? 'Ekspor selesai' : 'Ekspor gagal'}</b>
+						<b>{exp.state === 'jalan' ? 'Mengekspor…' : exp.state === 'selesai' ? 'Ekspor selesai' : 'Ekspor gagal'}</b>
 						{exp.state !== 'jalan' && <button aria-label="Tutup" onClick={() => setExp(null)}>✕</button>}
 					</div>
 					{exp.state === 'jalan' && <><div className="bar2"><i style={{width: `${Math.round((exp.progress ?? 0) * 100)}%`}} /></div><p>{exp.stage} · {Math.round((exp.progress ?? 0) * 100)}%</p></>}

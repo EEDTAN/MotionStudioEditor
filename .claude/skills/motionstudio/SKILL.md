@@ -26,7 +26,7 @@ List projects: `ls proyek/`, or run `npm run ekspor` inside `app/` with no argum
 2. Change it and write it back as JSON with tab indentation.
 3. New layer ids are `"L" + (uid + 1)`. Increase `uid` for each new layer. Never reuse an id.
 4. The editor autosaves 0.3 s after every change made in it, and the last writer wins. If the user is editing the same project in the editor at that moment, ask them to pause first.
-5. Export: `cd app && npm run ekspor -- <slug>`. The result is `ekspor/<slug>.mp4`.
+5. Export: `cd app && npm run ekspor -- <slug> ['<settings JSON>']`. Without settings the result is `ekspor/<slug>.mp4` (H.264). Settings = the editor's Export window: `jenis` video|gambar|audio · `codec` h264|h265|vp9|prores|gif · `nama` · `dari`, `sampai` (frames) · `kualitas` crf|bitrate, `crf`, `bitrate` ("8M") · `skala` · `bisu` · `proRes` · `tiapN`, `loop` (GIF, null = forever) · `frameDiam`, `formatDiam` png|jpeg · `formatAudio` mp3|wav|aac · `bersamaan` (default 4) · `formatFrame` jpeg|png · `jpegKualitas` · `pixel`. In the editor the Ekspor button opens that window first; it never exports straight away.
 6. Check a frame of the result:
    `app/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe -v error -y -ss 1.0 -i ekspor/<slug>.mp4 -frames:v 1 frame.png`, then look at it.
    To check audio, decode it to a `.wav` file and read that file. On Windows, piping ffmpeg's stdout can wrongly look silent.
@@ -127,6 +127,7 @@ Never write `ease.r`. The editor sets it only when a layer is cut.
 
 ### Camera: one Null per movement
 
+- **Keyframes are chained on EVERY layer and setting** (not only 3D layers): one ◆ where the first movement starts, then one ◆ at the end of each further movement. Never a new start ◆ after a pause; the pause is shaped by the curve. A value that never changes = fixed value, no ◆. `alat/kunci.py` `rantai_layer(l)` turns any dense ◆ (e.g. from an old baked film) into chained ◆.
 - Every camera movement is its own Null layer, chained in order: Gerak 1 → Gerak 2 → Gerak 3. The parent of each next Null is the previous Null.
 - Content layers use the last Null of the chain as their parent.
 - Name the Nulls `"Gerak N · <what it does>"`.

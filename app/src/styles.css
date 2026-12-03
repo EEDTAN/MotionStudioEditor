@@ -303,3 +303,22 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isifolder.kini > summary { color: var(--acc); }
 .isi .letak button { font-size: 11px; padding: 2px 7px; border-radius: 6px; color: var(--dim); background: #202233; }
 .isi .letak button:hover { color: var(--text); border-color: var(--acc); }
+
+/* jendela Ekspor (seperti Render di Remotion Studio) */
+.dlg.ekspor { width: 640px; }
+.ekjenis { display: flex; gap: 4px; margin-bottom: 12px; }
+.ekjenis button { flex: 1; }
+.ekjenis button[aria-selected=true] { border-color: var(--acc); background: var(--acc-soft); color: var(--acc); }
+.ekbody { display: grid; grid-template-columns: 120px 1fr; gap: 14px; min-height: 300px; }
+.ekbody nav { display: grid; align-content: start; gap: 4px; border-right: 1px solid var(--line); padding-right: 10px; }
+.ekbody nav button { text-align: left; background: transparent !important; border-color: transparent; }
+.ekbody nav button[aria-current=true] { background: var(--acc-soft) !important; color: var(--acc); }
+.ekisi .rowp { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ekisi .rowp label small { display: block; color: var(--dim); font-size: 11px; }
+.ekisi .rowp input, .ekisi .rowp select { width: 100%; }
+.ekisi .rowc { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.ekname { display: flex; align-items: center; gap: 4px; }
+.ekname span { color: var(--dim); }
+.ekbtn { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px 180px; }
+.ekbtn button { font-size: 12px; padding: 4px 8px; }
+.ekout { margin-right: auto; color: var(--dim); align-self: center; font-size: 11px; word-break: break-all; }

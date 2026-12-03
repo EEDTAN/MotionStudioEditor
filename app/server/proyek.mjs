@@ -92,10 +92,18 @@ const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d)
 
 // ---------------------------------------------------------------- ekspor MP4 (Langkah 7)
 let job = {state: 'idle'};
-/** Render proyek jadi MP4 di D:\MotionStudioEditor\ekspor\<nama>.mp4 dengan Remotion. */
-export async function exportProject(slug, onProgress = () => {}) {
+const EXT = {h264: 'mp4', h265: 'mp4', vp9: 'webm', prores: 'mov', gif: 'gif', mp3: 'mp3', wav: 'wav', aac: 'aac', png: 'png', jpeg: 'jpg'};
+const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrate
+
+/**
+ * Render proyek dengan Remotion ke D:\MotionStudioEditor\ekspor\<nama>.<ext>. Pengaturan `o` (jendela Ekspor, semua boleh kosong):
+ * jenis video | gambar | audio · codec h264 | h265 | vp9 | prores | gif · nama · dari, sampai (frame) · kualitas crf | bitrate,
+ * crf, bitrate ('8M') · skala · bisu · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
+ * formatAudio mp3 | wav | aac · bersamaan · formatFrame jpeg | png · jpegKualitas · pixel.
+ */
+export async function exportProject(slug, onProgress = () => {}, o = {}) {
 	const {bundle} = await import('@remotion/bundler');
-	const {renderMedia, selectComposition, ensureBrowser} = await import('@remotion/renderer');
+	const {renderMedia, renderStill, selectComposition, ensureBrowser} = await import('@remotion/renderer');
 	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
 	onProgress('Menyiapkan browser render', 0);
 	await ensureBrowser();
@@ -115,10 +123,30 @@ export async function exportProject(slug, onProgress = () => {}) {
 	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur)
 	const chromiumOptions = {gl: 'angle'};
 	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions});
-	const out = path.join(EKSPOR, slug + '.mp4');
+	const jenis = o.jenis ?? 'video';
+	const codec = jenis === 'gambar' ? (o.formatDiam ?? 'png') : jenis === 'audio' ? (o.formatAudio ?? 'mp3') : (o.codec ?? 'h264');
+	const nama = path.basename(String(o.nama ?? '')).replace(/[<>:"|?*]/g, '_').trim() || slug;
+	const out = path.join(EKSPOR, nama + '.' + EXT[codec]);
+	const skala = o.skala > 0 ? o.skala : 1;
+	if (jenis === 'gambar') {
+		onProgress('Merender gambar', 0.5);
+		await renderStill({composition, serveUrl, inputProps, chromiumOptions, frame: o.frameDiam ?? 0, output: out, overwrite: true,
+			imageFormat: codec, scale: skala, ...(codec === 'jpeg' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {})});
+		return out;
+	}
+	const video = jenis === 'video', gif = codec === 'gif';
+	const akhir = composition.durationInFrames - 1, dari = Math.max(0, o.dari ?? 0), sampai = Math.min(akhir, o.sampai ?? akhir);
 	await renderMedia({
-		// concurrency 4: adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
-		composition, serveUrl, inputProps, chromiumOptions, concurrency: 4, codec: 'h264', outputLocation: out, overwrite: true,
+		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
+		composition, serveUrl, inputProps, chromiumOptions, concurrency: o.bersamaan ?? 4, codec, outputLocation: out, overwrite: true,
+		...(dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {}),
+		...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
+		...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
+		...(video && !gif && o.pixel ? {pixelFormat: o.pixel} : {}),
+		...(CRF.has(codec) && o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
+		...(CRF.has(codec) && o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {}),
+		...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
+		...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
 		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
 	});
 	return out;
@@ -197,8 +225,9 @@ export function proyekPlugin() {
 						}
 						case 'POST /api/ekspor': {
 							if (job.state === 'jalan') return json({error: 'Masih ada ekspor yang berjalan'}, 409);
+							const opsi = JSON.parse((await body(req)).toString('utf8') || '{}');
 							job = {state: 'jalan', slug, stage: 'Mulai', progress: 0};
-							exportProject(slug, (stage, progress) => Object.assign(job, {stage, progress}))
+							exportProject(slug, (stage, progress) => Object.assign(job, {stage, progress}), opsi)
 								.then((out) => { job = {state: 'selesai', slug, out, progress: 1}; })
 								.catch((e) => { job = {state: 'gagal', slug, error: String(e?.message ?? e)}; });
 							return json(job);
