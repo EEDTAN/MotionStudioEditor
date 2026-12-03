@@ -292,5 +292,14 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isi .fotobtn { display: flex; gap: 6px; margin: 6px 0 2px; }
 .isi .btnlike { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; cursor: pointer; }
 .isi .letak { display: flex; flex-wrap: wrap; gap: 4px; }
+.isi .isirow.foto > .letak { grid-column: 2; }
+.isi .isirow i { font-style: normal; font-size: 10px; color: var(--dim); background: #202233; border-radius: 4px; padding: 1px 5px; margin-right: 6px; }
+.isi .isirow { padding: 6px; border-radius: 8px; border: 1px solid transparent; }
+/* isi yang sedang tampil di playhead */
+.isi .isirow.kini { border-color: var(--acc); background: #1d2030; }
+.isifolder { border-top: 1px solid var(--line); }
+.isifolder > summary { cursor: pointer; padding: 8px 2px; font-weight: 600; }
+.isifolder > summary small { color: var(--dim); font-weight: 400; }
+.isifolder.kini > summary { color: var(--acc); }
 .isi .letak button { font-size: 11px; padding: 2px 7px; border-radius: 6px; color: var(--dim); background: #202233; }
 .isi .letak button:hover { color: var(--text); border-color: var(--acc); }

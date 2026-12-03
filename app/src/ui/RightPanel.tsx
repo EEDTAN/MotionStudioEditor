@@ -350,7 +350,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 					<button key={k} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
 				))}
 				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Efek, warna dan opasitas diatur di layer isinya.</p>}
-				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} update={update} seek={seek} />}
+				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} />}
 			</div>
 		);
 
