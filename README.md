@@ -62,6 +62,7 @@ Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi H
 - `staticFile('foto.jpg')` mengambil file dari folder proyek itu sendiri.
 - Paket Remotion yang sudah terpasang: effects, google-fonts, layout-utils, media, motion-blur, noise, paths, shapes, dan zod.
 - Proyek Remotion yang sudah ada juga bisa dimasukkan, bahkan dipecah supaya setiap elemennya (panel, foto, teks) jadi layer sendiri dengan keyframe yang bisa diedit, dan kameranya jadi Null. Isi setiap elemen juga bisa dibongkar jadi folder berisi layer Bentuk, Teks, dan Gambar biasa, dengan ◆ kamera di titik-titik yang sama dengan kodenya. Caranya ada di skill `motionstudio`.
+- **Satu layer kode per adegan, dengan panel Isi Adegan.** Film kode bisa dimasukkan sebagai satu layer per adegan, sementara kameranya tetap rantai Null yang bisa diedit. Timeline jadi rapi dan preview lancar. Kalau proyek punya `kode/isi.json`, memilih layer adegan menampilkan panel **Isi Adegan** di kanan: teks cerita, baris lirik, dan foto film bisa diganti langsung. Setiap isi ada keterangan letaknya (elemen dan detik), dan kalau diklik, playhead lompat ke saat isi itu tampil. Hal lain diubah lewat terminal. Contohnya ada di `proyek/film-ios-adegan`.
 - Grup bisa diberi **Ruang 3D sendiri** (untuk dunia dengan kamera Null sendiri), dan adegan kode bisa **membungkus layer di bawahnya** untuk efek seluruh layar seperti lensa.
 - Adegan yang memakai `HtmlInCanvas` atau motion blur butuh Chrome/Edge versi 149 ke atas dengan `edge://flags/#canvas-draw-element` dinyalakan supaya tampil di preview. Ekspor MP4 tetap jalan tanpa pengaturan itu.
 
@@ -94,7 +95,7 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 ## Cara memakai
 
 1. **Proyek → Proyek Baru…**: beri nama, pilih ukuran, FPS, dan durasi.
-2. Tambah layer dengan tombol **+**. Pilih layer, lalu atur di panel kanan.
+2. Tambah layer dengan tombol **+**. Pilih layer, lalu atur di panel kanan. Lebar panel kanan dan tinggi timeline bisa diubah dengan menyeret garis pembatasnya.
 3. Pindahkan playhead, ubah nilai, lalu tekan ◆ untuk keyframe. Klik garis di antara dua ◆ untuk membuka kurva.
 4. Untuk gerakan kamera, tambah **Null**. Setiap Null untuk satu gerakan.
 5. Tekan **Ekspor**. Hasilnya ada di folder `ekspor`.

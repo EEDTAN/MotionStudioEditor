@@ -182,6 +182,17 @@ Bringing in an existing Remotion project (the editor never changes the original 
 3. Give `proyek.json` the composition's width, height, fps and duration.
 4. Add one code layer per scene. Each layer uses the same `src`, with `start`/`end` set to the scene's frames and `offset` equal to `start`. Name each layer after what the scene shows.
 
+### A code film as one layer per scene, with the Isi Adegan panel (preferred)
+
+One layer per element (below) gives hundreds of layers, which lag and crowd the timeline. Prefer this: each camera world becomes ONE code layer, the camera stays an editable Null chain, and texts and photos are edited in the right panel.
+1. Give the film's `World` component a no-camera mode (a context holding the world name): it draws only that world, without camera or background, inside `<div style="position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d">`. The world origin is then the centre of the code layer. Elements keep their own 3D transforms, and the camera context still feeds distance fades.
+2. Per world: a `ruang3d` grup (camera roll = Rotasi, head turns = Flip 3D with the pivot at the eye, z = focal length) → Null chain "Gerak N" (x/y/z) → one code layer `{"src": "kode/adegan.tsx", "props": {"dunia": "<name>"}, "w": 1080, "h": 1080, "offset": start}`. Keep the layer at opacity 100, radius 0 and blend normal, or the browser flattens its 3D.
+3. Parts that are not one world stay separate code layers: transitions (a window showing another scene), a tilted map with its own camera, plus background Bentuk layers and the Layer Efek lens.
+4. Editable content: the scene components wrap one provider that takes `cerita` (story texts by key), `lirik` (lines), and `ganti` (`{"photos/p1.jpg": "media/new.jpg"}`). Every image goes through one `gambar(path)` helper (staticFile with the replacement map).
+5. `kode/isi.json` = `{"pakai": [code files that take these props], "teks": [{kunci, nama, asli, letak: [{elemen, adegan, f}]}], "lirik": [{asli, letak}], "foto": [{file, letak}]}`. The editor shows it as the **Isi Adegan** panel for code layers whose `src` is in `pakai`, and writes edits to the props of ALL those layers. Build `letak` by rendering the film once with an invisible marker on each text (and reading `img` src) and logging the nearest element name per frame. Do not guess it.
+
+Worked example: `proyek/film-ios-adegan/`. `alat/jadikan_adegan.py` builds `proyek.json` from `alat/dasar.json`. `alat/pindai_isi.mjs` + `alat/buat_isi.py` build `kode/isi.json`. 61 layers instead of 814, and the preview plays at about 57 fps.
+
 ### Making a code film editable, one layer per element
 
 A whole film as one code layer is not editable. Split it so every element (panel, photo, bubble, lyric line, icon) is its own layer:

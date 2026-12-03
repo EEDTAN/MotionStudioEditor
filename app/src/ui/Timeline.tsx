@@ -211,7 +211,8 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		const kids = childrenCached(project, l.id).length, open = isOpen(l);
 		left.push(
 			<div key={l.id} className={'lrow' + (s ? ' sel' : '')} onDoubleClick={() => l.type === 'grup' && kids && setRoot(l.id)}>
-				<span className="ind" style={{width: d * 10}} />
+				{/* rantai Null panjang: indentasi makin rapat supaya nama layer tetap terbaca */}
+				<span className="ind" style={{width: Math.min(d, 3) * 10 + Math.max(0, d - 3) * 3}} />
 				{kids ? (
 					<button className="ib fold" aria-expanded={open} title={open ? 'Tutup folder' : 'Buka folder'} aria-label={(open ? 'Tutup ' : 'Buka ') + l.name}
 						onClick={() => setFold((f) => ({...f, [l.id]: !open}))}>{open ? '▾' : '▸'}</button>

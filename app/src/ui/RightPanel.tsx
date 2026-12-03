@@ -5,12 +5,13 @@ import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Pro
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
+import {IsiAdegan} from './IsiAdegan';
 import {Jog} from './Jog';
 import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
 type Update = (m: (p: Project) => void, undoable?: boolean) => void;
-type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void};
+type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void; seek: (f: number) => void};
 type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
 type ToolKey = 'move' | 'rotate' | 'scale' | 'skew' | 'depth';
 
@@ -117,7 +118,7 @@ const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; n
 const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity], w: [0, Infinity], h: [0, Infinity]};
 let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
-export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
+export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast, seek}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
@@ -347,6 +348,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 					<button key={k} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
 				))}
 				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Flip, efek, warna dan opasitas diatur di layer isinya.</p>}
+				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} update={update} seek={seek} />}
 			</div>
 		);
 

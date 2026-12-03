@@ -43,6 +43,15 @@ export function App() {
 	const [slug, setSlug] = useState<string | null>(null);
 	const [saved, setSaved] = useState(true);
 	const [dlg, setDlg] = useState<DialogMode | null>(null);
+	// lebar panel kanan dan tinggi timeline: diseret dari garis pembatasnya, diingat untuk dibuka lagi
+	const [tata, setTata] = useState<{kanan: number; bawah: number}>(() => ({kanan: 460, bawah: 260, ...JSON.parse(localStorage.getItem('tata') ?? '{}')}));
+	useEffect(() => localStorage.setItem('tata', JSON.stringify(tata)), [tata]);
+	const geser = (k: 'kanan' | 'bawah') => (e: React.PointerEvent<HTMLDivElement>) => {
+		const el = e.currentTarget, a = k === 'kanan' ? e.clientX : e.clientY, v0 = tata[k];
+		const [lo, hi] = k === 'kanan' ? [320, window.innerWidth - 420] : [150, window.innerHeight - 260];
+		el.classList.add('on');
+		dragWin((m) => setTata((t) => ({...t, [k]: Math.round(Math.max(lo, Math.min(hi, v0 - ((k === 'kanan' ? m.clientX : m.clientY) - a))))})), () => el.classList.remove('on'));
+	};
 	const [exp, setExp] = useState<ExportJob | null>(null);
 	const skipSave = useRef(true); // perubahan yang datang dari file (buka / diubah dari luar) tidak perlu ditulis balik
 	const [menu, setMenu] = useState<string | null>(null);
@@ -298,7 +307,9 @@ export function App() {
 	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode};
 
 	return (
-		<div className="app">
+		<div className="app" style={{'--kanan': tata.kanan + 'px', '--bawah': tata.bawah + 'px'} as React.CSSProperties}>
+			<div className="geser v" role="separator" aria-orientation="vertical" aria-label="Seret untuk mengubah lebar panel kanan" onPointerDown={geser('kanan')} />
+			<div className="geser h" role="separator" aria-orientation="horizontal" aria-label="Seret untuk mengubah tinggi timeline" onPointerDown={geser('bawah')} />
 			<header className="menubar">
 				<div className="brand"><Logo />MotionStudioEditor</div>
 				<Menu name="Proyek" open={menu === 'Proyek'} setOpen={setMenu} items={[['Proyek Baru…', '', () => setDlg('baru')], ['Buka Proyek…', '', () => setDlg('buka')], ['Ukuran & Durasi…', '', () => setDlg('ubah')], ['Ekspor MP4', '', doExport], ['Buka folder ekspor', '', () => openExportFolder()]]} />
@@ -330,7 +341,7 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} seek={seek} />
 
 			<Timeline
 				project={project}
