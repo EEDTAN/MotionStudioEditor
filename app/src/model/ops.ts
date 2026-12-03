@@ -1,0 +1,217 @@
+/**
+ * Operasi layer (Langkah 2). Semua fungsi mengubah proyek yang diberikan (salinan dari store.update)
+ * dan sama perilakunya dengan mockup yang disetujui.
+ */
+import {E, type Ease} from './ease';
+import {allKeyFrames, children, isNull, spanOf, valueAt, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
+
+export const byId = (p: Project, id: string | null) => p.layers.find((l) => l.id === id);
+const key = (f: number, v: number, e: Ease = E()): Key => ({f, v, ease: structuredClone(e)});
+
+export const newLayer = (p: Project, o: Partial<Layer> & Pick<Layer, 'type' | 'name'>): Layer => ({
+	id: 'L' + ++p.uid, parent: null, w: 0, h: 0, base: {}, keys: {}, fill: '#ffffff', text: '', fontSize: 64, radius: 0,
+	border: {w: 0, color: '#ffffff'}, shadow: {on: false, blur: 30, dist: 12}, effects: [], blend: 'normal', visible: true, locked: false,
+	start: 0, end: p.duration - 1, ...o,
+});
+
+/** Null paling ujung di rantai gerakan kamera (Gerak 1 → 2 → 3 …). */
+export const chainEnd = (p: Project) => {
+	let n = p.layers.find((l) => isNull(l) && !isNull(byId(p, l.parent)));
+	while (n) {
+		const next = children(p, n.id).find(isNull);
+		if (!next) break;
+		n = next;
+	}
+	return n ?? null;
+};
+
+/** Ubah nilai di frame f: kalau properti punya keyframe, ◆ di frame itu dibuat/diubah; kalau tidak, nilai dasarnya. */
+export const setValue = (l: Layer, prop: Prop, v: number, f: number) => {
+	const k = l.keys[prop];
+	if (k?.length) {
+		const at = k.find((kk) => kk.f === f);
+		if (at) at.v = v;
+		else { k.push(key(f, v)); k.sort((a, b) => a.f - b.f); }
+	} else l.base[prop] = v;
+};
+
+const LABEL: Record<Exclude<LayerType, 'null'>, string> = {bentuk: 'Bentuk', teks: 'Teks', gambar: 'Gambar', audio: 'Audio', grup: 'Grup'};
+
+/** Tambah layer. Null baru masuk di ujung rantai kamera dan mengambil alih layer yang tadinya ikut ujung rantai. */
+export function addLayer(p: Project, type: LayerType, frame: number, extra: {name?: string; src?: string; video?: boolean} = {}) {
+	const end = chainEnd(p);
+	let l: Layer;
+	if (type === 'null') {
+		const n = p.layers.filter(isNull).length + 1;
+		l = newLayer(p, {type, name: `Gerak ${n} · Gerakan baru`, parent: end?.id ?? null, start: frame, end: Math.min(p.duration - 1, frame + 30)});
+		const movers = end ? children(p, end.id) : p.layers.filter((x) => !x.parent && x.type !== 'audio' && !isNull(x));
+		for (const c of movers) c.parent = l.id;
+		p.layers.splice(end ? p.layers.indexOf(end) + 1 : 0, 0, l);
+		return l;
+	}
+	const pre = LABEL[type] + ' ';
+	const used = p.layers.filter((x) => x.name.startsWith(pre)).map((x) => Number(x.name.slice(pre.length))).filter(Number.isInteger);
+	const name = extra.name ?? `${LABEL[type]} ${Math.max(0, ...used) + 1}`;
+	const base = {x: 0, y: 0, z: 100};
+	if (type === 'bentuk') l = newLayer(p, {type, name, w: 260, h: 260, radius: 24, fill: '#3fc6b4', base});
+	else if (type === 'teks') l = newLayer(p, {type, name, text: name, fontSize: 72, w: 520, h: 110, base});
+	else if (type === 'grup') l = newLayer(p, {type, name});
+	else if (type === 'gambar') l = newLayer(p, {type, name, src: extra.src, video: extra.video, w: 600, h: 600, base});
+	else l = newLayer(p, {type, name, src: extra.src});
+	if (type !== 'audio') l.parent = end?.id ?? null;
+	const first = p.layers.findIndex((x) => x.parent === l.parent);
+	p.layers.splice(first < 0 ? p.layers.length : first, 0, l);
+	return l;
+}
+
+/** Hapus layer; anak-anaknya pindah ke induk layer itu supaya tidak ikut hilang. */
+export function removeLayer(p: Project, id: string) {
+	const l = byId(p, id)!;
+	for (const c of children(p, id)) c.parent = l.parent;
+	p.layers = p.layers.filter((x) => x.id !== id);
+}
+
+export function dupLayer(p: Project, id: string) {
+	const l = byId(p, id)!;
+	const c = structuredClone(l);
+	c.id = 'L' + ++p.uid;
+	c.name = l.name + ' (salinan)';
+	p.layers.splice(p.layers.indexOf(l), 0, c);
+	return c;
+}
+
+/** Ubah urutan di antara saudara (n = naik/turun berapa baris). */
+export function reorder(p: Project, id: string, n: number) {
+	const l = byId(p, id)!;
+	const sib = children(p, l.parent);
+	const i = sib.indexOf(l), j = Math.max(0, Math.min(sib.length - 1, i + n));
+	if (i === j) return false;
+	const other = sib[j];
+	p.layers.splice(p.layers.indexOf(l), 1);
+	const at = p.layers.indexOf(other);
+	p.layers.splice(n > 0 ? at + 1 : at, 0, l);
+	return true;
+}
+
+/** Belah daftar keyframe di frame f. Ruas yang terbelah memakai potongan kurva aslinya, jadi gerakannya tetap sama persis. */
+function splitKeys(k: Key[], f: number, v: number) {
+	const at = k.find((kk) => kk.f === f);
+	const pi = k.findIndex((kk, j) => kk.f < f && k[j + 1] && k[j + 1].f > f);
+	const before = structuredClone(k.filter((kk) => kk.f < f)), after = structuredClone(k.filter((kk) => kk.f > f));
+	let ez = at ? structuredClone(at.ease) : E();
+	if (pi >= 0) {
+		const a = k[pi], b = k[pi + 1], [r0, r1] = a.ease.r ?? [0, 1], tc = r0 + ((r1 - r0) * (f - a.f)) / (b.f - a.f);
+		before[before.length - 1].ease.r = [r0, tc];
+		ez = {...structuredClone(a.ease), r: [tc, r1]};
+	}
+	return {left: [...before, key(f, v, ez)], right: [key(f, v, ez), ...after], hasAfter: after.length > 0};
+}
+/** Nilai Null dibuat relatif dari titik potong: bagian setelahnya mulai dari posisi diam (0, skala 100). */
+const relKeys = (prop: Prop, v: number, ks: Key[]) => ks.map((kk) => ({...kk, v: prop === 'scale' ? (v ? (kk.v / v) * 100 : 100) : kk.v - v}));
+const propsOf = (l: Layer) => Object.keys(l.keys) as Prop[];
+
+export type CutMode = 'belah' | 'kiri' | 'kanan';
+/** Bisa dipotong di frame ini? (playhead harus di dalam batang) */
+export function canCut(l: Layer, frame: number, mode: CutMode) {
+	const [s, e] = spanOf(l);
+	if (isNull(l)) return frame > s && frame < e;
+	if (mode === 'kanan') return frame >= s && frame < e;
+	return frame > s && frame <= e;
+}
+
+/** Potong (belah dua) di playhead. Null: bagian kedua jadi Null baru di rantai, nilainya relatif dari titik potong. Mengembalikan layer bagian kedua. */
+export function cutLayer(p: Project, id: string, frame: number) {
+	const A = byId(p, id)!, B = structuredClone(A);
+	B.id = 'L' + ++p.uid;
+	const base = A.name.replace(/ \(\d\)$/, '');
+	A.name = base + ' (1)';
+	B.name = base + ' (2)';
+	for (const prop of propsOf(A)) {
+		const v = valueAt(A, prop, frame), sp = splitKeys(A.keys[prop]!, frame, v);
+		A.keys[prop] = sp.left;
+		if (!isNull(A)) B.keys[prop] = sp.right;
+		else if (sp.hasAfter) B.keys[prop] = relKeys(prop, v, sp.right);
+		else delete B.keys[prop];
+	}
+	if (isNull(A)) {
+		B.base = {};
+		for (const c of children(p, A.id)) c.parent = B.id;
+		B.parent = A.id;
+		p.layers.splice(p.layers.indexOf(A) + 1, 0, B);
+	} else {
+		const end = A.end;
+		B.offset = (A.offset ?? 0) + frame - A.start; // audio/video bagian kedua lanjut dari titik potong
+		A.end = frame - 1;
+		B.start = frame;
+		B.end = end;
+		p.layers.splice(p.layers.indexOf(A), 0, B);
+	}
+	return B;
+}
+
+/** Potong Kiri: buang bagian kiri playhead. Null: sisa gerakannya mulai dari posisi diam (kamera tidak melompat). */
+export function cutLeft(p: Project, id: string, frame: number) {
+	const l = byId(p, id)!;
+	if (!isNull(l)) { l.offset = (l.offset ?? 0) + frame - l.start; l.start = frame; return; }
+	for (const prop of propsOf(l)) {
+		const v = valueAt(l, prop, frame), sp = splitKeys(l.keys[prop]!, frame, v);
+		if (sp.hasAfter) l.keys[prop] = relKeys(prop, v, sp.right);
+		else { delete l.keys[prop]; delete l.base[prop]; }
+	}
+}
+
+/** Potong Kanan: buang bagian kanan playhead. Null: gerakan berhenti di playhead dan kamera diam di posisi itu. */
+export function cutRight(p: Project, id: string, frame: number) {
+	const l = byId(p, id)!;
+	if (!isNull(l)) { l.end = frame; return; }
+	for (const prop of propsOf(l)) l.keys[prop] = splitKeys(l.keys[prop]!, frame, valueAt(l, prop, frame)).left;
+}
+
+/**
+ * Seret batang di timeline, dihitung dari keadaan awal seretan (orig) supaya hasilnya tidak menumpuk.
+ * mode 'geser' = pindah waktu; 'l'/'r' = trim. Null yang di-trim: semua ◆ diregangkan/dimampatkan proporsional.
+ */
+export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: number) {
+	const l = byId(p, orig.id)!, DUR = p.duration;
+	const [a0, b0] = spanOf(orig);
+	if (mode === 'geser') {
+		const dd = Math.max(-a0, Math.min(DUR - 1 - b0, d));
+		for (const [prop, ks] of Object.entries(orig.keys)) l.keys[prop as Prop] = ks!.map((kk) => ({...structuredClone(kk), f: kk.f + dd}));
+		l.start = orig.start + dd;
+		l.end = orig.end + dd;
+		return;
+	}
+	if (isNull(orig) && allKeyFrames(orig).length) {
+		const minLen = Math.max(1, allKeyFrames(orig).length - 1);
+		const na = mode === 'l' ? Math.max(0, Math.min(b0 - minLen, a0 + d)) : a0;
+		const nb = mode === 'r' ? Math.min(DUR - 1, Math.max(a0 + minLen, b0 + d)) : b0;
+		for (const [prop, ks] of Object.entries(orig.keys)) {
+			let prev = -1;
+			l.keys[prop as Prop] = ks!.map((kk) => {
+				let f = Math.round(na + ((kk.f - a0) * (nb - na)) / (b0 - a0));
+				if (f <= prev) f = prev + 1;
+				prev = f;
+				return {...structuredClone(kk), f};
+			});
+		}
+	} else if (mode === 'l') {
+		// audio/video tidak bisa ditarik lebih awal dari awal file-nya
+		l.start = Math.max(0, orig.src ? orig.start - (orig.offset ?? 0) : 0, Math.min(orig.end - 1, orig.start + d));
+		l.offset = Math.max(0, (orig.offset ?? 0) + l.start - orig.start);
+	}
+	else l.end = Math.min(DUR - 1, Math.max(orig.start + 1, orig.end + d));
+}
+
+/** Tombol ◆: pasang keyframe di frame ini, atau lepas kalau sudah ada (nilai terakhir jadi nilai dasar). */
+export function toggleKey(l: Layer, prop: Prop, f: number) {
+	const k = (l.keys[prop] ||= []);
+	const i = k.findIndex((kk) => kk.f === f);
+	if (i >= 0) {
+		const v = valueAt(l, prop, f);
+		k.splice(i, 1);
+		if (!k.length) { delete l.keys[prop]; l.base[prop] = v; }
+	} else {
+		k.push(key(f, valueAt(l, prop, f)));
+		k.sort((a, b) => a.f - b.f);
+	}
+}

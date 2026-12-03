@@ -1,0 +1,309 @@
+import {useRef, useState} from 'react';
+import {setValue, toggleKey} from '../model/ops';
+import {BLENDS, FX, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
+import {CurvePanel, NumField, type Seg} from './CurvePanel';
+import {FontPicker} from './FontPicker';
+import {Icon, type IconName} from './icons';
+import {dragWin} from './Timeline';
+
+type Update = (m: (p: Project) => void, undoable?: boolean) => void;
+type Props = {project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void};
+type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
+type ToolKey = 'move' | 'rotate' | 'scale' | 'skew' | 'depth';
+
+const descendants = (p: Project, id: string): string[] => p.layers.filter((l) => l.parent === id).flatMap((c) => [c.id, ...descendants(p, c.id)]);
+const round = (v: number) => Math.round(v * 100) / 100;
+
+const PANELS: [PanelKey, IconName, string][] = [
+	['move', 'move', 'Pindah & Transformasi'],
+	['color', 'color', 'Warna & Isi'],
+	['border', 'border', 'Border & Bayangan'],
+	['fx', 'fx', 'Efek'],
+	['blend', 'blend', 'Blending & Opasitas'],
+	['mask', 'mask', 'Mask'],
+	['audio', 'audio', 'Suara'],
+];
+
+/** Alat di panel Pindah. Null (gerakan kamera) tidak punya Miring dan Flip 3D: itu diatur di layer isinya. */
+const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; noNull?: boolean; drag: (dx: number, dy: number, n: boolean) => Partial<Record<Prop, number>>}> = {
+	move: {name: 'Geser', props: ['x', 'y'], drag: (dx, dy) => ({x: dx * 2, y: dy * 2})},
+	rotate: {name: 'Putar', props: ['rot', 'rx', 'ry'], nullProps: ['rot'], drag: (dx, dy, n) => (n ? {rot: dx * 0.4} : {rot: dx * 0.4, rx: -dy * 0.3})},
+	scale: {name: 'Skala', props: ['scale'], drag: (dx) => ({scale: dx * 0.5})},
+	skew: {name: 'Miring', props: ['skx', 'sky'], noNull: true, drag: (dx, dy) => ({skx: dx * 0.3, sky: dy * 0.3})},
+	depth: {name: 'Kedalaman', props: ['z'], drag: (_dx, dy) => ({z: -dy * 3})},
+};
+let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
+
+export function RightPanel({project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
+	const [panel, setPanel] = useState<PanelKey | null>(null);
+	const [tool, setToolState] = useState<ToolKey>(lastTool);
+	const [fxPicker, setFxPicker] = useState(false);
+	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
+	const dot = useRef<HTMLDivElement>(null);
+	const l = project.layers.find((x) => x.id === selId);
+	if (!l)
+		return (
+			<aside className="right" aria-label="Pengaturan layer">
+				<div className="empty">Belum ada layer yang dipilih.<br />Klik batang layer di timeline atau klik elemennya di preview.</div>
+			</aside>
+		);
+	const id = l.id, lock = l.locked;
+	const edit = (m: (x: Layer) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === id)!), undoable);
+	const live = (m: (x: Layer) => void) => { edit(m, armed.current); armed.current = false; };
+	const arm = () => { armed.current = true; };
+	const setTool = (t: ToolKey) => { lastTool = t; setToolState(t); };
+	const parents = project.layers.filter((p) => (isNull(p) || p.type === 'grup') && p.id !== l.id && !descendants(project, l.id).includes(p.id));
+	const list = isNull(l) ? [PANELS[0]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
+	const ease = seg?.id === l.id;
+	const open = ease ? null : panel && list.some(([k]) => k === panel) ? panel : null;
+
+	/** kotak nilai + tombol ◆ untuk satu properti */
+	const valBox = (p: Prop) => {
+		const k = l.keys[p] ?? [], on = k.some((kk) => kk.f === frame);
+		return (
+			<div className="vb" key={p}>
+				<NumField label={PROPS[p][0]} value={valueAt(l, p, frame)} disabled={lock} onCommit={(v) => edit((x) => setValue(x, p, v, frame))} />
+				<div className="lab">
+					<button className={'kf' + (on ? ' on' : k.length ? ' has' : '')} title="Tambah/hapus keyframe di frame ini" aria-label={'Keyframe ' + PROPS[p][0]} aria-pressed={on} disabled={lock}
+						onClick={() => edit((x) => toggleKey(x, p, frame))}>{on || k.length ? '◆' : '◇'}</button>
+					{PROPS[p][0]}
+				</div>
+			</div>
+		);
+	};
+
+	/** volume + fade: layer audio dan video */
+	const sound = (
+		<div>
+			<div className="rowp"><label>Volume (%)</label><NumField label="Volume" value={l.volume ?? 100} min={0} max={400} onCommit={(v) => edit((x) => { x.volume = v; })} /></div>
+			<div className="rowp"><label>Fade masuk (detik)</label><NumField label="Fade masuk" value={l.fadeIn ?? 0} min={0} onCommit={(v) => edit((x) => { x.fadeIn = v; })} /></div>
+			<div className="rowp"><label>Fade keluar (detik)</label><NumField label="Fade keluar" value={l.fadeOut ?? 0} min={0} onCommit={(v) => edit((x) => { x.fadeOut = v; })} /></div>
+			<p className="note">100% = volume asli (0 = tanpa suara). Fade membuat suara naik pelan di awal batang dan turun pelan di akhir batang. Kalau batangnya dipotong, bagian kedua melanjutkan lagu dari titik potong.</p>
+		</div>
+	);
+
+	let body: React.ReactNode, title = '';
+	if (ease) {
+		title = 'Kurva Gerak';
+		body = <CurvePanel l={l} seg={seg!} setSeg={setSeg} frame={frame} update={update} toast={toast} />;
+	} else if (l.type === 'audio') {
+		title = 'Audio';
+		body = sound;
+	} else if (open === 'audio') {
+		title = 'Suara';
+		body = sound;
+	} else if (open === 'mask') {
+		title = 'Mask';
+		const m = l.mask ?? {on: false, shape: 'kotak' as const, radius: 0, feather: 0, invert: false};
+		const setMask = (ch: Partial<typeof m>) => edit((x) => { x.mask = {...m, ...ch}; });
+		body = (
+			<div>
+				<label className="switch"><input type="checkbox" checked={m.on} disabled={lock} onChange={(e) => setMask({on: e.target.checked})} />Pakai mask</label>
+				{m.on ? (
+					<>
+						<div className="choice" role="group" aria-label="Bentuk mask">
+							<button aria-pressed={m.shape === 'kotak'} onClick={() => setMask({shape: 'kotak'})}>Kotak</button>
+							<button aria-pressed={m.shape === 'bulat'} onClick={() => setMask({shape: 'bulat'})}>Bulat</button>
+						</div>
+						<div className="bracket"><i /><i /><i /><i /><div className="vals">{(['mx', 'my', 'mw', 'mh'] as Prop[]).map(valBox)}</div></div>
+						{m.shape === 'kotak' && <div className="rowp" style={{marginTop: 12}}><label>Sudut membulat</label><NumField label="Sudut mask" value={m.radius} min={0} onCommit={(v) => setMask({radius: v})} /></div>}
+						<div className="rowp" style={m.shape === 'kotak' ? undefined : {marginTop: 12}}><label>Tepi lembut (px)</label><NumField label="Tepi lembut" value={m.feather} min={0} onCommit={(v) => setMask({feather: v})} /></div>
+						<label className="switch"><input type="checkbox" checked={m.invert} onChange={(e) => setMask({invert: e.target.checked})} />Balik: sembunyikan bagian dalam</label>
+						<p className="note">Hanya bagian di dalam mask yang terlihat. X dan Y diukur dari tengah layer, lebar dan tinggi dalam % ukuran layer. Pasang ◆ untuk menggerakkan mask, misalnya teks yang muncul dari samping.</p>
+					</>
+				) : <p className="note">Mask menampilkan sebagian layer saja, dengan bentuk kotak atau bulat.</p>}
+			</div>
+		);
+	} else if (open === 'move') {
+		title = isNull(l) ? 'Gerakan Kamera' : PANELS[0][2];
+		const toolKeys = (Object.keys(TOOLS) as ToolKey[]).filter((k) => !(isNull(l) && TOOLS[k].noNull));
+		const tk = toolKeys.includes(tool) ? tool : 'move', T = TOOLS[tk];
+		const props = isNull(l) && T.nullProps ? T.nullProps : T.props;
+		const hasKey = (p: Prop) => (l.keys[p] ?? []).some((kk) => kk.f === frame);
+		const keyAll = () => {
+			const allOn = props.every(hasKey);
+			edit((x) => props.forEach((p) => { if (hasKey(p) === allOn) toggleKey(x, p, frame); }));
+		};
+		/** tombol kurva: buka ruas (antara dua ◆) yang berisi playhead, seperti tombol graph di Alight Motion */
+		const openCurve = () => {
+			for (const p of props) {
+				const k = l.keys[p] ?? [];
+				if (k.length < 2) continue;
+				let i = k.findIndex((kk, j) => k[j + 1] && frame >= kk.f && frame < k[j + 1].f);
+				if (i < 0) i = frame >= k[k.length - 1].f ? k.length - 2 : 0;
+				return setSeg({id, p, i});
+			}
+			toast('Kurva butuh minimal dua ◆ pada alat ini. Tambah keyframe dulu.');
+		};
+		const padDown = (e: React.PointerEvent<HTMLDivElement>) => {
+			if (lock) return;
+			const pad = e.currentTarget, x0 = e.clientX, y0 = e.clientY, f = frame, n = isNull(l);
+			let lx = x0, ly = y0, first = true;
+			pad.classList.add('drag');
+			dragWin(
+				(m) => {
+					const d = T.drag(m.clientX - lx, m.clientY - ly, n);
+					lx = m.clientX; ly = m.clientY;
+					edit((x) => { for (const [p, dv] of Object.entries(d) as [Prop, number][]) setValue(x, p, round(valueAt(x, p, f) + dv), f); }, first);
+					first = false;
+					dot.current!.style.transform = `translate(${Math.max(-120, Math.min(120, m.clientX - x0))}px,${Math.max(-55, Math.min(55, m.clientY - y0))}px)`;
+				},
+				() => { pad.classList.remove('drag'); dot.current!.style.transform = ''; },
+			);
+		};
+		body = (
+			<div>
+				<div className="mt">
+					<div className="side">
+						<button className="tool" title="Keyframe semua nilai alat ini" aria-label="Keyframe semua nilai" disabled={lock} onClick={keyAll}>◆</button>
+						<button className="tool" title="Kurva gerak (graph) untuk keyframe di playhead" aria-label="Buka kurva gerak" onClick={openCurve}><Icon name="curve" /></button>
+					</div>
+					<div>
+						<div className="bracket"><i /><i /><i /><i /><div className="vals">{props.map(valBox)}</div></div>
+						<div className="pad" aria-label={'Seret untuk mengubah ' + T.name} onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk mengubah {T.name.toLowerCase()}</span></div>
+					</div>
+					<div className="side">
+						{toolKeys.map((k) => (
+							<button key={k} className="tool" aria-pressed={k === tk} title={TOOLS[k].name} aria-label={'Alat ' + TOOLS[k].name} onClick={() => setTool(k)}><Icon name={k} /></button>
+						))}
+					</div>
+				</div>
+				{isNull(l) && <p className="note">Null ini satu gerakan kamera. Untuk mengatur kurvanya, klik tombol kurva di kiri (di bawah ◆) atau klik garis di antara dua ◆ di timeline.</p>}
+				{l.type === 'teks' && <p className="note">Kotak teks otomatis pas dengan isinya. Ubah besarnya lewat Ukuran huruf di panel Warna & Isi, atau alat Skala.</p>}
+				{l.type !== 'grup' && l.type !== 'teks' && !isNull(l) && (
+					<div className="sect"><h3>Ukuran</h3>
+						<div className="rowp"><label>Lebar</label><NumField label="Lebar" value={l.w} min={1} disabled={lock} onCommit={(v) => edit((x) => { x.w = v; })} /></div>
+						<div className="rowp"><label>Tinggi</label><NumField label="Tinggi" value={l.h} min={1} disabled={lock} onCommit={(v) => edit((x) => { x.h = v; })} /></div>
+					</div>
+				)}
+			</div>
+		);
+	} else if (open === 'color') {
+		title = PANELS[1][2];
+		body = l.type === 'gambar' ? (
+			<p className="note" style={{marginTop: 0}}>Layer gambar memakai warna aslinya. Untuk mengubah warnanya, pakai panel Efek (Kecerahan, Saturasi, Geser Warna).</p>
+		) : (
+			<div>
+				<div className="rowp"><label>{l.type === 'teks' ? 'Warna teks' : 'Warna isi'}</label>
+					<input type="color" value={l.fill} aria-label="Warna" onFocus={arm} onPointerDown={arm} onChange={(e) => live((x) => { x.fill = e.target.value; })} /></div>
+				{l.type === 'teks' && (
+					<>
+						<div className="rowp"><label>Ukuran huruf</label><NumField label="Ukuran huruf" value={l.fontSize} min={4} onCommit={(v) => edit((x) => { x.fontSize = v; })} /></div>
+						<label className="sublab">Isi teks <small>(Enter = baris baru)</small></label>
+						<textarea rows={3} value={l.text} aria-label="Isi teks" onFocus={arm} onChange={(e) => live((x) => { x.text = e.target.value; })} />
+						<div className="sect"><h3>Huruf</h3>
+							<FontPicker value={l.font ?? 'Segoe UI'} disabled={lock} onPick={(f) => edit((x) => { x.font = f; })} />
+							<div className="rowp"><label>Tebal</label>
+								<select value={l.weight ?? 600} aria-label="Tebal huruf" disabled={lock} onChange={(e) => edit((x) => { x.weight = +e.target.value; })}>
+									{[[100, 'Sangat tipis'], [300, 'Tipis'], [400, 'Normal'], [500, 'Sedang'], [600, 'Agak tebal'], [700, 'Tebal'], [900, 'Sangat tebal']].map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+								</select>
+							</div>
+							<label className="switch"><input type="checkbox" checked={!!l.italic} disabled={lock} onChange={(e) => edit((x) => { x.italic = e.target.checked; })} />Miring (italic)</label>
+							<div className="choice" role="group" aria-label="Rata teks">
+								{([['left', 'Kiri'], ['center', 'Tengah'], ['right', 'Kanan']] as const).map(([v, n]) => (
+									<button key={v} aria-pressed={(l.align ?? 'center') === v} disabled={lock} onClick={() => edit((x) => { x.align = v; })}>{n}</button>
+								))}
+							</div>
+							<div className="rowp"><label>Jarak huruf (px)</label><NumField label="Jarak huruf" value={l.spacing ?? 0} disabled={lock} onCommit={(v) => edit((x) => { x.spacing = v; })} /></div>
+							<div className="rowp"><label>Jarak baris (×)</label><NumField label="Jarak baris" value={l.lineHeight ?? 1.2} min={0.5} max={5} disabled={lock} onCommit={(v) => edit((x) => { x.lineHeight = v; })} /></div>
+							<p className="note">Pakai huruf yang terpasang di komputer ini. Hasil ekspor MP4 memakai huruf yang sama.</p>
+						</div>
+					</>
+				)}
+				{l.type === 'bentuk' && <div className="rowp"><label>Sudut membulat</label><NumField label="Sudut membulat" value={l.radius} min={0} onCommit={(v) => edit((x) => { x.radius = v; })} /></div>}
+			</div>
+		);
+	} else if (open === 'border') {
+		title = PANELS[2][2];
+		body = (
+			<div>
+				<h3 style={{margin: '0 0 8px', fontSize: 12, color: 'var(--dim)'}}>Border</h3>
+				<div className="rowp"><label>Tebal</label><NumField label="Tebal border" value={l.border.w} min={0} onCommit={(v) => edit((x) => { x.border.w = v; })} /></div>
+				<div className="rowp"><label>Warna</label><input type="color" value={l.border.color} aria-label="Warna border" onFocus={arm} onPointerDown={arm} onChange={(e) => live((x) => { x.border.color = e.target.value; })} /></div>
+				<div className="sect"><h3>Bayangan</h3>
+					<label className="switch"><input type="checkbox" checked={l.shadow.on} onChange={(e) => edit((x) => { x.shadow.on = e.target.checked; })} />Pakai bayangan</label>
+					<div className="rowp" style={{marginTop: 8}}><label>Lembut (blur)</label><NumField label="Blur bayangan" value={l.shadow.blur} min={0} onCommit={(v) => edit((x) => { x.shadow.blur = v; })} /></div>
+					<div className="rowp"><label>Jarak</label><NumField label="Jarak bayangan" value={l.shadow.dist} onCommit={(v) => edit((x) => { x.shadow.dist = v; })} /></div>
+				</div>
+			</div>
+		);
+	} else if (open === 'fx') {
+		title = PANELS[3][2];
+		const cats = [...new Set(Object.values(FX).map((f) => f.cat))];
+		body = (
+			<div>
+				{l.effects.length ? l.effects.map((x, i) => (
+					<div className="fx" key={i}>
+						<div className="top">
+							<input type="checkbox" checked={x.on} aria-label={'Aktifkan ' + FX[x.type].name} onChange={(e) => edit((y) => { y.effects[i].on = e.target.checked; })} />
+							<b>{FX[x.type].name}</b>
+							<button aria-label="Hapus efek" title="Hapus efek" onClick={() => edit((y) => { y.effects.splice(i, 1); })}>✕</button>
+						</div>
+						<div className="rowp" style={{marginBottom: 0}}><label>Nilai ({FX[x.type].unit})</label><NumField label={'Nilai ' + FX[x.type].name} value={x.val} onCommit={(v) => edit((y) => { y.effects[i].val = v; })} /></div>
+					</div>
+				)) : <p className="note" style={{marginTop: 0}}>Layer ini belum punya efek. Efek bertumpuk dari atas ke bawah.</p>}
+				<button style={{width: '100%', marginTop: 4}} aria-expanded={fxPicker} onClick={() => setFxPicker(!fxPicker)}>{fxPicker ? 'Tutup daftar efek' : '+ Tambah Efek'}</button>
+				{fxPicker && (
+					<div className="fxpick">
+						{cats.map((c) => [
+							<div key={c} className="cat">{c}</div>,
+							...Object.entries(FX).filter(([, f]) => f.cat === c).map(([k, f]) => (
+								<button key={k} onClick={() => { edit((y) => { y.effects.push({type: k, val: f.def, on: true}); }); setFxPicker(false); }}>{f.name}</button>
+							)),
+						])}
+					</div>
+				)}
+			</div>
+		);
+	} else if (open === 'blend') {
+		title = PANELS[4][2];
+		body = (
+			<div>
+				<div className="bracket"><i /><i /><i /><i /><div className="vals">{valBox('op')}</div></div>
+				<div className="rowp" style={{marginTop: 12, gridTemplateColumns: '1fr 170px'}}><label>Mode blending</label>
+					<select value={l.blend} aria-label="Mode blending" onChange={(e) => edit((x) => { x.blend = e.target.value; })}>
+						{BLENDS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
+					</select>
+				</div>
+			</div>
+		);
+	} else
+		body = (
+			<div className="plist">
+				{list.map(([k, ic, name]) => (
+					<button key={k} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
+				))}
+				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Flip 3D, efek, warna dan opasitas diatur di layer isinya.</p>}
+			</div>
+		);
+
+	const back = () => { if (ease) { setSeg(null); setPanel('move'); } else { setPanel(null); setFxPicker(false); } };
+	return (
+		<aside className="right" aria-label="Pengaturan layer">
+			<div className="lhead">
+				<div className="row1">
+					<span className="chip" style={{background: TYPE[l.type].color}} />
+					<input type="text" defaultValue={l.name} key={l.id + l.name} aria-label="Nama layer"
+						onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== l.name) edit((x) => { x.name = v; }); }}
+						onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+					<button title="Hapus layer (Delete)" aria-label="Hapus layer" onClick={onDelete}><Icon name="trash" /></button>
+				</div>
+				{l.type !== 'audio' && (
+					<label>Induk
+						<select value={l.parent ?? ''} onChange={(e) => edit((x) => { x.parent = e.target.value || null; })}>
+							<option value="">(tanpa induk)</option>
+							{parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+						</select>
+					</label>
+				)}
+			</div>
+			{title && (
+				<div className="phead">
+					{l.type !== 'audio' && <button aria-label="Kembali" title="Kembali" onClick={back}>‹</button>}
+					{title}
+				</div>
+			)}
+			<div className="pbody">{body}</div>
+		</aside>
+	);
+}

@@ -1,0 +1,386 @@
+import {Player, type PlayerRef} from '@remotion/player';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {addLayer, byId, canCut, cutLayer, cutLeft, cutRight, dupLayer, removeLayer, setValue, type CutMode} from '../model/ops';
+import {isNull, TYPE, valueAt, type LayerType} from '../model/project';
+import {createProject, exportStatus, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob} from '../model/files';
+import {sampleProject, type Project} from '../model/project';
+import {useProject} from '../model/store';
+import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
+import {Icon, Logo} from './icons';
+import type {Seg} from './CurvePanel';
+import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
+import {RightPanel} from './RightPanel';
+import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
+
+const SHEET: [LayerType, string][] = [['null', 'Null · Gerakan Kamera'], ['bentuk', 'Bentuk'], ['teks', 'Teks'], ['gambar', 'Gambar & Video'], ['audio', 'Audio'], ['grup', 'Grup']];
+const round = (v: number) => Math.round(v * 100) / 100;
+
+type MenuItem = [label: string, hint: string, action?: () => void];
+
+function Menu({name, items, open, setOpen}: {name: string; items: MenuItem[]; open: boolean; setOpen: (n: string | null) => void}) {
+	return (
+		<div className="menu">
+			<button aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(open ? null : name)}>{name}</button>
+			<div className={'dropdown' + (open ? ' open' : '')}>
+				{items.map(([label, hint, act]) => (
+					<button key={label} className={act ? '' : 'soon'} onClick={() => { setOpen(null); act?.(); }}>{label} <small>{hint}</small></button>
+				))}
+			</div>
+		</div>
+	);
+}
+
+export function App() {
+	const {project, update, load, undo, redo, canUndo, canRedo} = useProject();
+	const player = useRef<PlayerRef>(null);
+	const center = useRef<HTMLElement>(null);
+	const [frame, setFrame] = useState(0);
+	const [playing, setPlaying] = useState(false);
+	const [selId, setSelId] = useState<string | null>(project.layers[0]?.id ?? null);
+	const [ppf, setPpfRaw] = useState(0);
+	const [box, setBox] = useState({w: 440, h: 440});
+	const [slug, setSlug] = useState<string | null>(null);
+	const [saved, setSaved] = useState(true);
+	const [dlg, setDlg] = useState<DialogMode | null>(null);
+	const [exp, setExp] = useState<ExportJob | null>(null);
+	const skipSave = useRef(true); // perubahan yang datang dari file (buka / diubah dari luar) tidak perlu ditulis balik
+	const [menu, setMenu] = useState<string | null>(null);
+	const [showAllNull, setShowAllNull] = useState(false);
+	const [toastMsg, setToastMsg] = useState('');
+	const toastTimer = useRef(0);
+	const [sheet, setSheet] = useState(false);
+	const [seg, setSeg] = useState<Seg | null>(null);
+	useEffect(() => setSeg(null), [selId]);
+	const fileImg = useRef<HTMLInputElement>(null);
+	const fileAud = useRef<HTMLInputElement>(null);
+	const DUR = project.duration;
+
+	const toast = useCallback((m: string) => {
+		setToastMsg(m);
+		clearTimeout(toastTimer.current);
+		toastTimer.current = window.setTimeout(() => setToastMsg(''), 2600);
+	}, []);
+	const setPpf = useCallback((p: number) => setPpfRaw(Math.max(ZMIN, Math.min(ZMAX, p))), []);
+
+	// Player Remotion = sumber waktu: saat diputar, frame-nya diteruskan ke timeline
+	useEffect(() => {
+		const p = player.current;
+		if (!p) return;
+		const onFrame = (e: {detail: {frame: number}}) => setFrame(e.detail.frame);
+		const onPlay = () => setPlaying(true), onPause = () => setPlaying(false);
+		p.addEventListener('frameupdate', onFrame);
+		p.addEventListener('play', onPlay);
+		p.addEventListener('pause', onPause);
+		return () => { p.removeEventListener('frameupdate', onFrame); p.removeEventListener('play', onPlay); p.removeEventListener('pause', onPause); };
+	}, []);
+	const seek = useCallback((f: number) => {
+		const p = player.current;
+		const nf = Math.max(0, Math.min(DUR - 1, Math.round(f)));
+		p?.pause();
+		p?.seekTo(nf);
+		setFrame(nf);
+	}, [DUR]);
+	const togglePlay = () => player.current?.toggle();
+
+	// ---------------- operasi layer (Langkah 2)
+	const sel = byId(project, selId);
+	const nextId = 'L' + (project.uid + 1);
+	const needSel = () => { if (!sel) toast('Pilih layer dulu'); return sel; };
+	const doCut = (mode: CutMode) => {
+		const l = needSel();
+		if (!l) return;
+		if (!canCut(l, frame, mode)) return toast('Taruh playhead di dalam batang layer itu dulu, lalu potong');
+		const base = l.name.replace(/ \(\d\)$/, '');
+		if (mode === 'belah') {
+			update((p) => { cutLayer(p, l.id, frame); });
+			setSelId(nextId);
+			toast(isNull(l) ? `Gerakan dipotong jadi dua Null: "${base} (1)" lalu "${base} (2)"` : `Dipotong di frame ${frame}: "${base} (1)" dan "${base} (2)"`);
+		} else if (mode === 'kiri') {
+			update((p) => cutLeft(p, l.id, frame));
+			toast(`Potong Kiri: "${l.name}" sekarang mulai di frame ${frame}`);
+		} else {
+			update((p) => cutRight(p, l.id, frame));
+			toast(`Potong Kanan: "${l.name}" sekarang berakhir di frame ${frame}`);
+		}
+	};
+	const doDup = () => { const l = needSel(); if (!l) return; update((p) => { dupLayer(p, l.id); }); setSelId(nextId); toast(`Diduplikat: "${l.name} (salinan)"`); };
+	const doDelete = () => { const l = needSel(); if (!l) return; update((p) => removeLayer(p, l.id)); setSelId(null); toast(`"${l.name}" dihapus · Ctrl+Z untuk membatalkan`); };
+	const doAdd = (type: LayerType, extra?: {name: string; src: string; video?: boolean}) => {
+		setSheet(false);
+		setMenu(null);
+		if (type === 'gambar' && !extra) return fileImg.current?.click();
+		if (type === 'audio' && !extra) return fileAud.current?.click();
+		let name = '';
+		update((p) => { name = addLayer(p, type, frame, extra).name; });
+		setSelId(nextId);
+		setTimeout(() => toast(type === 'null' ? `"${name}" ditambahkan di ujung rantai kamera. Pasang ◆ gerakannya di panel Gerakan Kamera.` : `Ditambahkan: ${name}`));
+	};
+	const onFile = (type: 'gambar' | 'audio') => (e: React.ChangeEvent<HTMLInputElement>) => {
+		const f = e.target.files?.[0];
+		e.target.value = '';
+		if (!f || !slug) return;
+		// file disalin ke folder media proyek, jadi proyek tetap utuh walau file aslinya dipindah
+		toast(`Menyalin ${f.name} ke folder proyek…`);
+		uploadMedia(slug, f).then(({src}) => doAdd(type, {name: f.name, src, video: f.type.startsWith('video/')}), (err) => toast('Gagal menyalin file: ' + err.message));
+	};
+	/** Tekan elemen di preview: pilih layer, lalu seret untuk memindahkan (X, Y). */
+	const onPick = (id: string | null, e: React.PointerEvent) => {
+		setSelId(id);
+		const l = byId(project, id);
+		if (!l || l.locked) return;
+		const k = project.width / pw, x0 = e.clientX, y0 = e.clientY, bx = valueAt(l, 'x', frame), by = valueAt(l, 'y', frame), f = frame;
+		let started = false;
+		dragWin((m) => {
+			const dx = (m.clientX - x0) * k, dy = (m.clientY - y0) * k;
+			if (!started && Math.hypot(dx, dy) < 4) return;
+			update((p) => { const x = byId(p, l.id)!; setValue(x, 'x', round(bx + dx), f); setValue(x, 'y', round(by + dy), f); }, !started);
+			started = true;
+		});
+	};
+
+	// ---------------- proyek di disk (Langkah 6)
+	const openSlug = useCallback(async (s: string) => {
+		const p = await loadProject(s);
+		skipSave.current = true;
+		load(p);
+		setSlug(s);
+		localStorage.setItem('msp-proyek', s);
+		setSelId(p.layers[0]?.id ?? null);
+		setPpfRaw(0);
+		player.current?.seekTo(0);
+		setFrame(0);
+		setDlg(null);
+	}, [load]);
+	// saat dibuka: proyek terakhir; kalau belum ada proyek sama sekali, buat proyek contoh
+	const booted = useRef(false);
+	useEffect(() => {
+		if (booted.current) return; // React (mode pengembangan) menjalankan efek dua kali
+		booted.current = true;
+		(async () => {
+			const all = await listProjects();
+			const last = localStorage.getItem('msp-proyek');
+			let s = all.find((p) => p.slug === last)?.slug ?? all[0]?.slug;
+			if (!s) s = (await createProject(sampleProject())).slug;
+			await openSlug(s);
+		})().catch((e) => toast('Gagal membuka proyek: ' + e.message));
+	}, [openSlug, toast]);
+	// simpan otomatis 0,3 detik setelah perubahan terakhir
+	useEffect(() => {
+		if (skipSave.current || !slug) { skipSave.current = false; return; }
+		setSaved(false);
+		const t = setTimeout(() => saveProject(slug, project).then(() => setSaved(true), (e) => toast('Gagal menyimpan: ' + e.message)), 300);
+		return () => clearTimeout(t);
+	}, [project, slug, toast]);
+	// proyek.json diubah dari luar (misalnya dari terminal): muat ulang, bisa dibatalkan dengan Ctrl+Z
+	useEffect(() => {
+		const hot = import.meta.hot;
+		if (!hot || !slug) return;
+		const onChange = async (d: {slug: string}) => {
+			if (d.slug !== slug) return;
+			const p = await loadProject(slug);
+			skipSave.current = true;
+			load(p, true);
+			setSaved(true);
+			toast('Proyek diperbarui dari file · Ctrl+Z untuk membatalkan');
+		};
+		hot.on('proyek:berubah', onChange);
+		return () => hot.off('proyek:berubah', onChange);
+	}, [slug, load, toast]);
+	const submitDlg = async (st: Settings) => {
+		if (dlg === 'baru') {
+			const p: Project = {...st, uid: 0, layers: []};
+			const {slug: s} = await createProject(p);
+			await openSlug(s);
+			toast(`Proyek "${st.name}" dibuat di D:\\MotionStudioEditor\\proyek\\${s}`);
+		} else {
+			update((p) => {
+				Object.assign(p, st);
+				for (const l of p.layers) { l.end = Math.min(l.end, st.duration - 1); l.start = Math.min(l.start, l.end); }
+			});
+			setPpfRaw(0);
+			if (frame > st.duration - 1) seek(st.duration - 1);
+			setDlg(null);
+		}
+	};
+
+	// ukuran kotak teks (untuk mask) diukur ulang setiap teks/huruf berubah, juga perubahan dari terminal
+	useEffect(() => {
+		const fix: [string, number, number][] = [];
+		for (const l of project.layers) {
+			if (l.type !== 'teks') continue;
+			const m = document.createElement('div');
+			Object.assign(m.style, textFont(l), {position: 'absolute', left: '-99999px', top: '0', visibility: 'hidden', fontSize: l.fontSize + 'px', letterSpacing: (l.spacing ?? 0) + 'px'});
+			m.textContent = l.text || ' ';
+			document.body.append(m);
+			// ukuran ini dipakai mask; kotak di layar sendiri selalu pas dengan isinya
+			const w = Math.ceil(m.offsetWidth) + textPad(l) * 2, h = Math.ceil(m.offsetHeight);
+			m.remove();
+			if (w !== l.w || h !== l.h) fix.push([l.id, w, h]);
+		}
+		if (fix.length) update((p) => { for (const [id, w, h] of fix) Object.assign(byId(p, id)!, {w, h}); }, false);
+	}, [project, update]);
+
+	// ---------------- ekspor MP4 (Langkah 7)
+	const doExport = async () => {
+		if (!slug) return;
+		if (exp?.state === 'jalan') return;
+		try {
+			await saveProject(slug, project);
+			setSaved(true);
+			setExp(await startExport(slug));
+		} catch (e) { setExp({state: 'gagal', error: (e as Error).message}); }
+	};
+	useEffect(() => {
+		if (exp?.state !== 'jalan') return;
+		const t = setInterval(() => exportStatus().then(setExp, () => {}), 700);
+		return () => clearInterval(t);
+	}, [exp?.state]);
+
+	// preview sebesar mungkin di area tengah, mengikuti rasio proyek (tegak, lebar, atau kotak)
+	const scale = Math.max(0.05, Math.min(box.w / project.width, box.h / project.height));
+	const pw = Math.round(project.width * scale), ph = Math.round(project.height * scale);
+	useLayoutEffect(() => {
+		const el = center.current!;
+		const ro = new ResizeObserver(() => setBox({w: el.clientWidth - 40, h: el.clientHeight - 40}));
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
+
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			const t = e.target as HTMLElement;
+			if (e.key === 'Escape') { setMenu(null); setSheet(false); return; }
+			if ((t as HTMLInputElement).type === 'range' && e.key.startsWith('Arrow')) return;
+			if (t.closest('input:not([type=range]), textarea, select')) return;
+			const k = e.key.toLowerCase();
+			if (e.ctrlKey && k === 'z') { e.preventDefault(); undo(); }
+			else if (e.ctrlKey && k === 'y') { e.preventDefault(); redo(); }
+			else if (e.key === ' ' && !t.closest('button, [role=button]')) { e.preventDefault(); togglePlay(); }
+			else if (e.key === 'ArrowLeft') seek(frame - 1);
+			else if (e.key === 'ArrowRight') seek(frame + 1);
+			else if (e.key === 'Home') seek(0);
+			else if (e.key === 'End') seek(DUR - 1);
+			else if (e.ctrlKey && k === 'd') { e.preventDefault(); doDup(); }
+			else if (e.key === 'Delete') doDelete();
+			else if (k === 's' && !e.ctrlKey) doCut('belah');
+			else if (e.key === '[') doCut('kiri');
+			else if (e.key === ']') doCut('kanan');
+			else if (e.key === '-') setPpf((ppf || 4) / 1.25);
+			else if (e.key === '=' || e.key === '+') setPpf((ppf || 4) * 1.25);
+		};
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	});
+	useEffect(() => {
+		if (!sheet) return;
+		const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.addsheet, .fab')) setSheet(false); };
+		window.addEventListener('pointerdown', close);
+		return () => window.removeEventListener('pointerdown', close);
+	}, [sheet]);
+	useEffect(() => {
+		const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.menu')) setMenu(null); };
+		if (!menu) return;
+		window.addEventListener('pointerdown', close);
+		return () => window.removeEventListener('pointerdown', close);
+	}, [menu]);
+
+	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : ''};
+
+	return (
+		<div className="app">
+			<header className="menubar">
+				<div className="brand"><Logo />MotionStudioEditor</div>
+				<Menu name="Proyek" open={menu === 'Proyek'} setOpen={setMenu} items={[['Proyek Baru…', '', () => setDlg('baru')], ['Buka Proyek…', '', () => setDlg('buka')], ['Ukuran & Durasi…', '', () => setDlg('ubah')], ['Ekspor MP4', '', doExport], ['Buka folder ekspor', '', () => openExportFolder()]]} />
+				<Menu name="Edit" open={menu === 'Edit'} setOpen={setMenu} items={[['Undo', 'Ctrl+Z', undo], ['Redo', 'Ctrl+Y', redo], ['Potong (belah dua)', 'S', () => doCut('belah')], ['Potong Kiri', '[', () => doCut('kiri')], ['Potong Kanan', ']', () => doCut('kanan')], ['Duplikat Layer', 'Ctrl+D', doDup], ['Hapus Layer', 'Delete', doDelete]]} />
+				<Menu name="Tambah Layer" open={menu === 'Tambah Layer'} setOpen={setMenu} items={SHEET.map(([t, n]): MenuItem => [n, '', () => doAdd(t)])} />
+				<Menu name="Tampilan" open={menu === 'Tampilan'} setOpen={setMenu}
+					items={[['Bingkai semua Null', showAllNull ? 'nyala' : 'mati', () => setShowAllNull((v) => !v)], ['Preview layar penuh', '', () => player.current?.requestFullscreen()]]} />
+				<div className="projname">Proyek: <b>{project.name}</b> · {project.width}×{project.height} · {project.fps} fps · {Math.round((DUR / project.fps) * 10) / 10} detik<span className="saved" role="status">{saved ? 'Tersimpan' : 'Menyimpan…'}</span></div>
+				<button className="btn-acc" onClick={doExport} disabled={exp?.state === 'jalan'}>{exp?.state === 'jalan' ? 'Mengekspor…' : 'Ekspor'}</button>
+			</header>
+
+			<section className="center" ref={center} aria-label="Preview">
+				<div className="viewlabel">Preview Remotion · klik elemen untuk memilih layer</div>
+				<Player
+					ref={player}
+					className="preview-player"
+					component={Scene}
+					inputProps={inputProps}
+					durationInFrames={DUR}
+					fps={project.fps}
+					compositionWidth={project.width}
+					compositionHeight={project.height}
+					style={{width: pw, height: ph}}
+					loop
+					clickToPlay={false}
+					doubleClickToFullscreen={false}
+					spaceKeyToPlayOrPause={false}
+					acknowledgeRemotionLicense
+				/>
+			</section>
+
+			<RightPanel key={selId ?? ''} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} />
+
+			<Timeline
+				project={project}
+				frame={frame}
+				seek={seek}
+				seg={seg}
+				setSeg={setSeg}
+				selId={selId}
+				select={setSelId}
+				ppf={ppf}
+				setPpf={setPpf}
+				update={update}
+				extra={
+					<>
+			<button className="fab" aria-label="Tambah layer" aria-expanded={sheet} title="Tambah layer" onClick={() => setSheet((v) => !v)}>+</button>
+						<div className={'addsheet' + (sheet ? ' open' : '')} role="dialog" aria-label="Tambah layer">
+							<h2>Tambah Layer</h2>
+							<div className="grid">
+								{SHEET.map(([t, n]) => (
+									<button key={t} className={t === 'null' ? 'wide' : ''} onClick={() => doAdd(t)}>
+										<span style={{color: t === 'null' ? 'var(--acc)' : TYPE[t].color, filter: t === 'null' ? undefined : 'brightness(1.7)'}}><Icon name={t} /></span>{n}
+									</button>
+								))}
+							</div>
+						</div>
+					</>
+				}
+				transport={[
+					<>
+						<button className="tb" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!canUndo} onClick={undo}><Icon name="undo" /></button>
+						<button className="tb" title="Redo (Ctrl+Y)" aria-label="Redo" disabled={!canRedo} onClick={redo}><Icon name="redo" /></button>
+					</>,
+					<>
+						<button className="tb" title="Ke awal (Home)" aria-label="Ke awal" onClick={() => seek(0)}><Icon name="start" /></button>
+						<button className="tb play" title="Putar / jeda (Spasi)" aria-label={playing ? 'Jeda' : 'Putar'} onClick={togglePlay}><Icon name={playing ? 'pause' : 'play'} /></button>
+						<button className="tb" title="Ke akhir (End)" aria-label="Ke akhir" onClick={() => seek(DUR - 1)}><Icon name="end" /></button>
+					</>,
+					<>
+						<button className="tb cut" title="Potong Kiri: buang bagian kiri playhead ([)" onClick={() => doCut('kiri')}><Icon name="cutl" />Potong Kiri</button>
+						<button className="tb cut" title="Potong: belah dua di playhead (S)" onClick={() => doCut('belah')}><Icon name="cut" />Potong</button>
+						<button className="tb cut" title="Potong Kanan: buang bagian kanan playhead (])" onClick={() => doCut('kanan')}><Icon name="cutr" />Potong Kanan</button>
+						<button className="tb" title="Duplikat layer (Ctrl+D)" aria-label="Duplikat layer" onClick={doDup}><Icon name="dup" /></button>
+						<button className="tb" title="Preview layar penuh" aria-label="Preview layar penuh" onClick={() => player.current?.requestFullscreen()}><Icon name="full" /></button>
+					</>,
+				]}
+			/>
+			<input ref={fileImg} type="file" accept="image/*,video/*" hidden onChange={onFile('gambar')} />
+			<input ref={fileAud} type="file" accept="audio/*" hidden onChange={onFile('audio')} />
+			{dlg && <ProjectDialog mode={dlg} project={project} slug={slug} onClose={() => setDlg(null)} onSubmit={(st) => submitDlg(st).catch((e) => toast('Gagal: ' + e.message))} onOpen={(s) => openSlug(s).catch((e) => toast('Gagal membuka: ' + e.message))} />}
+			{exp && exp.state !== 'idle' && (
+				<div className="exportbox" role="status" aria-live="polite">
+					<div className="top">
+						<b>{exp.state === 'jalan' ? 'Mengekspor MP4…' : exp.state === 'selesai' ? 'Ekspor selesai' : 'Ekspor gagal'}</b>
+						{exp.state !== 'jalan' && <button aria-label="Tutup" onClick={() => setExp(null)}>✕</button>}
+					</div>
+					{exp.state === 'jalan' && <><div className="bar2"><i style={{width: `${Math.round((exp.progress ?? 0) * 100)}%`}} /></div><p>{exp.stage} · {Math.round((exp.progress ?? 0) * 100)}%</p></>}
+					{exp.state === 'selesai' && <><p>{exp.out}</p><button style={{marginTop: 8}} onClick={() => openExportFolder()}>Tampilkan di folder</button></>}
+					{exp.state === 'gagal' && <p className="err">{exp.error}</p>}
+				</div>
+			)}
+			<div className={'toast' + (toastMsg ? ' show' : '')} role="status" aria-live="polite">{toastMsg}</div>
+		</div>
+	);
+}

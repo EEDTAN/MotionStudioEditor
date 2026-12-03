@@ -1,0 +1,180 @@
+---
+name: motionstudio
+description: Create and edit MotionStudioEditor video projects from the terminal by writing proyek.json (layers, keyframes, motion curves, camera Nulls, effects, masks, text fonts, audio), then export MP4. Use when the user asks to make or change a video in MotionStudioEditor, animate something in a "proyek", or export one.
+---
+
+# MotionStudioEditor: edit projects from the terminal
+
+MotionStudioEditor is a layer-and-keyframe video editor (Alight Motion style) built on Remotion. Every project is one JSON file. You edit that file; the editor (http://localhost:3010), if it is open, reloads the project within about a second and shows the result. The user can undo your change there with Ctrl+Z.
+
+## Where things are
+
+Paths are relative to the repo root (the folder that contains `app/`, `proyek/` and `ekspor/`).
+
+| What | Path |
+|---|---|
+| Projects | `proyek/<slug>/proyek.json` |
+| Media of a project | `proyek/<slug>/media/` |
+| MP4 output | `ekspor/<slug>.mp4` |
+| App source | `app/` (types: `app/src/model/project.ts`, curves: `app/src/model/ease.ts`) |
+
+List projects: `ls proyek/`, or run `npm run ekspor` inside `app/` with no argument.
+
+## Workflow
+
+1. Read the whole `proyek.json` before changing it.
+2. Change it and write it back as JSON with tab indentation.
+3. New layer ids are `"L" + (uid + 1)`. Increase `uid` for each new layer. Never reuse an id.
+4. The editor autosaves 0.3 s after every change made in it, and the last writer wins. If the user is editing the same project in the editor at that moment, ask them to pause first.
+5. Export: `cd app && npm run ekspor -- <slug>`. The result is `ekspor/<slug>.mp4`.
+6. Check a frame of the result:
+   `app/node_modules/@remotion/compositor-win32-x64-msvc/ffmpeg.exe -v error -y -ss 1.0 -i ekspor/<slug>.mp4 -frames:v 1 frame.png`, then look at it.
+   To check audio, decode it to a `.wav` file and read that file. On Windows, piping ffmpeg's stdout can wrongly look silent.
+
+A new project is a new folder `proyek/<slug>/` holding `proyek.json` and an empty `media/`. The slug uses lowercase letters, digits and `-`.
+
+## File format
+
+```jsonc
+{
+	"name": "Video baru",          // shown in the editor
+	"width": 1080, "height": 1920, // px
+	"fps": 30,
+	"duration": 300,               // in frames (10 s at 30 fps)
+	"uid": 3,                      // highest layer number used so far
+	"layers": [ /* see below */ ]
+}
+```
+
+Missing optional layer fields are filled with defaults when the project is loaded or rendered. A minimal layer needs only `id`, `type`, `name` and `parent`.
+
+### Layer
+
+| Field | Meaning |
+|---|---|
+| `id` | `"L1"`, `"L2"`, … |
+| `type` | `"null"` camera move, `"bentuk"` shape, `"teks"` text, `"gambar"` image or video, `"audio"`, `"grup"` group |
+| `name` | label in the timeline. Give every element its own clear name. |
+| `parent` | id of a Null or grup, or `null`. A child follows all of its parent's transforms. |
+| `start`, `end` | visible frame range, inclusive (default `0` to `duration-1`). A Null's range is ignored: it is active from its first to its last keyframe. |
+| `base` | static values per property, used when that property has no keyframes, e.g. `{"x": 0, "y": 330}` |
+| `keys` | keyframes per property, see below |
+| `w`, `h` | box size in px (shape, image). Text boxes always fit their text, so text needs no `w`/`h`. |
+| `fill` | colour: shape fill, or text colour |
+| `radius` | rounded corners in px (shape) |
+| `border` | `{"w": 0, "color": "#ffffff"}` |
+| `shadow` | `{"on": false, "blur": 30, "dist": 12}` |
+| `effects` | list of `{"type", "val", "on"}`. Types: `blur` (px), `glow` (px), `bright` (%), `contrast` (%), `sat` (%), `hue` (deg). They stack top to bottom. |
+| `blend` | `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `plus-lighter` |
+| `visible`, `locked` | booleans |
+
+Drawing order: among siblings, an earlier entry in `layers` is drawn in front of a later one.
+
+### Properties (`base` and `keys`)
+
+The origin is the centre of the canvas. Every layer is anchored at its own centre.
+
+| Prop | Unit | Default |
+|---|---|---|
+| `x` | px, positive = right | 0 |
+| `y` | px, positive = down | 0 |
+| `z` | px, positive = toward the viewer (perspective 1200 px) | 0 |
+| `scale` | % | 100 |
+| `rot` | degrees, clockwise | 0 |
+| `rx`, `ry` | 3D flip around X / Y, degrees | 0 |
+| `skx`, `sky` | skew, degrees | 0 |
+| `op` | opacity % | 100 |
+| `mx`, `my` | mask centre offset from the layer centre, px | 0 |
+| `mw`, `mh` | mask size, % of the layer size | 100 |
+
+### Keyframes and curves
+
+```json
+"keys": {
+	"y": [
+		{"f": 0,  "v": 400, "ease": {"type": "cubic", "i": 2, "p": [0, 0, 0.58, 1]}},
+		{"f": 24, "v": 0,   "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}
+	]
+}
+```
+
+- `f` is the frame and `v` the value. The `ease` of a key shapes the motion from that key to the next one, so the ease on the last key is unused.
+- Before the first key the value holds at the first key. After the last key it holds at the last key.
+- Each property has its own keys and curves: X and Y are separate. To share a curve, copy it.
+
+Curve types. `i` is the preset index, or `-1` for custom values. `"rev": true` mirrors the curve.
+
+| type | `p` | Presets (`i` = 0, 1, 2…) |
+|---|---|---|
+| `cubic` | `[x1, y1, x2, y2]` | 0 Linear `[0,0,1,1]`, 1 Ease In `[0.42,0,1,1]`, 2 Ease Out `[0,0,0.58,1]`, 3 Ease In-Out `[0.42,0,0.58,1]` (default), 4 Pelan-Cepat-Pelan `[0.62,-0.01,0.27,0.99]` |
+| `bounce` | `{n: bounces, d: depth %, a: time to land %}` | `{2,30,45}`, `{4,70,35}`, `{7,90,25}` |
+| `elastic` | `{n: swings, o: overshoot %}` | `{1.5,10}`, `{2.5,22}`, `{4,35}` |
+| `cyclic` | `{m: back-and-forth count}` | `{3}`, `{5}`, `{7}` |
+| `random` | `{A: strength %, f: density, s: seed}` | `{15,12,1}`, `{35,22,2}`, `{60,45,3}` |
+| `steps` | `{n: steps}` | `{4}`, `{6}`, `{10}` |
+| `esteps` | `{n: steps, o: springiness %}` | `{4,25}`, `{6,35}`, `{8,45}` |
+
+Never write `ease.r`. The editor sets it only when a layer is cut.
+
+### Camera: one Null per movement
+
+- Every camera movement is its own Null layer, chained in order: Gerak 1 → Gerak 2 → Gerak 3. The parent of each next Null is the previous Null.
+- Content layers use the last Null of the chain as their parent.
+- Name the Nulls `"Gerak N · <what it does>"`.
+- Nulls only move: `x`, `y`, `z`, `scale`, `rot`. 3D flips, skew, effects, colour and opacity belong on the content layers.
+- To move the camera toward something, move the Null the opposite way (Null `x: -230` makes the scene slide left).
+
+### Text (`type: "teks"`)
+
+| Field | Meaning |
+|---|---|
+| `text` | `\n` starts a new line |
+| `fontSize` | px |
+| `fill` | text colour |
+| `font` | family name of a font installed on the PC. The editor's list is at `GET http://localhost:3010/api/font`. Default `"Segoe UI"`. |
+| `weight` | 100–900 (default 600) |
+| `italic` | boolean |
+| `align` | `left`, `center`, `right` |
+| `spacing` | letter spacing, px |
+| `lineHeight` | line height multiplier (default 1.2) |
+
+### Image, video, audio
+
+- Copy the file into `proyek/<slug>/media/` and use a path relative to the project folder: `"src": "media/photo.jpg"`.
+- Image or video: `type: "gambar"` with `w`, `h`. For a video file add `"video": true`.
+- Audio: `type: "audio"` with `src`, `start`, `end`.
+- Audio and video can also have:
+  - `volume`: % (100 = original)
+  - `fadeIn`, `fadeOut`: seconds
+  - `offset`: frames of the file skipped at the start of the bar
+
+### Mask
+
+`"mask": {"on": true, "shape": "kotak" | "bulat", "radius": 0, "feather": 0, "invert": false}`. Position and size come from the `mx`, `my`, `mw` and `mh` properties, which can be keyframed. Example: a wipe that reveals a layer from the centre animates `mw` from 0 to 100.
+
+## Recipes
+
+Text that fades and slides up (frames 0–18):
+
+```json
+{"id": "L4", "type": "teks", "name": "Judul", "parent": "L3", "text": "Halo", "fontSize": 96, "fill": "#ffffff",
+ "base": {"x": 0}, "keys": {
+	"op": [{"f": 0, "v": 0, "ease": {"type": "cubic", "i": 2, "p": [0, 0, 0.58, 1]}}, {"f": 18, "v": 100, "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}],
+	"y":  [{"f": 0, "v": 80, "ease": {"type": "cubic", "i": 2, "p": [0, 0, 0.58, 1]}}, {"f": 18, "v": 0, "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}]
+}}
+```
+
+Camera zoom-in on its own Null (frames 30–60). Insert it after the current last Null, then make the content layers its children:
+
+```json
+{"id": "L5", "type": "null", "name": "Gerak 2 · Zoom ke judul", "parent": "L3",
+ "keys": {"z": [{"f": 30, "v": 0, "ease": {"type": "cubic", "i": 4, "p": [0.62, -0.01, 0.27, 0.99]}}, {"f": 60, "v": 300, "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}]}}
+```
+
+Bounce landing: give the falling key `{"type": "bounce", "i": 1, "p": {"n": 4, "d": 70, "a": 35}}`.
+
+## Rules
+
+- Keep each element as its own named layer. Never put several elements into one layer.
+- Every number stays a typed value. Do not invent fields that are not listed here.
+- After a change, tell the user what changed in plain words, and export only when they ask.

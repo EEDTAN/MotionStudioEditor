@@ -1,0 +1,13 @@
+/* Gaya adegan: dipakai preview editor dan render MP4. */
+.stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; transform-origin: 0 0; perspective: 1200px; overflow: hidden; }
+.root { position: absolute; left: 540px; top: 540px; width: 0; height: 0; transform-style: preserve-3d; }
+.L { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform-style: preserve-3d; }
+.L.content { cursor: move; }
+.L.sel-outline::after { content: ""; position: absolute; inset: 0; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.4); pointer-events: none; }
+.nullbox { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; border: 3px dashed rgba(238,240,247,.85); pointer-events: none; display: none; }
+.nullbox::before, .nullbox::after { content: ""; position: absolute; background: rgba(238,240,247,.9); }
+.nullbox::before { left: 50%; top: 80px; width: 3px; height: 54px; margin-left: -1.5px; }
+.nullbox::after { top: 50%; left: 80px; height: 3px; width: 54px; margin-top: -1.5px; }
+.nullbox b { position: absolute; top: -32px; left: 0; font: 600 21px "Segoe UI"; color: #fff; white-space: nowrap; text-shadow: 0 1px 3px #000; }
+.shownull .nullbox { display: block; opacity: .35; }
+.nullbox.on { display: block !important; opacity: 1 !important; border-color: #3ee0a1; }

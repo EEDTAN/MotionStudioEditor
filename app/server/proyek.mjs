@@ -1,0 +1,188 @@
+/**
+ * Sisi server MotionStudioEditor (jalan di dalam dev server Vite, dan dipakai `npm run ekspor`).
+ * Setiap proyek = satu folder D:\MotionStudioEditor\proyek\<nama>\ berisi proyek.json + media\.
+ * proyek.json boleh diubah dari luar (misalnya dari terminal); editor langsung memuat ulang.
+ */
+import {createReadStream, existsSync, mkdirSync} from 'node:fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {execFile, spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const ROOT = path.resolve(APP, '..', 'proyek');
+export const EKSPOR = path.resolve(APP, '..', 'ekspor');
+const TMP = path.join(APP, 'node_modules', '.cache', 'tmp');
+for (const d of [ROOT, EKSPOR, TMP]) mkdirSync(d, {recursive: true});
+// file sementara render jangan ke C: (hampir penuh)
+process.env.TEMP = process.env.TMP = TMP;
+
+const dirOf = (slug) => {
+	const d = path.resolve(ROOT, slug);
+	if (!slug || path.dirname(d) !== ROOT) throw new Error('Nama proyek tidak valid');
+	return d;
+};
+export const fileOf = (slug) => path.join(dirOf(slug), 'proyek.json');
+export const slugify = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'proyek';
+
+export async function list() {
+	const out = [];
+	for (const d of await fs.readdir(ROOT, {withFileTypes: true})) {
+		if (!d.isDirectory()) continue;
+		try {
+			const f = fileOf(d.name), p = JSON.parse(await fs.readFile(f, 'utf8')), st = await fs.stat(f);
+			out.push({slug: d.name, name: p.name, width: p.width, height: p.height, fps: p.fps, duration: p.duration, mtime: st.mtimeMs});
+		} catch { /* folder tanpa proyek.json dilewati */ }
+	}
+	return out.sort((a, b) => b.mtime - a.mtime);
+}
+
+const MIME = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.aac': 'audio/aac'};
+/** Kirim file dengan dukungan Range (video/audio di preview bisa diloncat-loncat). */
+async function sendFile(req, res, f) {
+	const st = await fs.stat(f).catch(() => null);
+	if (!st?.isFile()) { res.statusCode = 404; return res.end(); }
+	res.setHeader('Content-Type', MIME[path.extname(f).toLowerCase()] ?? 'application/octet-stream');
+	res.setHeader('Accept-Ranges', 'bytes');
+	const m = /bytes=(\d*)-(\d*)/.exec(req.headers.range ?? '');
+	if (m) {
+		const a = m[1] ? +m[1] : st.size - +m[2], b = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+		res.statusCode = 206;
+		res.setHeader('Content-Range', `bytes ${a}-${b}/${st.size}`);
+		res.setHeader('Content-Length', b - a + 1);
+		return createReadStream(f, {start: a, end: b}).pipe(res);
+	}
+	res.setHeader('Content-Length', st.size);
+	createReadStream(f).pipe(res);
+}
+
+/**
+ * Nama font yang terpasang di Windows (dari registry, untuk semua pengguna + pengguna ini).
+ * Hanya gaya Bold/Italic/Regular yang dibuang dari nama; "Arial Black", "Segoe UI Light" dll. tetap jadi pilihan sendiri.
+ */
+let fontCache = null;
+export function fonts() {
+	const q = (hive) => new Promise((ok) => execFile('reg', ['query', hive + String.raw`\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts`], {windowsHide: true}, (_e, out) => ok(out ?? '')));
+	return (fontCache ??= Promise.all([q('HKLM'), q('HKCU')]).then((outs) => {
+		const set = new Set();
+		for (const line of outs.join(String.fromCharCode(10)).split(/\r?\n/)) {
+			const m = /^\s+(.+?)\s+REG_SZ\s/.exec(line);
+			if (!m) continue;
+			for (let n of m[1].replace(/\s*\((TrueType|OpenType|All res)\)$/i, '').split(' & ')) {
+				n = n.replace(/(\s+(Bold|Italic|Oblique|Regular))+$/i, '').trim();
+				if (n && !/^@|\d+,\d+/.test(n)) set.add(n);
+			}
+		}
+		return [...set].sort((a, b) => a.localeCompare(b));
+	}));
+}
+
+const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', no); });
+
+// ---------------------------------------------------------------- ekspor MP4 (Langkah 7)
+let job = {state: 'idle'};
+/** Render proyek jadi MP4 di D:\MotionStudioEditor\ekspor\<nama>.mp4 dengan Remotion. */
+export async function exportProject(slug, onProgress = () => {}) {
+	const {bundle} = await import('@remotion/bundler');
+	const {renderMedia, selectComposition, ensureBrowser} = await import('@remotion/renderer');
+	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
+	onProgress('Menyiapkan browser render', 0);
+	await ensureBrowser();
+	onProgress('Menyiapkan adegan', 0.02);
+	const serveUrl = await bundle({
+		entryPoint: path.join(APP, 'src', 'render', 'index.ts'),
+		publicDir: dirOf(slug), // media proyek dibaca lewat staticFile('media/...')
+		outDir: path.join(TMP, 'bundle-' + slug),
+		onProgress: (p) => onProgress('Menyiapkan adegan', 0.02 + (p / 100) * 0.08),
+	});
+	const inputProps = {project};
+	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps});
+	const out = path.join(EKSPOR, slug + '.mp4');
+	await renderMedia({
+		composition, serveUrl, inputProps, codec: 'h264', outputLocation: out, overwrite: true,
+		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
+	});
+	return out;
+}
+
+/** Plugin Vite: API proyek, file media, pantau perubahan dari luar, ekspor. */
+export function proyekPlugin() {
+	const written = new Map(); // isi terakhir yang ditulis editor sendiri, supaya tidak memicu muat ulang
+	return {
+		name: 'motionstudio-proyek',
+		configureServer(server) {
+			server.watcher.add(ROOT);
+			const onFile = async (f) => {
+				if (path.basename(f) !== 'proyek.json' || path.dirname(path.dirname(f)) !== ROOT) return;
+				const slug = path.basename(path.dirname(f));
+				const text = await fs.readFile(f, 'utf8').catch(() => null);
+				if (text == null || text === written.get(slug)) return;
+				try { JSON.parse(text); } catch { return; } // file belum selesai ditulis
+				written.set(slug, text);
+				server.ws.send({type: 'custom', event: 'proyek:berubah', data: {slug}});
+			};
+			server.watcher.on('change', onFile);
+			server.watcher.on('add', onFile);
+
+			server.middlewares.use(async (req, res, next) => {
+				const url = new URL(req.url, 'http://x');
+				const q = url.searchParams, json = (v, code = 200) => { res.statusCode = code; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(v)); };
+				try {
+					if (url.pathname.startsWith('/proyek-files/')) return await sendFile(req, res, path.join(dirOf(decodeURIComponent(url.pathname.split('/')[2])), ...url.pathname.split('/').slice(3).map(decodeURIComponent)));
+					if (!url.pathname.startsWith('/api/')) return next();
+					const slug = q.get('slug');
+					switch (`${req.method} ${url.pathname}`) {
+						case 'GET /api/proyek': return json(await list());
+						case 'GET /api/proyek/isi': {
+							const text = await fs.readFile(fileOf(slug), 'utf8');
+							written.set(slug, text);
+							return json(JSON.parse(text));
+						}
+						case 'PUT /api/proyek/isi': {
+							const p = JSON.parse((await body(req)).toString('utf8')), text = JSON.stringify(p, null, '\t');
+							await fs.mkdir(path.join(dirOf(slug), 'media'), {recursive: true});
+							written.set(slug, text);
+							await fs.writeFile(fileOf(slug), text);
+							return json({ok: true});
+						}
+						case 'POST /api/proyek/baru': {
+							const p = JSON.parse((await body(req)).toString('utf8'));
+							let s = slugify(p.name), n = 2;
+							while (existsSync(path.join(ROOT, s))) s = slugify(p.name) + '-' + n++;
+							await fs.mkdir(path.join(ROOT, s, 'media'), {recursive: true});
+							await fs.writeFile(fileOf(s), JSON.stringify(p, null, '\t'));
+							return json({slug: s});
+						}
+						case 'POST /api/media': {
+							const name = path.basename(q.get('nama') ?? 'file').replace(/[<>:"|?*]/g, '_'), dir = path.join(dirOf(slug), 'media');
+							await fs.mkdir(dir, {recursive: true});
+							const ext = path.extname(name), base = name.slice(0, name.length - ext.length);
+							let f = name, n = 2;
+							while (existsSync(path.join(dir, f))) f = `${base}-${n++}${ext}`;
+							await fs.writeFile(path.join(dir, f), await body(req));
+							return json({src: 'media/' + f});
+						}
+						case 'POST /api/ekspor': {
+							if (job.state === 'jalan') return json({error: 'Masih ada ekspor yang berjalan'}, 409);
+							job = {state: 'jalan', slug, stage: 'Mulai', progress: 0};
+							exportProject(slug, (stage, progress) => Object.assign(job, {stage, progress}))
+								.then((out) => { job = {state: 'selesai', slug, out, progress: 1}; })
+								.catch((e) => { job = {state: 'gagal', slug, error: String(e?.message ?? e)}; });
+							return json(job);
+						}
+						case 'GET /api/ekspor': return json(job);
+						case 'GET /api/font': return json(await fonts());
+						case 'POST /api/buka-folder': {
+							// tampilkan file hasil ekspor di File Explorer
+							spawn('explorer', job.out ? ['/select,', job.out] : [EKSPOR], {detached: true, stdio: 'ignore'}).unref();
+							return json({ok: true});
+						}
+					}
+					json({error: 'tidak dikenal'}, 404);
+				} catch (e) {
+					json({error: String(e?.message ?? e)}, 500);
+				}
+			});
+		},
+	};
+}
