@@ -3,6 +3,7 @@ import {setValue, toggleKey} from '../model/ops';
 import {FX, fxGet, newEffect, type Effect, type FxParam, type FxProp, type Layer} from '../model/project';
 import {NumField, type Seg} from './CurvePanel';
 import {Icon} from './icons';
+import {Jog} from './Jog';
 import {dragWin} from './Timeline';
 
 type Edit = (m: (x: Layer) => void, undoable?: boolean) => void;
@@ -11,8 +12,6 @@ type Props = {l: Layer; frame: number; lock: boolean; edit: Edit; setSeg: (s: Se
 const round = (v: number) => Math.round(v * 100) / 100;
 const pid = (e: Effect, k: string) => `${e.id}.${k}` as FxProp;
 const cats = () => [...new Set(Object.values(FX).map((f) => f.cat))];
-/** seret slider: hanya perubahan pertama yang jadi langkah undo */
-const first = {current: false};
 
 /** Seret dengan langkah undo hanya di awal seretan. */
 function drag(ev: React.PointerEvent, move: (m: PointerEvent, first: boolean) => void) {
@@ -103,13 +102,10 @@ export function FxPanel({l, frame, lock, edit, setSeg, toast}: Props) {
 				<div className="fxp" key={pr.k}>
 					<div className="fxl">{kf(e, [pr.k], pr.name)}<span>{pr.name}</span><small>{pr.unit}</small>{curve(e, pr.k)}</div>
 					<div className="fxc">
-						{pr.kind === 'sudut' ? (
-							<Dial value={v} disabled={lock} onDrag={(n, first) => setN(e, pr.k, n, first)} />
-						) : pr.slider ? (
-							<input type="range" min={pr.slider[0]} max={pr.slider[1]} step={(pr.slider[1] - pr.slider[0]) / 400} value={Math.max(pr.slider[0], Math.min(pr.slider[1], v))} disabled={lock}
-								aria-label={pr.name} onPointerDown={() => { first.current = true; }}
-								onChange={(ev) => { setN(e, pr.k, round(clamp(+ev.target.value)), first.current); first.current = false; }} />
-						) : <span />}
+						<div className="jogrow">
+							{pr.kind === 'sudut' && <Dial value={v} disabled={lock} onDrag={(n, first) => setN(e, pr.k, n, first)} />}
+							<Jog label={'Geser ' + pr.name} value={v} min={pr.min} max={pr.max} disabled={lock} onDrag={(n, first) => setN(e, pr.k, clamp(n), first)} />
+						</div>
 						<NumField label={pr.name} value={v} min={pr.min} max={pr.max} disabled={lock} onCommit={(n) => setN(e, pr.k, n)} />
 					</div>
 				</div>
@@ -124,7 +120,9 @@ export function FxPanel({l, frame, lock, edit, setSeg, toast}: Props) {
 						<PointPad l={l} x={x} y={y} disabled={lock} onDrag={(nx, ny, first) => edit((z) => { setValue(z, pid(e, pr.k + 'X'), nx, frame); setValue(z, pid(e, pr.k + 'Y'), ny, frame); }, first)} />
 						<div className="xy">
 							<label>X<NumField label={pr.name + ' X'} value={x} disabled={lock} onCommit={(n) => setN(e, pr.k + 'X', n)} /></label>
+							<Jog label={'Geser ' + pr.name + ' X'} value={x} disabled={lock} onDrag={(n, first) => setN(e, pr.k + 'X', n, first)} />
 							<label>Y<NumField label={pr.name + ' Y'} value={y} disabled={lock} onCommit={(n) => setN(e, pr.k + 'Y', n)} /></label>
+							<Jog label={'Geser ' + pr.name + ' Y'} value={y} disabled={lock} onDrag={(n, first) => setN(e, pr.k + 'Y', n, first)} />
 							<button disabled={lock} onClick={() => edit((z) => { setValue(z, pid(e, pr.k + 'X'), 0, frame); setValue(z, pid(e, pr.k + 'Y'), 0, frame); })}>Ke tengah</button>
 						</div>
 					</div>

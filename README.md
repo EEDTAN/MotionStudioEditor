@@ -39,7 +39,8 @@ Setiap gerakan kamera punya Null sendiri yang berantai: Gerak 1 → Gerak 2 → 
 ### Mask, efek, dan tampilan
 - **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.
 - **Border & Bayangan** dan **Blending & Opasitas**.
-- **Efek**: Flip 3D, Gaussian Blur, Glow, Kecerahan & Kontras, Saturasi, dan Geser Warna. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: slider, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
+- **Penggeser penggaris** di bawah setiap angka (Pindah & Transformasi dan Efek): seret ke kiri atau kanan, atau gulir roda mouse. Tidak ada batas ujung, nilai bisa minus, dan satu langkah = 0,1. Seret cepat untuk loncatan besar, tahan Shift untuk 0,01, tahan Ctrl untuk 1. Tanda 0 menunjukkan letak nol, dan satu kali geser = satu langkah Undo.
+- **Efek**: Flip 3D, Gaussian Blur, Glow, Kecerahan & Kontras, Saturasi, dan Geser Warna. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: penggeser penggaris, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
 
 ![Mask](docs/screens/05-mask.png)
 

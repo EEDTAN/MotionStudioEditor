@@ -249,3 +249,16 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .fontlist .fonts button:hover { background: var(--panel2); }
 .fontlist .fonts button[aria-selected=true] { border-color: var(--acc); color: var(--acc); }
 .sublab { color: var(--dim); display: block; margin: 8px 0 4px; }
+
+/* penggaris geser tanpa batas (Jog.tsx) */
+.jog { position: relative; height: 22px; width: 100%; min-width: 60px; border-radius: 6px; background: #1d1f2e; border: 1px solid var(--line); cursor: ew-resize; touch-action: none; overflow: hidden; }
+.jog .ruler { position: absolute; top: 0; bottom: 0; left: calc(50% - 1980px); width: 3960px; pointer-events: none;
+	background-image: repeating-linear-gradient(90deg, rgba(201,204,224,.6) 0 1px, transparent 1px 60px), repeating-linear-gradient(90deg, rgba(201,204,224,.28) 0 1px, transparent 1px 6px);
+	background-size: 60px 100%, 6px 45%; background-repeat: repeat-x; }
+.jog::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--acc); }
+.jog:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.jog.drag { border-color: var(--acc); }
+.jog.off { opacity: .4; cursor: default; }
+.jog .zero { position: absolute; bottom: 1px; font-size: 9px; line-height: 1; transform: translateX(-50%); color: var(--acc); pointer-events: none; }
+.jogrow { display: flex; gap: 8px; align-items: center; }
+.vb .jog { width: 92px; margin-top: 2px; }

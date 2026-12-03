@@ -5,6 +5,7 @@ import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Pro
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
+import {Jog} from './Jog';
 import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
@@ -60,6 +61,8 @@ const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; n
 	skew: {name: 'Miring', props: ['skx', 'sky'], noNull: true, drag: (dx, dy) => ({skx: dx * 0.3, sky: dy * 0.3})},
 	depth: {name: 'Kedalaman', props: ['z'], drag: (_dx, dy) => ({z: -dy * 3})},
 };
+/** batas wajar nilai (lainnya tanpa batas, boleh minus) */
+const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity]};
 let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
 export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
@@ -90,6 +93,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 		return (
 			<div className="vb" key={p}>
 				<NumField label={PROPS[p][0]} value={valueAt(l, p, frame)} disabled={lock} onCommit={(v) => edit((x) => setValue(x, p, v, frame))} />
+				<Jog label={'Geser ' + PROPS[p][0]} value={valueAt(l, p, frame)} min={LIMIT[p]?.[0]} max={LIMIT[p]?.[1]} disabled={lock} onDrag={(v, first) => edit((x) => setValue(x, p, v, frame), first)} />
 				<div className="lab">
 					<button className={'kf' + (on ? ' on' : k.length ? ' has' : '')} title="Tambah/hapus keyframe di frame ini" aria-label={'Keyframe ' + PROPS[p][0]} aria-pressed={on} disabled={lock}
 						onClick={() => edit((x) => toggleKey(x, p, frame))}>{on || k.length ? '◆' : '◇'}</button>
