@@ -1,3 +1,4 @@
+import {Suspense, type ComponentType} from 'react';
 import type React from 'react';
 import {AbsoluteFill, Html5Audio, Html5Video, Img, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import {children, FX, isNull, spanOf, valueAt, type Layer, type Project, type Prop} from '../model/project';
@@ -17,6 +18,8 @@ export type SceneProps = {
 	onPick?: (id: string | null, e: React.PointerEvent) => void;
 	/** editor: alamat folder proyek (media/x.png → /proyek-files/<nama>/media/x.png). Kosong = render MP4 (staticFile). */
 	mediaBase?: string;
+	/** komponen React dari file kode proyek ("kode/film.tsx" → export default). Editor dan render masing-masing memuatnya sendiri. */
+	kode?: (src: string) => ComponentType<Record<string, unknown>> | null | undefined;
 };
 
 /** Alamat file media: path relatif di proyek.json ("media/foto.png") diubah sesuai tempat adegan dijalankan. */
@@ -53,7 +56,19 @@ export const textFont = (l: Layer): React.CSSProperties => ({
 const STARS = Array.from({length: 150}, (_, i) => [(i * 937) % 2600, (i * 577) % 2600, 1.5 + (i % 3)]);
 const full: React.CSSProperties = {width: '100%', height: '100%'};
 
-function Inner({l, src, fps}: {l: Layer; src?: string; fps: number}) {
+function Inner({l, src, fps, kode}: {l: Layer; src?: string; fps: number; kode?: SceneProps['kode']}) {
+	if (l.type === 'kode') {
+		const C = l.src ? kode?.(l.src) : null;
+		if (!C) return <div style={{...full, display: 'grid', placeItems: 'center', border: '4px dashed rgba(255,255,255,.4)', color: 'rgba(255,255,255,.6)', fontSize: 40}}>File kode tidak ditemukan: {l.src}</div>;
+		// frame di dalam adegan = frame sejak awal batang + offset (bagian yang dilewati saat dipotong)
+		return (
+			<Sequence from={l.start} durationInFrames={l.end - l.start + 1} layout="none">
+				<Sequence from={-(l.offset ?? 0)} layout="none">
+					<Suspense fallback={null}><C {...l.props} /></Suspense>
+				</Sequence>
+			</Sequence>
+		);
+	}
 	if (l.kind === 'langit') return <div style={{...full, background: 'linear-gradient(180deg,#0b1430 0%,#1c2c5c 55%,#34487f 100%)'}} />;
 	if (l.kind === 'bintang')
 		return (
@@ -93,7 +108,7 @@ function Inner({l, src, fps}: {l: Layer; src?: string; fps: number}) {
 	if (l.type === 'teks') return <div style={textFont(l)}>{l.text}</div>;
 	if (l.type === 'gambar' && src && l.video)
 		return (
-			<Sequence from={l.start} layout="none">
+			<Sequence from={l.start} durationInFrames={l.end - l.start + 1} layout="none">
 				<Html5Video src={src} trimBefore={l.offset || undefined} volume={volumeOf(l, fps)} style={{...full, objectFit: 'contain', display: 'block'}} />
 			</Sequence>
 		);
@@ -150,7 +165,7 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 			style={style}
 			onPointerDown={onPick ? (ev) => { ev.stopPropagation(); onPick(l.id, ev); } : undefined}
 		>
-			<Inner l={l} src={l.src ? resolveSrc(l.src, props.mediaBase) : undefined} fps={project.fps} />
+			<Inner l={l} src={l.src && l.type !== 'kode' ? resolveSrc(l.src, props.mediaBase) : undefined} fps={project.fps} kode={props.kode} />
 			{sub}
 		</div>
 	);

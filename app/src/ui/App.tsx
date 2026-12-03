@@ -1,18 +1,19 @@
 import {Player, type PlayerRef} from '@remotion/player';
-import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {addLayer, byId, canCut, cutLayer, cutLeft, cutRight, dupLayer, removeLayer, setValue, type CutMode} from '../model/ops';
 import {isNull, TYPE, valueAt, type LayerType} from '../model/project';
-import {createProject, exportStatus, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob} from '../model/files';
+import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
 import {useProject} from '../model/store';
 import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
 import {Icon, Logo} from './icons';
+import {kodeLoader} from './kode';
 import type {Seg} from './CurvePanel';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
 
-const SHEET: [LayerType, string][] = [['null', 'Null · Gerakan Kamera'], ['bentuk', 'Bentuk'], ['teks', 'Teks'], ['gambar', 'Gambar & Video'], ['audio', 'Audio'], ['grup', 'Grup']];
+const SHEET: [LayerType, string][] = [['null', 'Null · Gerakan Kamera'], ['bentuk', 'Bentuk'], ['teks', 'Teks'], ['gambar', 'Gambar & Video'], ['audio', 'Audio'], ['grup', 'Grup'], ['kode', 'Adegan Kode']];
 const round = (v: number) => Math.round(v * 100) / 100;
 
 type MenuItem = [label: string, hint: string, action?: () => void];
@@ -110,6 +111,13 @@ export function App() {
 		setMenu(null);
 		if (type === 'gambar' && !extra) return fileImg.current?.click();
 		if (type === 'audio' && !extra) return fileAud.current?.click();
+		if (type === 'kode' && !extra) {
+			// adegan kode ditulis lewat terminal di proyek/<nama>/kode/; yang pertama dipakai, file lain bisa dipilih di panel Isi
+			if (slug) listKode(slug).then((fs) => fs.length
+				? doAdd('kode', {name: fs[0].replace(/^kode\/|\.[jt]sx?$/g, ''), src: fs[0]})
+				: toast(`Belum ada file adegan. Tulis komponen React (export default) di folder proyek/${slug}/kode/, lalu coba lagi.`));
+			return;
+		}
 		let name = '';
 		update((p) => { name = addLayer(p, type, frame, extra).name; });
 		setSelId(nextId);
@@ -284,7 +292,10 @@ export function App() {
 		return () => window.removeEventListener('pointerdown', close);
 	}, [menu]);
 
-	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : ''};
+	const kode = useMemo(() => (slug ? kodeLoader(slug) : undefined), [slug]);
+	// staticFile('x') di adegan kode = file x di folder proyek, sama seperti saat ekspor
+	if (slug) (window as {remotion_staticBase?: string}).remotion_staticBase = mediaBase(slug).slice(0, -1);
+	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode};
 
 	return (
 		<div className="app">
@@ -319,7 +330,7 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} />
 
 			<Timeline
 				project={project}

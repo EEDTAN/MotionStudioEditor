@@ -1,7 +1,7 @@
 import {E, easeAt, type Ease} from './ease';
 
 /** Satu file proyek = semua ini. Disimpan sebagai proyek.json di D:\MotionStudioEditor\proyek\<nama>\. */
-export type LayerType = 'null' | 'bentuk' | 'teks' | 'gambar' | 'audio' | 'grup';
+export type LayerType = 'null' | 'bentuk' | 'teks' | 'gambar' | 'audio' | 'grup' | 'kode';
 export type Prop = 'x' | 'y' | 'z' | 'scale' | 'rot' | 'rx' | 'ry' | 'skx' | 'sky' | 'op' | 'mx' | 'my' | 'mw' | 'mh';
 export type Key = {f: number; v: number; ease: Ease};
 export type Effect = {type: string; val: number; on: boolean};
@@ -46,6 +46,8 @@ export type Layer = {
 	fadeOut?: number;
 	/** audio & video: berapa frame awal file yang dilewati (bertambah saat dipotong kiri) */
 	offset?: number;
+	/** adegan kode: props untuk komponen di file src (kode/<nama>.tsx) */
+	props?: Record<string, unknown>;
 };
 export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]};
 
@@ -56,6 +58,7 @@ export const TYPE: Record<LayerType, {label: string; color: string}> = {
 	gambar: {label: 'Gambar & Video', color: 'var(--c-gambar)'},
 	audio: {label: 'Audio', color: 'var(--c-audio)'},
 	grup: {label: 'Grup', color: 'var(--c-grup)'},
+	kode: {label: 'Adegan Kode', color: 'var(--c-kode)'},
 };
 
 export const PROPS: Record<Prop, [string, number]> = {

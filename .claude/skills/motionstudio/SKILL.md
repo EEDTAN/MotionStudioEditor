@@ -1,6 +1,6 @@
 ---
 name: motionstudio
-description: Create and edit MotionStudioEditor video projects from the terminal by writing proyek.json (layers, keyframes, motion curves, camera Nulls, effects, masks, text fonts, audio), then export MP4. Use when the user asks to make or change a video in MotionStudioEditor, animate something in a "proyek", or export one.
+description: Create and edit MotionStudioEditor video projects from the terminal by writing proyek.json (layers, keyframes, motion curves, camera Nulls, effects, masks, text fonts, audio) and code scenes (React/Remotion components in the project's kode/ folder), then export MP4. Use when the user asks to make or change a video in MotionStudioEditor, animate something in a "proyek", or export one.
 ---
 
 # MotionStudioEditor: edit projects from the terminal
@@ -53,7 +53,7 @@ Missing optional layer fields are filled with defaults when the project is loade
 | Field | Meaning |
 |---|---|
 | `id` | `"L1"`, `"L2"`, … |
-| `type` | `"null"` camera move, `"bentuk"` shape, `"teks"` text, `"gambar"` image or video, `"audio"`, `"grup"` group |
+| `type` | `"null"` camera move, `"bentuk"` shape, `"teks"` text, `"gambar"` image or video, `"audio"`, `"grup"` group, `"kode"` code scene (see below) |
 | `name` | label in the timeline. Give every element its own clear name. |
 | `parent` | id of a Null or grup, or `null`. A child follows all of its parent's transforms. |
 | `start`, `end` | visible frame range, inclusive (default `0` to `duration-1`). A Null's range is ignored: it is active from its first to its last keyframe. |
@@ -151,6 +151,25 @@ Never write `ease.r`. The editor sets it only when a layer is cut.
 ### Mask
 
 `"mask": {"on": true, "shape": "kotak" | "bulat", "radius": 0, "feather": 0, "invert": false}`. Position and size come from the `mx`, `my`, `mw` and `mh` properties, which can be keyframed. Example: a wipe that reveals a layer from the centre animates `mw` from 0 to 100.
+
+### Code scenes (`type: "kode"`)
+
+Use a code scene for anything the layer types cannot draw: phone-app UIs, typed chat, maps, charts, a whole Remotion film. The scene is one layer, so timing, cuts, Null camera, effects, mask and blend still work on it in the editor.
+
+- Write the component in `proyek/<slug>/kode/<name>.tsx` with a **default export**. Only files directly inside `kode/` are scenes. Put helpers in subfolders and import them with relative paths.
+- Layer: `{"type": "kode", "src": "kode/<name>.tsx", "w": <project width>, "h": <project height>, "base": {"x": 0, "y": 0, "z": 0}, "props": {...}}`. `props` is passed to the component.
+- Time inside the component: `useCurrentFrame()` = frame − `start` + `offset`. When the editor cuts a code layer, the second part gets an `offset`, so the picture continues exactly.
+- `useVideoConfig()` returns the project's size, fps and duration.
+- `staticFile('x')` points to file `x` in the project folder. Put images and sounds there, e.g. `media/` or your own folders.
+- Packages you can import: `react`, `remotion`, `zod`, and `@remotion/effects`, `google-fonts`, `layout-utils`, `media`, `motion-blur`, `noise`, `paths`, `shapes`. For another package, run `npm install <pkg>` inside `app/`.
+- The editor preview reloads code changes by itself. `HtmlInCanvas` and `@remotion/motion-blur` need Chrome or Edge 149+ with `chrome://flags/#canvas-draw-element` (`edge://flags/...`) enabled for the preview. Export works without the flag.
+- Check a frame quickly by exporting, or ask the user to look at the preview.
+
+Bringing in an existing Remotion project (the editor never changes the original folder):
+1. Copy its `src/` to `proyek/<slug>/kode/<name>/`, and the contents of its `public/` into `proyek/<slug>/`.
+2. Write `kode/<entry>.tsx` that default-exports the main composition component with its default props, e.g. `export default (p) => <Film {...DEFAULTS} {...p} />`.
+3. Give `proyek.json` the composition's width, height, fps and duration.
+4. Add one code layer per scene. Each layer uses the same `src`, with `start`/`end` set to the scene's frames and `offset` equal to `start`. Name each layer after what the scene shows.
 
 ## Recipes
 

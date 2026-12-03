@@ -77,6 +77,17 @@ export function fonts() {
 	}));
 }
 
+/** Folder kode/ proyek; kalau belum ada, folder kosong supaya bundel tetap jalan. */
+const kodeDir = (slug) => {
+	const d = path.join(dirOf(slug), 'kode');
+	if (existsSync(d)) return d;
+	const empty = path.join(TMP, 'kode-kosong');
+	mkdirSync(empty, {recursive: true});
+	return empty;
+};
+const KODE_FILE = /\.[jt]sx?$/;
+export const kodeFiles = async (slug) => (await fs.readdir(path.join(dirOf(slug), 'kode')).catch(() => [])).filter((f) => KODE_FILE.test(f)).map((f) => 'kode/' + f);
+
 const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', no); });
 
 // ---------------------------------------------------------------- ekspor MP4 (Langkah 7)
@@ -94,21 +105,43 @@ export async function exportProject(slug, onProgress = () => {}) {
 		publicDir: dirOf(slug), // media proyek dibaca lewat staticFile('media/...')
 		outDir: path.join(TMP, 'bundle-' + slug),
 		onProgress: (p) => onProgress('Menyiapkan adegan', 0.02 + (p / 100) * 0.08),
+		// adegan kode: file di proyek/<nama>/kode/ ikut dibundel, dan paket npm-nya dicari di node_modules editor
+		webpackOverride: (c) => ({
+			...c,
+			resolve: {...c.resolve, modules: [path.join(APP, 'node_modules'), 'node_modules'], alias: {...c.resolve?.alias, '@kode-proyek': kodeDir(slug)}},
+		}),
 	});
 	const inputProps = {project};
-	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps});
+	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur)
+	const chromiumOptions = {gl: 'angle'};
+	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions});
 	const out = path.join(EKSPOR, slug + '.mp4');
 	await renderMedia({
-		composition, serveUrl, inputProps, codec: 'h264', outputLocation: out, overwrite: true,
+		// concurrency 4: adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
+		composition, serveUrl, inputProps, chromiumOptions, concurrency: 4, codec: 'h264', outputLocation: out, overwrite: true,
 		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
 	});
 	return out;
 }
 
+/**
+ * File kode di folder proyek ada di luar app/, jadi import paket ('remotion', 'zod', ...) dari sana
+ * dicari di node_modules editor, sama seperti saat ekspor.
+ */
+const kodeResolver = {
+	name: 'motionstudio-kode',
+	enforce: 'pre',
+	async resolveId(id, importer) {
+		if (!importer || id.startsWith('.') || id.startsWith('/') || id.startsWith('\0') || path.isAbsolute(id)) return null;
+		if (!path.resolve(importer.split('?')[0]).startsWith(ROOT + path.sep)) return null;
+		return this.resolve(id, path.join(APP, 'src', 'main.tsx'), {skipSelf: true});
+	},
+};
+
 /** Plugin Vite: API proyek, file media, pantau perubahan dari luar, ekspor. */
 export function proyekPlugin() {
 	const written = new Map(); // isi terakhir yang ditulis editor sendiri, supaya tidak memicu muat ulang
-	return {
+	return [kodeResolver, {
 		name: 'motionstudio-proyek',
 		configureServer(server) {
 			server.watcher.add(ROOT);
@@ -172,6 +205,7 @@ export function proyekPlugin() {
 						}
 						case 'GET /api/ekspor': return json(job);
 						case 'GET /api/font': return json(await fonts());
+						case 'GET /api/kode': return json(await kodeFiles(slug));
 						case 'POST /api/buka-folder': {
 							// tampilkan file hasil ekspor di File Explorer
 							spawn('explorer', job.out ? ['/select,', job.out] : [EKSPOR], {detached: true, stdio: 'ignore'}).unref();
@@ -184,5 +218,5 @@ export function proyekPlugin() {
 				}
 			});
 		},
-	};
+	}];
 }

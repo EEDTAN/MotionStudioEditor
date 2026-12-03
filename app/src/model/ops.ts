@@ -35,7 +35,7 @@ export const setValue = (l: Layer, prop: Prop, v: number, f: number) => {
 	} else l.base[prop] = v;
 };
 
-const LABEL: Record<Exclude<LayerType, 'null'>, string> = {bentuk: 'Bentuk', teks: 'Teks', gambar: 'Gambar', audio: 'Audio', grup: 'Grup'};
+const LABEL: Record<Exclude<LayerType, 'null'>, string> = {bentuk: 'Bentuk', teks: 'Teks', gambar: 'Gambar', audio: 'Audio', grup: 'Grup', kode: 'Adegan'};
 
 /** Tambah layer. Null baru masuk di ujung rantai kamera dan mengambil alih layer yang tadinya ikut ujung rantai. */
 export function addLayer(p: Project, type: LayerType, frame: number, extra: {name?: string; src?: string; video?: boolean} = {}) {
@@ -57,6 +57,7 @@ export function addLayer(p: Project, type: LayerType, frame: number, extra: {nam
 	else if (type === 'teks') l = newLayer(p, {type, name, text: name, fontSize: 72, w: 520, h: 110, base});
 	else if (type === 'grup') l = newLayer(p, {type, name});
 	else if (type === 'gambar') l = newLayer(p, {type, name, src: extra.src, video: extra.video, w: 600, h: 600, base});
+	else if (type === 'kode') l = newLayer(p, {type, name, src: extra.src, w: p.width, h: p.height, base: {x: 0, y: 0, z: 0}});
 	else l = newLayer(p, {type, name, src: extra.src});
 	if (type !== 'audio') l.parent = end?.id ?? null;
 	const first = p.layers.findIndex((x) => x.parent === l.parent);

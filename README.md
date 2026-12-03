@@ -9,7 +9,7 @@ Dibangun di atas **[Remotion](https://www.remotion.dev)**: preview memakai Remot
 ## Fitur
 
 ### Layer dan timeline
-Ada enam jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gambar & Video**, **Audio**, dan **Grup**.
+Ada tujuh jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gambar & Video**, **Audio**, **Grup**, dan **Adegan Kode**.
 - Tambah layer lewat tombol **+** di pojok timeline.
 - Klik batang untuk memilih. Seret batang untuk menggeser waktu, seret ‹ › untuk memanjangkan atau memendekkan, dan seret ≡ untuk mengubah urutan.
 - Ada tiga cara potong: **Potong Kiri** `[`, **Potong** `S` (belah dua), dan **Potong Kanan** `]`.
@@ -46,6 +46,15 @@ Setiap gerakan kamera punya Null sendiri yang berantai: Gerak 1 → Gerak 2 → 
 Pilih huruf dari semua font yang terpasang di komputer. Ada pengaturan tebal, miring, rata kiri/tengah/kanan, jarak huruf, dan jarak baris. Teks bisa lebih dari satu baris, dan kotak teks otomatis pas dengan isinya.
 
 ![Huruf](docs/screens/06-huruf.png)
+
+### Adegan dari kode
+Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi HP, chat yang mengetik, peta, atau satu film Remotion utuh, tulis komponen React di folder `proyek/<nama>/kode/`. Komponen itu lalu masuk sebagai satu layer **Adegan Kode**. Waktunya, potongannya, kamera Null, efek, dan mask tetap diatur di editor. Kalau dipotong, gambarnya tetap bersambung.
+
+- Kodenya diubah lewat terminal, dan preview di editor langsung ikut berubah.
+- `staticFile('foto.jpg')` mengambil file dari folder proyek itu sendiri.
+- Paket Remotion yang sudah terpasang: effects, google-fonts, layout-utils, media, motion-blur, noise, paths, shapes, dan zod.
+- Proyek Remotion yang sudah ada juga bisa dimasukkan. Caranya ada di skill `motionstudio`.
+- Adegan yang memakai `HtmlInCanvas` atau motion blur butuh Chrome/Edge versi 149 ke atas dengan `edge://flags/#canvas-draw-element` dinyalakan supaya tampil di preview. Ekspor MP4 tetap jalan tanpa pengaturan itu.
 
 ### Proyek dan ekspor
 - **Proyek Baru** dengan ukuran siap pakai: TikTok/Reels 1080×1920, YouTube 1920×1080, Kotak, atau Instagram 4:5. Ukuran lain bisa diketik sendiri.

@@ -2,7 +2,7 @@
 :root {
 	--bg: #1b1c2a; --panel: #25273a; --panel2: #2e3148; --line: #3a3e58; --text: #eef0f7; --dim: #a9adc6;
 	--acc: #3ee0a1; --acc-soft: rgba(62,224,161,.14);
-	--c-null: #5b5f78; --c-bentuk: #2f74b5; --c-teks: #b5601b; --c-gambar: #1f8579; --c-audio: #3b843a; --c-grup: #c23d66;
+	--c-null: #5b5f78; --c-bentuk: #2f74b5; --c-teks: #b5601b; --c-gambar: #1f8579; --c-audio: #3b843a; --c-grup: #c23d66; --c-kode: #7552b0;
 	--r: 10px;
 }
 * { box-sizing: border-box; }

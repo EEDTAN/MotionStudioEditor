@@ -21,4 +21,6 @@ export const uploadMedia = (slug: string, f: File) => call<{src: string}>(`/api/
 export const startExport = (slug: string) => call<ExportJob>('/api/ekspor' + q(slug), {method: 'POST'});
 export const exportStatus = () => call<ExportJob>('/api/ekspor');
 export const openExportFolder = () => call('/api/buka-folder', {method: 'POST'});
+/** File adegan kode proyek: ["kode/film.tsx", ...] */
+export const listKode = (slug: string) => call<string[]>('/api/kode' + q(slug));
 export const mediaBase = (slug: string) => `/proyek-files/${encodeURIComponent(slug)}/`;

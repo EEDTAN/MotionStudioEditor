@@ -1,4 +1,5 @@
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {listKode} from '../model/files';
 import {setValue, toggleKey} from '../model/ops';
 import {BLENDS, FX, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
@@ -7,7 +8,7 @@ import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
 type Update = (m: (p: Project) => void, undoable?: boolean) => void;
-type Props = {project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void};
+type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void};
 type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
 type ToolKey = 'move' | 'rotate' | 'scale' | 'skew' | 'depth';
 
@@ -24,6 +25,30 @@ const PANELS: [PanelKey, IconName, string][] = [
 	['audio', 'audio', 'Suara'],
 ];
 
+/** Isi adegan kode: file komponen dan props-nya (JSON). Kodenya sendiri diubah lewat terminal. */
+function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x: Layer) => void) => void}) {
+	const [files, setFiles] = useState<string[]>([]);
+	const [txt, setTxt] = useState(() => JSON.stringify(l.props ?? {}, null, 2));
+	const [bad, setBad] = useState(false);
+	useEffect(() => { if (slug) listKode(slug).then(setFiles, () => {}); }, [slug]);
+	const save = () => {
+		try { const v = JSON.parse(txt.trim() || '{}'); setBad(false); edit((x) => { x.props = v; }); } catch { setBad(true); }
+	};
+	return (
+		<div>
+			<div className="rowp"><label>File adegan</label>
+				<select value={l.src ?? ''} aria-label="File adegan" onChange={(e) => edit((x) => { x.src = e.target.value; })}>
+					{[...new Set([l.src ?? '', ...files])].filter(Boolean).map((f) => <option key={f} value={f}>{f}</option>)}
+				</select>
+			</div>
+			<div className="sublab">Props (JSON)</div>
+			<textarea rows={6} value={txt} aria-label="Props adegan" spellCheck={false} onChange={(e) => setTxt(e.target.value)} onBlur={save} />
+			{bad && <p className="note">Penulisan JSON belum benar, jadi belum disimpan.</p>}
+			<p className="note">Adegan ini digambar oleh kode di folder proyek (kode/). Kodenya diubah lewat terminal dan preview langsung ikut berubah. Waktu, potongan, kamera Null, efek, dan mask diatur di editor seperti layer lain.</p>
+		</div>
+	);
+}
+
 /** Alat di panel Pindah. Null (gerakan kamera) tidak punya Miring dan Flip 3D: itu diatur di layer isinya. */
 const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; noNull?: boolean; drag: (dx: number, dy: number, n: boolean) => Partial<Record<Prop, number>>}> = {
 	move: {name: 'Geser', props: ['x', 'y'], drag: (dx, dy) => ({x: dx * 2, y: dy * 2})},
@@ -34,7 +59,7 @@ const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; n
 };
 let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
-export function RightPanel({project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
+export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
 	const [fxPicker, setFxPicker] = useState(false);
@@ -180,7 +205,9 @@ export function RightPanel({project, selId, frame, update, onDelete, seg, setSeg
 		);
 	} else if (open === 'color') {
 		title = PANELS[1][2];
-		body = l.type === 'gambar' ? (
+		body = l.type === 'kode' ? (
+			<KodeBody l={l} slug={slug} edit={edit} />
+		) : l.type === 'gambar' ? (
 			<p className="note" style={{marginTop: 0}}>Layer gambar memakai warna aslinya. Untuk mengubah warnanya, pakai panel Efek (Kecerahan, Saturasi, Geser Warna).</p>
 		) : (
 			<div>
