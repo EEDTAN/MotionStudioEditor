@@ -1,6 +1,6 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {addLayer, byId, canCut, cutLayer, cutLeft, cutRight, dupLayer, removeLayer, setValue, type CutMode} from '../model/ops';
+import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip} from '../model/ops';
 import {isNull, TYPE, valueAt, type LayerType} from '../model/project';
 import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
@@ -117,6 +117,33 @@ export function App() {
 		}
 	};
 	const doDup = () => { const l = needSel(); if (!l) return; update((p) => { dupLayer(p, l.id); }); setSelId(nextId); toast(`Diduplikat: "${l.name} (salinan)"`); };
+	// keyframe: tambah di playhead, salin semua ◆ satu layer, tempel ke layer lain (gerakan sama persis)
+	const keyClip = useRef<KeyClip | null>(null);
+	const doAddKey = () => {
+		const l = needSel();
+		if (!l) return;
+		if (l.locked) return toast('Layer ini dikunci');
+		const n = keyTargets(l).filter((p) => !(l.keys[p] ?? []).some((k) => k.f === frame)).length;
+		if (!n) return toast(`Semua pengaturan ber-◆ di "${l.name}" sudah punya ◆ di frame ${frame}`);
+		update((p) => { addKeysAt(byId(p, l.id)!, frame); });
+		toast(`${n} ◆ dipasang di frame ${frame}`);
+	};
+	const doCopyKeys = () => {
+		const l = needSel();
+		if (!l) return;
+		const c = copyKeys(l);
+		if (!c) return toast(`"${l.name}" belum punya keyframe`);
+		keyClip.current = c;
+		toast(`${c.n} ◆ dari "${l.name}" disalin. Pilih layer lain, taruh playhead, lalu Tempel ◆`);
+	};
+	const doPasteKeys = () => {
+		const l = needSel(), c = keyClip.current;
+		if (!l) return;
+		if (!c) return toast('Salin keyframe dulu dari layer lain');
+		if (l.locked) return toast('Layer ini dikunci');
+		update((p) => { pasteKeys(byId(p, l.id)!, c, frame); });
+		toast(`${c.n} ◆ dari "${c.name}" ditempel ke "${l.name}" mulai frame ${frame}`);
+	};
 	const doDelete = () => { const l = needSel(); if (!l) return; update((p) => removeLayer(p, l.id)); setSelId(null); toast(`"${l.name}" dihapus · Ctrl+Z untuk membatalkan`); };
 	const doAdd = (type: LayerType, extra?: {name: string; src: string; video?: boolean}) => {
 		setSheet(false);
@@ -392,6 +419,9 @@ export function App() {
 						<button className="tb cut" title="Potong Kiri: buang bagian kiri playhead ([)" onClick={() => doCut('kiri')}><Icon name="cutl" />Potong Kiri</button>
 						<button className="tb cut" title="Potong: belah dua di playhead (S)" onClick={() => doCut('belah')}><Icon name="cut" />Potong</button>
 						<button className="tb cut" title="Potong Kanan: buang bagian kanan playhead (])" onClick={() => doCut('kanan')}><Icon name="cutr" />Potong Kanan</button>
+						<button className="tb cut" title="Tambah keyframe di playhead untuk layer terpilih (semua pengaturan yang sudah ber-◆; kalau belum ada: Posisi X, Y, Z)" onClick={doAddKey}>＋◆</button>
+						<button className="tb cut" title="Salin semua keyframe layer terpilih, termasuk kurva dan efeknya" onClick={doCopyKeys}>Salin ◆</button>
+						<button className="tb cut" title="Tempel keyframe yang disalin ke layer terpilih, mulai dari playhead" onClick={doPasteKeys}>Tempel ◆</button>
 						<button className="tb" title="Duplikat layer (Ctrl+D)" aria-label="Duplikat layer" onClick={doDup}><Icon name="dup" /></button>
 						<button className="tb" title="Preview layar penuh" aria-label="Preview layar penuh" onClick={() => player.current?.requestFullscreen()}><Icon name="full" /></button>
 					</>,

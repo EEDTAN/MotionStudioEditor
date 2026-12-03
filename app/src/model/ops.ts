@@ -3,7 +3,7 @@
  * dan sama perilakunya dengan mockup yang disetujui.
  */
 import {E, type Ease} from './ease';
-import {allKeyFrames, children, isNull, spanOf, valueAt, type AnyProp, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
+import {allKeyFrames, children, isNull, newEffect, spanOf, valueAt, type AnyProp, type Effect, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
 
 export const byId = (p: Project, id: string | null) => p.layers.find((l) => l.id === id);
 const key = (f: number, v: number, e: Ease = E()): Key => ({f, v, ease: structuredClone(e)});
@@ -220,5 +220,38 @@ export function toggleKey(l: Layer, prop: AnyProp, f: number) {
 	} else {
 		k.push(key(f, valueAt(l, prop, f)));
 		k.sort((a, b) => a.f - b.f);
+	}
+}
+
+/** Pengaturan yang diberi ◆ oleh tombol Tambah keyframe: yang sudah punya ◆, atau Posisi X, Y, Z kalau belum ada sama sekali. */
+export const keyTargets = (l: Layer): AnyProp[] => (Object.keys(l.keys).length ? (Object.keys(l.keys) as AnyProp[]) : ['x', 'y', 'z']);
+/** Tambah keyframe: ◆ di frame f untuk keyTargets yang belum punya ◆ di frame itu. Hasilnya jumlah ◆ baru. */
+export function addKeysAt(l: Layer, f: number) {
+	const ps = keyTargets(l).filter((p) => !(l.keys[p] ?? []).some((k) => k.f === f));
+	for (const p of ps) toggleKey(l, p, f);
+	return ps.length;
+}
+
+/** Salinan keyframe: semua ◆ satu layer (frame dihitung dari ◆ pertamanya) dan efek yang pengaturannya ber-◆. */
+export type KeyClip = {keys: Layer['keys']; effects: Effect[]; f0: number; n: number; name: string};
+export function copyKeys(l: Layer): KeyClip | null {
+	const fs = allKeyFrames(l);
+	if (!fs.length) return null;
+	const ids = new Set(Object.keys(l.keys).filter((p) => p.includes('.')).map((p) => p.split('.')[0]));
+	return structuredClone({keys: l.keys, effects: l.effects.filter((e) => ids.has(e.id)), f0: fs[0], n: Object.values(l.keys).reduce((t, k) => t + (k?.length ?? 0), 0), name: l.name});
+}
+/** Tempel keyframe mulai frame f: pengaturan yang ada di salinan diganti ◆-nya; efek yang belum ada di layer ini ikut ditambahkan. */
+export function pasteKeys(l: Layer, c: KeyClip, f: number) {
+	const id: Record<string, string> = {};
+	for (const e of c.effects) {
+		let t = l.effects.find((x) => x.type === e.type);
+		if (!t) { t = {...structuredClone(e), id: newEffect(l, e.type).id}; l.effects.push(t); }
+		id[e.id] = t.id;
+	}
+	for (const [p, ks] of Object.entries(c.keys)) {
+		const [a, b] = p.split('.');
+		const q = (b ? `${id[a]}.${b}` : p) as AnyProp;
+		l.keys[q] = ks!.map((k) => ({...structuredClone(k), f: k.f - c.f0 + f}));
+		delete l.base[q];
 	}
 }
