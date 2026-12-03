@@ -22,7 +22,11 @@ Ada delapan jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gamb
 Ada empat alat: Posisi (X, Y, dan Z maju/mundur di satu tempat), Putar (Rotasi, Putar 3D X, dan Putar 3D Y untuk membalik atau memiringkan layer), Skala, dan Miring.
 - Nilainya bisa diketik, atau diubah dengan menyeret kotak "Seret di sini".
 - Tombol ◆ memasang keyframe di posisi playhead.
-- Di bilah timeline, **＋◆** memasang keyframe di playhead untuk semua pengaturan layer terpilih yang sudah punya ◆ (kalau belum ada, di Posisi X, Y, Z). **Salin ◆** menyalin semua keyframe sebuah layer, termasuk kurva dan efeknya, lalu **Tempel ◆** memasangnya ke layer lain mulai dari playhead, jadi gerakannya sama persis.
+- Di bilah timeline, tombol di kanan dikelompokkan jadi tiga: **Potong** (kiri, belah dua, kanan), **Keyframe**, dan **Layer** (duplikat, layar penuh). Nama lengkap setiap tombol muncul saat mouse diarahkan ke tombol itu. Isi kelompok Keyframe:
+  - **Tambah ◆** (tombol K) memasang keyframe di playhead untuk semua pengaturan layer terpilih yang sudah punya ◆. Kalau belum ada, ◆ dipasang di Posisi X, Y, Z.
+  - **Hapus ◆** (Shift+K) menghapus semua ◆ layer terpilih di posisi playhead. Klik ◆ di timeline untuk loncat ke sana. Klik kanan sebuah ◆ untuk langsung menghapus ◆ itu saja.
+  - **Salin ◆** menyalin semua keyframe sebuah layer, termasuk kurva dan efeknya.
+  - **Tempel ◆** memasang keyframe salinan ke layer lain mulai dari playhead, jadi gerakannya sama persis.
 - Elemen juga bisa diseret langsung di preview.
 
 ![Pindah & Transformasi](docs/screens/03-pindah-transformasi.png)

@@ -1,6 +1,6 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip} from '../model/ops';
+import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip, removeKeysAt} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
 import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
@@ -140,6 +140,16 @@ export function App() {
 		if (!n) return toast(`Semua pengaturan ber-◆ di "${l.name}" sudah punya ◆ di frame ${frame}`);
 		update((p) => { addKeysAt(byId(p, l.id)!, frame); });
 		toast(`${n} ◆ dipasang di frame ${frame}`);
+	};
+	const doDelKey = () => {
+		const l = needSel();
+		if (!l) return;
+		if (l.locked) return toast('Layer ini dikunci');
+		const n = (Object.values(l.keys) as {f: number}[][]).filter((k) => k.some((kk) => kk.f === frame)).length;
+		if (!n) return toast(`Tidak ada ◆ "${l.name}" di frame ${frame}. Klik ◆ di timeline untuk loncat ke sana, atau klik kanan ◆ untuk langsung menghapusnya`);
+		update((p) => { removeKeysAt(byId(p, l.id)!, frame); });
+		setSeg(null);
+		toast(`${n} ◆ dihapus di frame ${frame} · Ctrl+Z untuk membatalkan`);
 	};
 	const doCopyKeys = () => {
 		const l = needSel();
@@ -350,6 +360,7 @@ export function App() {
 			else if (e.ctrlKey && k === 'd') { e.preventDefault(); doDup(); }
 			else if (e.key === 'Delete') doDelete();
 			else if (k === 's' && !e.ctrlKey) doCut('belah');
+			else if (k === 'k' && !e.ctrlKey) { if (e.shiftKey) doDelKey(); else doAddKey(); }
 			else if (e.key === '[') doCut('kiri');
 			else if (e.key === ']') doCut('kanan');
 			else if (e.key === '-') setPpf((ppf || 4) / 1.25);
@@ -388,7 +399,7 @@ export function App() {
 			<header className="menubar">
 				<div className="brand"><Logo />MotionStudioEditor</div>
 				<Menu name="Proyek" open={menu === 'Proyek'} setOpen={setMenu} items={[['Proyek Baru…', '', () => setDlg('baru')], ['Buka Proyek…', '', () => setDlg('buka')], ['Ukuran & Durasi…', '', () => setDlg('ubah')], ['Ekspor…', '', doExport], ['Buka folder ekspor', '', () => openExportFolder()]]} />
-				<Menu name="Edit" open={menu === 'Edit'} setOpen={setMenu} items={[['Undo', 'Ctrl+Z', undo], ['Redo', 'Ctrl+Y', redo], ['Potong (belah dua)', 'S', () => doCut('belah')], ['Potong Kiri', '[', () => doCut('kiri')], ['Potong Kanan', ']', () => doCut('kanan')], ['Duplikat Layer', 'Ctrl+D', doDup], ['Hapus Layer', 'Delete', doDelete]]} />
+				<Menu name="Edit" open={menu === 'Edit'} setOpen={setMenu} items={[['Undo', 'Ctrl+Z', undo], ['Redo', 'Ctrl+Y', redo], ['Potong (belah dua)', 'S', () => doCut('belah')], ['Potong Kiri', '[', () => doCut('kiri')], ['Potong Kanan', ']', () => doCut('kanan')], ['Tambah ◆ di playhead', 'K', doAddKey], ['Hapus ◆ di playhead', 'Shift+K', doDelKey], ['Duplikat Layer', 'Ctrl+D', doDup], ['Hapus Layer', 'Delete', doDelete]]} />
 				<Menu name="Tambah Layer" open={menu === 'Tambah Layer'} setOpen={setMenu} items={SHEET.map(([t, n]): MenuItem => [n, '', () => doAdd(t)])} />
 				<Menu name="Tampilan" open={menu === 'Tampilan'} setOpen={setMenu}
 					items={[['Bingkai semua Null', showAllNull ? 'nyala' : 'mati', () => setShowAllNull((v) => !v)], ['Preview layar penuh', '', () => player.current?.requestFullscreen()]]} />
@@ -457,14 +468,24 @@ export function App() {
 						<button className="tb" title="Ke akhir (End)" aria-label="Ke akhir" onClick={() => seek(DUR - 1)}><Icon name="end" /></button>
 					</>,
 					<>
-						<button className="tb cut" title="Potong Kiri: buang bagian kiri playhead ([)" onClick={() => doCut('kiri')}><Icon name="cutl" />Potong Kiri</button>
-						<button className="tb cut" title="Potong: belah dua di playhead (S)" onClick={() => doCut('belah')}><Icon name="cut" />Potong</button>
-						<button className="tb cut" title="Potong Kanan: buang bagian kanan playhead (])" onClick={() => doCut('kanan')}><Icon name="cutr" />Potong Kanan</button>
-						<button className="tb cut" title="Tambah keyframe di playhead untuk layer terpilih (semua pengaturan yang sudah ber-◆; kalau belum ada: Posisi X, Y, Z)" onClick={doAddKey}>＋◆</button>
-						<button className="tb cut" title="Salin semua keyframe layer terpilih, termasuk kurva dan efeknya" onClick={doCopyKeys}>Salin ◆</button>
-						<button className="tb cut" title="Tempel keyframe yang disalin ke layer terpilih, mulai dari playhead" onClick={doPasteKeys}>Tempel ◆</button>
-						<button className="tb" title="Duplikat layer (Ctrl+D)" aria-label="Duplikat layer" onClick={doDup}><Icon name="dup" /></button>
-						<button className="tb" title="Preview layar penuh" aria-label="Preview layar penuh" onClick={() => player.current?.requestFullscreen()}><Icon name="full" /></button>
+						{/* tombol dikelompokkan: Potong | Keyframe | Layer; semua satu ukuran, nama lengkapnya di tooltip */}
+						<div className="tbgroup" role="group" aria-label="Potong">
+							<span>Potong</span>
+							<button className="tb" title="Potong Kiri: buang bagian kiri playhead ([)" aria-label="Potong kiri" onClick={() => doCut('kiri')}><Icon name="cutl" /></button>
+							<button className="tb" title="Potong: belah dua di playhead (S)" aria-label="Potong belah dua" onClick={() => doCut('belah')}><Icon name="cut" /></button>
+							<button className="tb" title="Potong Kanan: buang bagian kanan playhead (])" aria-label="Potong kanan" onClick={() => doCut('kanan')}><Icon name="cutr" /></button>
+						</div>
+						<div className="tbgroup" role="group" aria-label="Keyframe">
+							<span>Keyframe</span>
+							<button className="tb" title="Tambah ◆ di playhead untuk layer terpilih (semua pengaturan yang sudah ber-◆; kalau belum ada: Posisi X, Y, Z) (K)" aria-label="Tambah keyframe" onClick={doAddKey}><Icon name="kAdd" /></button>
+							<button className="tb" title="Hapus ◆ layer terpilih di playhead (Shift+K). Klik kanan ◆ di timeline = hapus satu ◆ itu" aria-label="Hapus keyframe" onClick={doDelKey}><Icon name="kDel" /></button>
+							<button className="tb" title="Salin semua ◆ layer terpilih, termasuk kurva dan efeknya" aria-label="Salin keyframe" onClick={doCopyKeys}><Icon name="kCopy" /></button>
+							<button className="tb" title="Tempel ◆ yang disalin ke layer terpilih, mulai dari playhead" aria-label="Tempel keyframe" onClick={doPasteKeys}><Icon name="kPaste" /></button>
+						</div>
+						<div className="tbgroup" role="group" aria-label="Layer">
+							<button className="tb" title="Duplikat layer (Ctrl+D)" aria-label="Duplikat layer" onClick={doDup}><Icon name="dup" /></button>
+							<button className="tb" title="Preview layar penuh" aria-label="Preview layar penuh" onClick={() => player.current?.requestFullscreen()}><Icon name="full" /></button>
+						</div>
 					</>,
 				]}
 			/>

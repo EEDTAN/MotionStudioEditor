@@ -232,6 +232,13 @@ export function addKeysAt(l: Layer, f: number) {
 	return ps.length;
 }
 
+/** Hapus keyframe: semua ◆ layer di frame f (nilai di frame itu jadi nilai dasar kalau ◆ terakhir). Hasilnya jumlah ◆ yang dihapus. */
+export function removeKeysAt(l: Layer, f: number) {
+	const ps = (Object.keys(l.keys) as AnyProp[]).filter((p) => l.keys[p]!.some((k) => k.f === f));
+	for (const p of ps) toggleKey(l, p, f);
+	return ps.length;
+}
+
 /** Salinan keyframe: semua ◆ satu layer (frame dihitung dari ◆ pertamanya) dan efek yang pengaturannya ber-◆. */
 export type KeyClip = {keys: Layer['keys']; effects: Effect[]; f0: number; n: number; name: string};
 export function copyKeys(l: Layer): KeyClip | null {

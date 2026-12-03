@@ -158,6 +158,11 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .tb:hover:not(:disabled) { background: var(--panel2); }
 .tb.play { width: 44px; }
 .tb.cut { width: auto; padding: 0 10px; display: flex; gap: 6px; border-color: var(--line); background: var(--panel2); }
+/* kelompok tombol di kanan transport (Potong | ◆ | Layer): satu bingkai per kelompok, label kecil di depan */
+.tbgroup { display: flex; align-items: center; gap: 1px; padding: 1px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); white-space: nowrap; }
+.tbgroup + .tbgroup { margin-left: 6px; }
+.tbgroup > span { padding: 0 6px 0 8px; font-size: 11px; color: var(--dim); }
+.tbgroup .tb { width: 32px; height: 30px; border-radius: 7px; }
 .rulerrow { display: grid; grid-template-columns: 230px 1fr; border-bottom: 1px solid var(--line); }
 .rv { position: relative; overflow: hidden; cursor: ew-resize; touch-action: none; }
 .rin { position: absolute; left: 0; top: 0; bottom: 0; }

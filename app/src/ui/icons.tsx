@@ -35,6 +35,10 @@ const I = {
 	curve: '<rect x="3" y="3" width="14" height="14" rx="1" stroke-dasharray="2 2"/><path d="M3 17C10 17 10 3 17 3"/>',
 	rev: '<path d="M4 7h12l-3-3M16 13H4l3 3"/>',
 	mask: '<rect x="2.5" y="2.5" width="15" height="15" rx="2" stroke-dasharray="2.5 2"/><circle cx="10" cy="10" r="4.5" fill="currentColor" stroke="none"/>',
+	kAdd: '<path d="M8 3l5 5-5 5-5-5z"/><path d="M15 12v6M12 15h6"/>',
+	kDel: '<path d="M8 3l5 5-5 5-5-5z"/><path d="M12 15h6"/>',
+	kCopy: '<path d="M7 2.5l4.5 4.5L7 11.5 2.5 7z"/><path d="M13 8.5l4.5 4.5-4.5 4.5L8.5 13z"/>',
+	kPaste: '<rect x="4" y="4" width="12" height="13.5" rx="1.5"/><path d="M8 2.5h4v3H8z"/><path d="M10 8.5l3 3-3 3-3-3z"/>',
 	zoomOut: '<circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5M6 8.5h5"/>',
 	zoomIn: '<circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4.5 4.5M6 8.5h5M8.5 6v5"/>',
 };

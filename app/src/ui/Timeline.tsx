@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {dragBar, reorder} from '../model/ops';
+import {dragBar, reorder, toggleKey} from '../model/ops';
 import {allKeyFrames, childrenCached, isNull, keyedProps, propLabel, spanOf, TYPE, type AnyProp, type Layer, type Project} from '../model/project';
 import type {Seg} from './CurvePanel';
 import {Icon} from './icons';
@@ -142,6 +142,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	/** ◆ bisa diseret ke kiri/kanan, tapi tidak melewati ◆ tetangganya. Klik tanpa seret = loncat ke frame itu. */
 	const diaDown = (e: React.PointerEvent, l: Layer, p: AnyProp, i: number) => {
 		e.stopPropagation();
+		if (e.button === 2) return; // klik kanan = hapus (onContextMenu)
 		const k = l.keys[p]!, f0 = k[i].f;
 		if (l.locked) return seek(f0);
 		const lo = i ? k[i - 1].f + 1 : 0, hi = i < k.length - 1 ? k[i + 1].f - 1 : DUR - 1, x0 = e.clientX;
@@ -200,8 +201,9 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 							onPointerDown={(e) => startScrub(e, () => setSeg({id: l.id, p, i}))} />
 					))}
 					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100}`} style={{left: fx(kk.f)}}
-							onPointerDown={(e) => diaDown(e, l, p, i)} />
+						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = loncat ke sini, seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
+							onPointerDown={(e) => diaDown(e, l, p, i)}
+							onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setSeg(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
 					))}
 				</div>,
 			);
