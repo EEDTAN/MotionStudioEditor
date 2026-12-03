@@ -322,3 +322,10 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .ekbtn { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px 180px; }
 .ekbtn button { font-size: 12px; padding: 4px 8px; }
 .ekout { margin-right: auto; color: var(--dim); align-self: center; font-size: 11px; word-break: break-all; }
+
+/* pop-up kecil "Tersimpan" di pojok kanan bawah preview setiap editan di editor tersimpan */
+.savedpop { position: absolute; bottom: 12px; right: 14px; z-index: 130; display: grid; gap: 1px; max-width: 280px; padding: 6px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--line); font-size: 11px; pointer-events: none; animation: savedpop 1.8s ease forwards; }
+.savedpop b { color: var(--acc); font-weight: 600; }
+.savedpop span { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes savedpop { 0% { opacity: 0; transform: translateY(4px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .savedpop { animation: none; } }

@@ -36,6 +36,12 @@ function Menu({name, items, open, setOpen}: {name: string; items: MenuItem[]; op
 /** nama pengaturan untuk notifikasi editan manual */
 const APA: Record<string, string> = {efek: 'Efek', name: 'Nama', start: 'Awal batang', end: 'Akhir batang', offset: 'Mulai isi', parent: 'Induk', props: 'Isi', layer: 'layer baru', hapus: 'dihapus', urutan: 'urutan di timeline', visible: 'Tampil', locked: 'Kunci', text: 'Teks', fill: 'Warna'};
 
+const labelEditan = (e: Editan, p: Project) => {
+	const l = p.layers.find((x) => x.id === e.id) ?? p.layers.find((x) => x.name === e.nama);
+	const k = e.apa.startsWith('keys.') || e.apa.startsWith('base.') ? e.apa.slice(5) : null;
+	return `${e.nama} → ${k ? (l ? propLabel(l, k as AnyProp) : k) : (APA[e.apa] ?? e.apa)}`;
+};
+
 export function App() {
 	const {project, update, load, undo, redo, canUndo, canRedo} = useProject();
 	const player = useRef<PlayerRef>(null);
@@ -221,6 +227,8 @@ export function App() {
 	// simpan otomatis 0,3 detik setelah perubahan terakhir. Yang berubah sejak simpanan/muatan terakhir = editan manual:
 	// dicatat ke editan-manual.json supaya pengeditan dari terminal bisa memasangnya lagi (server/manual.mjs)
 	const dasar = useRef(project);
+	const [pop, setPop] = useState<{t: string; k: number} | null>(null);
+	useEffect(() => { if (!pop) return; const t = setTimeout(() => setPop(null), 1800); return () => clearTimeout(t); }, [pop]);
 	const projRef = useRef(project);
 	projRef.current = project;
 	useEffect(() => {
@@ -229,7 +237,12 @@ export function App() {
 		const t = setTimeout(() => {
 			const ed = bedaProyek(dasar.current, project);
 			dasar.current = project;
-			saveProject(slug, project).then(() => setSaved(true), (e) => toast('Gagal menyimpan: ' + e.message));
+			saveProject(slug, project).then(() => {
+				setSaved(true);
+				// pop-up kecil di pojok: editan di editor sudah tersimpan, dan apa yang diubah
+				const n = new Set(ed.map((e) => e.id + e.apa)).size;
+				if (n) setPop({t: n === 1 ? labelEditan(ed[0], project) : `${n} perubahan`, k: Date.now()});
+			}, (e) => toast('Gagal menyimpan: ' + e.message));
 			if (ed.length) catatManual(slug, ed).catch((e) => toast('Gagal mencatat editan manual: ' + e.message));
 		}, 300);
 		return () => clearTimeout(t);
@@ -248,11 +261,7 @@ export function App() {
 			// notifikasi kecil: editan manual tetap atau tertimpa oleh perubahan dari terminal
 			const c = await cekManual(slug).catch(() => null);
 			const kena = c ? [...c.tertimpa, ...c.hilang] : [];
-			const label = (e: Editan) => {
-				const l = p.layers.find((x) => x.id === e.id) ?? p.layers.find((x) => x.name === e.nama);
-				const k = e.apa.startsWith('keys.') || e.apa.startsWith('base.') ? e.apa.slice(5) : null;
-				return `${e.nama} → ${k ? (l ? propLabel(l, k as AnyProp) : k) : (APA[e.apa] ?? e.apa)}`;
-			};
+			const label = (e: Editan) => labelEditan(e, p);
 			toast(`Diperbarui dari terminal · ${berubah} layer berubah` +
 				(!c || !c.jumlah ? '' : ` · editan manualmu tetap (${c.jumlah - kena.length})`) +
 				(kena.length ? ` · tertimpa (${kena.length}): ${kena.slice(0, 3).map(label).join(', ')}${kena.length > 3 ? ', …' : ''}` : '') +
@@ -389,6 +398,7 @@ export function App() {
 
 			<section className="center" ref={center} aria-label="Preview">
 				<div className="viewlabel">Preview Remotion · klik elemen untuk memilih layer</div>
+				{pop && <div key={pop.k} className="savedpop" role="status" aria-live="polite"><b>✓ Tersimpan</b><span>{pop.t}</span></div>}
 				<Player
 					ref={player}
 					className="preview-player"
