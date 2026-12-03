@@ -225,8 +225,8 @@ Number settings go in `base` / `keys` as `"<id>.<k>"`; the others go in `set`.
 | `bayang` | Bayangan (box-shadow) | `x` px, 0 · `y` px, 12 · `blur` px, 30 · `sebar` px, 0 · `kuat` %, 60 · `warna` colour, `#000000` · `dalam`: switch, false (inset). One effect per shadow. |
 | `ketik` | Ketik (text only) | `huruf`: number of letters shown · `tahan`: switch, true (hidden letters keep their space, for left-aligned text; false for centred text so it grows from the middle) |
 | `ombang` | Ombang-ambing (Layer Efek only) | `kuat` 1 · `cepat` 1 |
-| `fisheye` | Fisheye (Layer Efek only) | `kuat` 1 · `diputar`: switch, true (also while playing in the preview) |
-| `mblur` | Motion Blur (Layer Efek only) | `sudut` 180 · `sampel` 8 · `diputar`: switch, false |
+| `fisheye` | Fisheye (Layer Efek only) | `kuat` 1 · `diputar`: switch, true (also while playing or scrubbing in the preview) |
+| `mblur` | Motion Blur (Layer Efek only) | `sudut` 180 · `sampel` 8 · `diputar`: switch, false (off while playing or scrubbing the timeline; the full blur returns when the playhead stops) |
 | `vignette` | Vignette (Layer Efek only) | `kuat` %, 60 · `ukuran` %, 55 · `warna` colour |
 
 Example: a card that flips from 0 to 180° over one second:

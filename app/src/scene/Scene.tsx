@@ -23,6 +23,8 @@ export type SceneProps = {
 	mediaBase?: string;
 	/** komponen React dari file kode proyek ("kode/film.tsx" → export default). Editor dan render masing-masing memuatnya sendiri. */
 	kode?: (src: string) => ComponentType<Record<string, unknown>> | null | undefined;
+	/** editor: timeline sedang diseret, efek berat Layer Efek diperlakukan seperti saat diputar */
+	scrub?: boolean;
 };
 
 /** Alamat file media: path relatif di proyek.json ("media/foto.png") diubah sesuai tempat adegan dijalankan. */
@@ -240,7 +242,7 @@ const swayAt = (f: number) => {
  */
 function EfekWrap({l, props, children}: {l: Layer; props: SceneProps; children: React.ReactNode}) {
 	const frame = useCurrentFrame();
-	const playing = Internals.usePlaying() && getRemotionEnvironment().isPlayer;
+	const playing = (Internals.usePlaying() && getRemotionEnvironment().isPlayer) || !!props.scrub;
 	if (frame < l.start || frame >= l.end + 1) return <>{children}</>;
 	const {width: W, height: H} = props.project;
 	const on = l.effects.filter((e) => e.on && FX[e.type]);
