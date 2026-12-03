@@ -43,7 +43,6 @@ export function App() {
 	const [slug, setSlug] = useState<string | null>(null);
 	const [saved, setSaved] = useState(true);
 	const [dlg, setDlg] = useState<DialogMode | null>(null);
-	const [scrub, setScrub] = useState(false);
 	// lebar panel kanan dan tinggi timeline: diseret dari garis pembatasnya, diingat untuk dibuka lagi
 	const [tata, setTata] = useState<{kanan: number; bawah: number}>(() => ({kanan: 460, bawah: 260, ...JSON.parse(localStorage.getItem('tata') ?? '{}')}));
 	useEffect(() => localStorage.setItem('tata', JSON.stringify(tata)), [tata]);
@@ -305,7 +304,7 @@ export function App() {
 	const kode = useMemo(() => (slug ? kodeLoader(slug) : undefined), [slug]);
 	// staticFile('x') di adegan kode = file x di folder proyek, sama seperti saat ekspor
 	if (slug) (window as {remotion_staticBase?: string}).remotion_staticBase = mediaBase(slug).slice(0, -1);
-	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode, scrub};
+	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode};
 
 	return (
 		<div className="app" style={{'--kanan': tata.kanan + 'px', '--bawah': tata.bawah + 'px'} as React.CSSProperties}>
@@ -348,7 +347,6 @@ export function App() {
 				project={project}
 				frame={frame}
 				seek={seek}
-				onGrab={setScrub}
 				seg={seg}
 				setSeg={setSeg}
 				selId={selId}
