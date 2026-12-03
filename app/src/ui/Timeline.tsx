@@ -1,6 +1,6 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {dragBar, reorder} from '../model/ops';
-import {allKeyFrames, isNull, keyedProps, order, propLabel, spanOf, TYPE, type AnyProp, type Layer, type Project} from '../model/project';
+import {allKeyFrames, childrenCached, isNull, keyedProps, propLabel, spanOf, TYPE, type AnyProp, type Layer, type Project} from '../model/project';
 import type {Seg} from './CurvePanel';
 import {Icon} from './icons';
 
@@ -55,9 +55,31 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	const [scrollbar, setScrollbar] = useState(0);
 	const [grabbing, setGrabbing] = useState(false);
 	const fx = (f: number) => f * ppf;
+	// folder: grup tertutup di awal, Null terbuka; klik dua kali grup = masuk ke dalamnya (root)
+	const [fold, setFold] = useState<Record<string, boolean>>({});
+	const [root, setRoot] = useState<string | null>(null);
+	const [view, setView] = useState({top: 0, h: 600});
+	const isOpen = (l: Layer) => fold[l.id] ?? l.type !== 'grup';
+	const byId = (id: string | null) => project.layers.find((x) => x.id === id);
+	if (root && !byId(root)) setRoot(null);
+	// layer terpilih (misalnya diklik di preview) selalu terlihat: buka folder-folder induknya
+	useEffect(() => {
+		let l = project.layers.find((x) => x.id === selId), inRoot = !root;
+		const open: Record<string, boolean> = {};
+		while (l?.parent) {
+			if (l.parent === root) inRoot = true;
+			const par = project.layers.find((x) => x.id === l!.parent);
+			if (par && !(fold[par.id] ?? par.type !== 'grup')) open[par.id] = true;
+			l = par;
+		}
+		if (Object.keys(open).length) setFold((f) => ({...f, ...open}));
+		if (selId && !inRoot) setRoot(null);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [selId]);
 	const clampF = (f: number) => Math.max(0, Math.min(DUR - 1, Math.round(f)));
 
-	useLayoutEffect(() => { const a = areaRef.current!; setScrollbar(a.offsetWidth - a.clientWidth); });
+	// baca ukuran hanya saat isi berubah (membaca tiap frame memaksa browser menghitung ulang tata letak)
+	useLayoutEffect(() => { const a = areaRef.current!; setScrollbar(a.offsetWidth - a.clientWidth); }, [project, selId, fold, root, view.h]);
 	// saat dibuka: zoom pas, seluruh video muat di separuh kanan timeline
 	useEffect(() => { if (!ppf && tvW) setPpf((tvW / 2 - 24) / DUR); }, [ppf, tvW, DUR, setPpf]);
 
@@ -76,7 +98,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 
 	const startScrub = (e: React.PointerEvent, onClick?: () => void) => {
 		e.stopPropagation();
-		const x0 = e.clientX, f0 = frame;
+		const x0 = e.clientX, f0 = live.current.frame;
 		let moved = false;
 		setGrabbing(true);
 		dragWin(
@@ -133,30 +155,77 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		);
 	};
 
-	const st = ppf < 4 ? 10 : ppf < 8 ? 5 : 2, big = st === 10 ? 30 : 10;
-	const ticks = [];
-	for (let f = 0; f < DUR; f += st) ticks.push(<div key={f} className={'tick' + (f % big ? '' : ' big')} style={{left: fx(f)}} />);
+	const ticks = useMemo(() => {
+		const st = ppf < 4 ? 10 : ppf < 8 ? 5 : 2, big = st === 10 ? 30 : 10, t = [];
+		for (let f = 0; f < DUR; f += st) t.push(<div key={f} className={'tick' + (f % big ? '' : ' big')} style={{left: f * ppf}} />);
+		return t;
+	}, [DUR, ppf]);
 
 	const c = tvW / 2;
-	const left: React.ReactNode[] = [], rows: React.ReactNode[] = [];
-	const list = order(project);
-	for (const [l, d] of list) {
+	// ◆ yang tepat di playhead disorot; baris hanya digambar ulang saat nilai ini berubah, bukan tiap frame
+	const selL = byId(selId);
+	const atF = selL && allKeyFrames(selL).includes(frame) ? frame : -1;
+	const {left, rows, list, path} = useMemo(() => {
+	// daftar baris (layer + baris ◆ layer terpilih), lalu hanya yang terlihat di layar yang digambar
+	type Row = {l: Layer; d: number; p?: AnyProp};
+	const all: Row[] = [];
+	const walk = (pid: string | null, d: number) => childrenCached(project, pid).forEach((l) => {
+		all.push({l, d});
+		if (l.id === selId) for (const p of keyedProps(l)) all.push({l, d, p});
+		if (isOpen(l)) walk(l.id, d + 1);
+	});
+	walk(root, 0);
+	const list = all;
+	const H = (r: Row) => (r.p ? 24 : 34);
+	let y = 0, i0 = 0, padTop = 0;
+	while (i0 < all.length && y + H(all[i0]) < view.top - 200) { y += H(all[i0]); i0++; }
+	padTop = y;
+	let i1 = i0;
+	while (i1 < all.length && y < view.top + view.h + 200) { y += H(all[i1]); i1++; }
+	const padBottom = all.slice(i1).reduce((t, r) => t + H(r), 0);
+	const left: React.ReactNode[] = [<div key="pt" style={{height: padTop}} />], rows: React.ReactNode[] = [<div key="pt" style={{height: padTop}} />];
+	const path: Layer[] = [];
+	for (let r = byId(root); r; r = byId(r.parent)) path.unshift(r);
+	for (const {l, d, p: sp} of all.slice(i0, i1)) {
+		if (sp) {
+			const p = sp, k = l.keys[p]!, nm = propLabel(l, p);
+			left.push(<div key={l.id + p} className="lsub" title={nm}>◆ {nm}</div>);
+			rows.push(
+				<div key={l.id + p} className="srow">
+					{k.slice(0, -1).map((kk, i) => (
+						<div key={i} className={'seg' + (seg?.id === l.id && seg.p === p && seg.i === i ? ' on' : '')} title="Atur kurva gerak" style={{left: fx(kk.f), width: fx(k[i + 1].f) - fx(kk.f)}}
+							onPointerDown={(e) => startScrub(e, () => setSeg({id: l.id, p, i}))} />
+					))}
+					{k.map((kk, i) => (
+						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100}`} style={{left: fx(kk.f)}}
+							onPointerDown={(e) => diaDown(e, l, p, i)} />
+					))}
+				</div>,
+			);
+			continue;
+		}
 		const s = l.id === selId;
 		const [a, b] = spanOf(l);
 		const empty = isNull(l) && !allKeyFrames(l).length;
 		const toggle = (k: 'visible' | 'locked') => update((p) => { const x = p.layers.find((y) => y.id === l.id)!; x[k] = !x[k]; }, k === 'visible');
+		const kids = childrenCached(project, l.id).length, open = isOpen(l);
 		left.push(
-			<div key={l.id} className={'lrow' + (s ? ' sel' : '')}>
+			<div key={l.id} className={'lrow' + (s ? ' sel' : '')} onDoubleClick={() => l.type === 'grup' && kids && setRoot(l.id)}>
+				<span className="ind" style={{width: d * 10}} />
+				{kids ? (
+					<button className="ib fold" aria-expanded={open} title={open ? 'Tutup folder' : 'Buka folder'} aria-label={(open ? 'Tutup ' : 'Buka ') + l.name}
+						onClick={() => setFold((f) => ({...f, [l.id]: !open}))}>{open ? '▾' : '▸'}</button>
+				) : <span className="ib" />}
+				<span className="type" title={TYPE[l.type].label} style={{color: TYPE[l.type].color, filter: 'brightness(1.7)'}}><Icon name={l.type} /></span>
+				<span className="lname" title={l.name + (l.type === 'grup' && kids ? ' · klik dua kali untuk masuk folder' : '')} onClick={() => select(l.id)}>{l.name}</span>
 				<button className="ib" aria-pressed={l.visible} title="Tampil/sembunyi" aria-label={'Tampilkan ' + l.name} onClick={() => toggle('visible')}><Icon name="eye" /></button>
 				<button className="ib" aria-pressed={l.locked} title="Kunci" aria-label={'Kunci ' + l.name} onClick={() => toggle('locked')}><Icon name="lock" /></button>
-				<span className="type" title={TYPE[l.type].label} style={{color: TYPE[l.type].color, filter: 'brightness(1.7)'}}><Icon name={l.type} /></span>
 			</div>,
 		);
-		// nama layer tetap terlihat walau awal batangnya sudah lewat di kiri layar
-		const nameLeft = Math.max(8, Math.min(fx(b) - fx(a) - 60, -(c - fx(frame) + fx(a)) + 8));
 		rows.push(
 			<div key={l.id} className="trow">
 				<div
+					onDoubleClick={() => l.type === 'grup' && kids && setRoot(l.id)}
 					className={'bar' + (s ? ' sel' : '') + (empty ? ' null-empty' : '')}
 					role="button" tabIndex={0} aria-pressed={s}
 					aria-label={`${l.name}, frame ${a} sampai ${b}`}
@@ -165,7 +234,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 					onKeyDown={(e) => { if (e.key === 'Enter') select(l.id); }}
 					onPointerDown={(e) => barDown(e, l)}
 				>
-					<span className="nm" style={{left: nameLeft}}>{(d ? '↳ ' : '') + l.name}</span>
+					<span className="nm">{l.name}</span>
 					{allKeyFrames(l).map((f) => <div key={f} className="dk" style={{left: fx(f) - fx(a)}} />)}
 					<button className="grip" tabIndex={-1} title="Seret naik/turun untuk mengubah urutan" aria-label={'Ubah urutan ' + l.name}><Icon name="grip" /></button>
 					{s && !l.locked && (() => {
@@ -175,24 +244,13 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 				</div>
 			</div>,
 		);
-		if (s) for (const p of keyedProps(l)) {
-			const k = l.keys[p]!, nm = propLabel(l, p);
-			left.push(<div key={l.id + p} className="lsub" title={nm}>◆ {nm}</div>);
-			rows.push(
-				<div key={l.id + p} className="srow">
-					{k.slice(0, -1).map((kk, i) => (
-						<div key={i} className={'seg' + (seg?.id === l.id && seg.p === p && seg.i === i ? ' on' : '')} title="Atur kurva gerak" style={{left: fx(kk.f), width: fx(k[i + 1].f) - fx(kk.f)}}
-							onPointerDown={(e) => startScrub(e, () => setSeg({id: l.id, p, i}))} />
-					))}
-					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === frame ? ' at' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100}`} style={{left: fx(kk.f)}}
-							onPointerDown={(e) => diaDown(e, l, p, i)} />
-					))}
-				</div>,
-			);
-		}
 	}
+	left.push(<div key="pb" style={{height: padBottom}} />);
+	rows.push(<div key="pb" style={{height: padBottom}} />);
 	if (!list.length) left.push(<div key="e" className="tlempty">Kosong</div>);
+	return {left, rows, list, path};
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [project, selId, ppf, seg, fold, root, view, atF]);
 
 	const sec = String(Math.floor(frame / FPS)).padStart(2, '0'), ff = String(frame % FPS).padStart(2, '0');
 	return (
@@ -217,7 +275,13 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 					<div className="ph" />
 				</div>
 			</div>
-			<div className="area" ref={areaRef}>
+			{path.length > 0 && (
+				<div className="crumb">
+					<button onClick={() => setRoot(path.length > 1 ? path[path.length - 2].id : null)}>‹ Kembali</button>
+					<span>{['Semua layer', ...path.map((x) => x.name)].join('  ›  ')}</span>
+				</div>
+			)}
+			<div className="area" ref={areaRef} onScroll={(e) => { const t = e.currentTarget; setView({top: t.scrollTop, h: t.clientHeight}); }}>
 				<div className="lc">{left}</div>
 				<div className={'tv' + (grabbing ? ' grabbing' : '')} ref={tvRef} onPointerDown={(e) => startScrub(e, () => select(null))}>
 					<div className="tin" style={{width: fx(DUR), transform: `translateX(${c - fx(frame)}px)`}}>

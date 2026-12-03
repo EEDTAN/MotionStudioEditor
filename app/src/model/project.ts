@@ -1,8 +1,11 @@
 import {E, easeAt, type Ease} from './ease';
 
 /** Satu file proyek = semua ini. Disimpan sebagai proyek.json di D:\MotionStudioEditor\proyek\<nama>\. */
-export type LayerType = 'null' | 'bentuk' | 'teks' | 'gambar' | 'audio' | 'grup' | 'kode';
-export type Prop = 'x' | 'y' | 'z' | 'scale' | 'rot' | 'rx' | 'ry' | 'skx' | 'sky' | 'op' | 'mx' | 'my' | 'mw' | 'mh';
+export type LayerType = 'null' | 'bentuk' | 'teks' | 'gambar' | 'audio' | 'grup' | 'kode' | 'efek';
+export type Prop = 'x' | 'y' | 'z' | 'scale' | 'rot' | 'rx' | 'ry' | 'skx' | 'sky' | 'op' | 'mx' | 'my' | 'mw' | 'mh' | 'w' | 'h';
+/** Gradasi warna bentuk. Warna boleh CSS apa saja (#hex, rgba). p = posisi 0-100 %. Radial: at = bentuk & letak (CSS), mis. "circle at 50% 30%". */
+export type Grad = {type: 'linear' | 'radial'; angle: number; at?: string; stops: {c: string; p: number}[]};
+export const gradCss = (g: Grad) => `${g.type}-gradient(${g.type === 'linear' ? g.angle + 'deg' : g.at || 'circle'}, ${g.stops.map((s) => `${s.c} ${s.p}%`).join(', ')})`;
 /** Pengaturan angka sebuah efek: "<id efek>.<pengaturan>", misalnya "f1.sudutY". Nilainya disimpan di base/keys layer seperti properti lain, jadi bisa diberi ◆ dan kurva. */
 export type FxProp = `f${number}.${string}`;
 export type AnyProp = Prop | FxProp;
@@ -24,7 +27,14 @@ export type Layer = {
 	text: string;
 	fontSize: number;
 	radius: number;
-	border: {w: number; color: string};
+	/** dalam = di dalam kotak (seperti CSS border); kosong = garis di luar kotak */
+	border: {w: number; color: string; dalam?: boolean};
+	/** bentuk: gradasi di atas warna isi (paling atas = pertama) */
+	grad?: Grad[];
+	/** gambar: isi penuh kotak (dipotong), bukan muat utuh */
+	fit?: 'cover';
+	/** potong anak-anak layer yang keluar dari kotak (kosong = dipotong kalau sudut membulat) */
+	clip?: boolean;
 	shadow: {on: boolean; blur: number; dist: number};
 	effects: Effect[];
 	blend: string;
@@ -56,6 +66,8 @@ export type Layer = {
 	bungkus?: boolean;
 	/** grup: ruang 3D sendiri (kamera Null di dalamnya tidak bercampur kedalaman dengan layer di luar grup) */
 	ruang3d?: boolean;
+	/** grup: isinya digambar rata seperti satu kartu (tidak ada kedalaman di dalamnya) — ringan dan tanpa tumpang tindih 3D */
+	datar?: boolean;
 };
 export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]};
 
@@ -67,12 +79,13 @@ export const TYPE: Record<LayerType, {label: string; color: string}> = {
 	audio: {label: 'Audio', color: 'var(--c-audio)'},
 	grup: {label: 'Grup', color: 'var(--c-grup)'},
 	kode: {label: 'Adegan Kode', color: 'var(--c-kode)'},
+	efek: {label: 'Layer Efek', color: 'var(--c-efek)'},
 };
 
 export const PROPS: Record<Prop, [string, number]> = {
 	x: ['X', 0], y: ['Y', 0], z: ['Z (maju/mundur)', 0], scale: ['Skala %', 100], rot: ['Rotasi °', 0],
 	rx: ['Putar 3D X °', 0], ry: ['Putar 3D Y °', 0], skx: ['Miring X °', 0], sky: ['Miring Y °', 0], op: ['Opasitas %', 100],
-	mx: ['Mask X', 0], my: ['Mask Y', 0], mw: ['Mask Lebar %', 100], mh: ['Mask Tinggi %', 100],
+	mx: ['Mask X', 0], my: ['Mask Y', 0], mw: ['Mask Lebar %', 100], mh: ['Mask Tinggi %', 100], w: ['Lebar', 0], h: ['Tinggi', 0],
 };
 
 /** Satu pengaturan efek. angka/sudut/titik bisa diberi ◆ (titik = dua angka: <k>X dan <k>Y). */
@@ -100,6 +113,14 @@ export type FxDef = {
 	/** transform di ruang layer, setelah skala (Flip) */
 	tf?: (g: FxGet) => string;
 	backHidden?: (g: FxGet) => boolean;
+	/** box-shadow (bayangan yang bisa diberi ◆) */
+	box?: (g: FxGet) => string;
+	/** teks: bagian yang tampil dan sisanya (sisa disembunyikan tapi tetap memakan tempat, kalau jaga posisi) */
+	teks?: (g: FxGet, text: string) => [string, string];
+	/** hanya untuk jenis layer ini */
+	untuk?: LayerType[];
+	/** hanya untuk Layer Efek (mengenai seluruh video di bawahnya); digambar oleh Scene (EfekWrap) */
+	seluruh?: boolean;
 };
 
 const rgba = (hex: string, a: number) => {
@@ -164,6 +185,63 @@ export const FX: Record<string, FxDef> = {
 		],
 		css: (g) => `saturate(${g.n('sat')}%) grayscale(${g.n('abu')}%) sepia(${g.n('sepia')}%)`,
 	},
+	bayang: {
+		name: 'Bayangan', cat: 'Cahaya', main: 'blur',
+		note: 'Bayangan kotak. Semua angka dan kekuatannya bisa diberi ◆. Nyalakan "Di dalam" untuk cahaya di tepi dalam.',
+		params: [
+			{k: 'x', name: 'Geser X', kind: 'angka', def: 0, unit: 'px'},
+			{k: 'y', name: 'Geser Y', kind: 'angka', def: 12, unit: 'px'},
+			{k: 'blur', name: 'Lembut', kind: 'angka', def: 30, unit: 'px', min: 0},
+			{k: 'sebar', name: 'Sebar', kind: 'angka', def: 0, unit: 'px'},
+			{k: 'kuat', name: 'Kekuatan', kind: 'angka', def: 60, unit: '%', min: 0, max: 100},
+			{k: 'warna', name: 'Warna', kind: 'warna', def: '#000000'},
+			{k: 'dalam', name: 'Di dalam', kind: 'saklar', def: false},
+		],
+		box: (g) => `${g.b('dalam') ? 'inset ' : ''}${g.n('x')}px ${g.n('y')}px ${Math.max(0, g.n('blur'))}px ${g.n('sebar')}px ${rgba(g.s('warna'), g.n('kuat') / 100)}`,
+	},
+	ketik: {
+		name: 'Ketik', cat: 'Teks', main: 'huruf', untuk: ['teks'],
+		note: 'Huruf muncul satu per satu. Beri ◆ pada Jumlah huruf (mis. 0 lalu panjang teks). "Jaga posisi" = huruf yang belum muncul tetap memakan tempat, jadi teks tidak bergeser.',
+		params: [
+			{k: 'huruf', name: 'Jumlah huruf', kind: 'angka', def: 0, unit: '', min: 0},
+			{k: 'tahan', name: 'Jaga posisi', kind: 'saklar', def: true},
+		],
+		teks: (g, t) => { const n = Math.max(0, Math.floor(g.n('huruf') + 1e-6)), a = [...t]; return [a.slice(0, n).join(''), g.b('tahan') ? a.slice(n).join('') : '']; },
+	},
+	ombang: {
+		name: 'Ombang-ambing', cat: 'Seluruh video', main: 'kuat', seluruh: true,
+		note: 'Kamera bergoyang pelan seperti dipegang tangan. 1 = goyangan film, 0 = diam, minus = arah sebaliknya. Gambar diperbesar sedikit supaya tepi layar tidak terlihat.',
+		params: [
+			{k: 'kuat', name: 'Kekuatan', kind: 'angka', def: 1, unit: '×'},
+			{k: 'cepat', name: 'Kecepatan', kind: 'angka', def: 1, unit: '×'},
+		],
+	},
+	fisheye: {
+		name: 'Fisheye (lensa cembung)', cat: 'Seluruh video', main: 'kuat', seluruh: true,
+		note: '1 = lensa film, minus = cekung. Digambar dengan GPU.',
+		params: [
+			{k: 'kuat', name: 'Kekuatan', kind: 'angka', def: 1, unit: '×'},
+			{k: 'diputar', name: 'Tampil saat diputar di editor', kind: 'saklar', def: true},
+		],
+	},
+	mblur: {
+		name: 'Motion Blur', cat: 'Seluruh video', main: 'sudut', seluruh: true,
+		note: 'Gerakan cepat jadi kabur seperti kamera asli. Berat: adegan digambar beberapa kali per frame. Ekspor MP4 selalu memakainya; di editor tampil saat berhenti.',
+		params: [
+			{k: 'sudut', name: 'Sudut rana', kind: 'angka', def: 180, unit: '°', min: 0, max: 360},
+			{k: 'sampel', name: 'Jumlah sampel', kind: 'angka', def: 8, unit: '', min: 2, max: 16},
+			{k: 'diputar', name: 'Tampil saat diputar di editor', kind: 'saklar', def: false},
+		],
+	},
+	vignette: {
+		name: 'Vignette', cat: 'Seluruh video', main: 'kuat', seluruh: true,
+		note: 'Tepi layar digelapkan supaya mata tertuju ke tengah.',
+		params: [
+			{k: 'kuat', name: 'Kekuatan', kind: 'angka', def: 60, unit: '%', min: 0, max: 100},
+			{k: 'ukuran', name: 'Lebar bagian terang', kind: 'angka', def: 55, unit: '%', min: 0, max: 100},
+			{k: 'warna', name: 'Warna', kind: 'warna', def: '#000000'},
+		],
+	},
 	hue: {
 		name: 'Geser Warna (Hue)', cat: 'Warna', main: 'sudut',
 		params: [
@@ -192,6 +270,7 @@ export const propLabel = (l: Layer, p: AnyProp) => {
 	return d && pr ? `${d.name} · ${pr.name}${pr.kind === 'titik' ? ' ' + k.slice(-1) : ''}` : p;
 };
 function defOf(l: Layer, p: AnyProp): number {
+	if (p === 'w' || p === 'h') return l[p];
 	if (!isFx(p)) return PROPS[p][1];
 	const {pr, k} = fxOf(l, p);
 	if (!pr) return 0;
@@ -237,6 +316,21 @@ export const BLENDS: [string, string][] = [['normal', 'Normal'], ['multiply', 'K
 
 export const isNull = (l?: Layer | null) => !!l && l.type === 'null';
 export const children = (p: Project, pid: string | null) => p.layers.filter((l) => l.parent === pid);
+const KIDS = new WeakMap<Layer[], Map<string | null, Layer[]>>();
+/** children() untuk menggambar (adegan, timeline): daftar anak dibuat sekali per versi proyek. Jangan dipakai saat mengubah proyek. */
+export const childrenCached = (p: Project, pid: string | null): readonly Layer[] => {
+	let m = KIDS.get(p.layers);
+	if (!m) {
+		m = new Map();
+		for (const l of p.layers) {
+			const a = m.get(l.parent ?? null);
+			if (a) a.push(l);
+			else m.set(l.parent ?? null, [l]);
+		}
+		KIDS.set(p.layers, m);
+	}
+	return m.get(pid) ?? [];
+};
 export const allKeyFrames = (l: Layer) => [...new Set(Object.values(l.keys).flat().map((k) => k!.f))].sort((a, b) => a - b);
 
 /** Panjang batang: Null = dari ◆ pertama sampai ◆ terakhir (gerakannya sendiri); layer lain = start..end. */

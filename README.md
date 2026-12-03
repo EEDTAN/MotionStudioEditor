@@ -9,8 +9,10 @@ Dibangun di atas **[Remotion](https://www.remotion.dev)**: preview memakai Remot
 ## Fitur
 
 ### Layer dan timeline
-Ada tujuh jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gambar & Video**, **Audio**, **Grup**, dan **Adegan Kode**.
+Ada delapan jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gambar & Video**, **Audio**, **Grup**, **Adegan Kode**, dan **Layer Efek** (efek untuk seluruh video).
 - Tambah layer lewat tombol **+** di pojok timeline.
+- Grup dan layer yang punya anak tampil seperti folder. Klik ▸ untuk membuka atau menutupnya, atau klik dua kali nama grup untuk masuk ke dalamnya. Tombol **‹ Kembali** di atas daftar membawa kembali ke luar.
+- Timeline hanya menggambar baris yang terlihat, jadi proyek dengan ratusan layer tetap ringan.
 - Klik batang untuk memilih. Seret batang untuk menggeser waktu, seret ‹ › untuk memanjangkan atau memendekkan, dan seret ≡ untuk mengubah urutan.
 - Ada tiga cara potong: **Potong Kiri** `[`, **Potong** `S` (belah dua), dan **Potong Kanan** `]`.
 
@@ -34,18 +36,22 @@ Ada tujuh jenis kurva: Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan
 ![Kurva gerak](docs/screens/04-kurva.png)
 
 ### Kamera dengan Null
-Setiap gerakan kamera punya Null sendiri yang berantai: Gerak 1 → Gerak 2 → Gerak 3. Null hanya menggerakkan. Flip, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan efek Flip 3D pada grup dunianya, dengan titik putar di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
+Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Flip, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan efek Flip 3D pada grup dunianya, dengan titik putar di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
 
 ### Mask, efek, dan tampilan
 - **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.
-- **Border & Bayangan** dan **Blending & Opasitas**.
+- **Ukuran** Lebar dan Tinggi bisa diberi ◆. Ada saklar **Potong isi yang keluar dari kotak** (nyala sendiri kalau sudutnya membulat, tapi bisa dimatikan).
+- **Warna** Bentuk bisa berupa gradasi lurus atau melingkar dengan banyak titik warna. Gambar punya pilihan **Isi penuh kotak**.
+- **Border & Bayangan** (garis tepi bisa di luar atau **di dalam kotak**) dan **Blending & Opasitas**.
+- Grup punya pilihan **Isi rata seperti satu kartu**: isinya digambar rata, lalu grupnya miring sebagai satu bidang.
 - **Penggeser penggaris** di bawah setiap angka (Pindah & Transformasi dan Efek): seret ke kiri atau kanan, atau gulir roda mouse. Tidak ada batas ujung, nilai bisa minus, dan satu langkah = 0,1. Seret cepat untuk loncatan besar, tahan Shift untuk 0,01, tahan Ctrl untuk 1. Tanda 0 menunjukkan letak nol, dan satu kali geser = satu langkah Undo.
-- **Efek**: Flip 3D, Gaussian Blur, Glow, Kecerahan & Kontras, Saturasi, dan Geser Warna. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: penggeser penggaris, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
+- **Efek**: Flip 3D, Gaussian Blur, Glow, Bayangan (seperti box-shadow, bisa di dalam), Ketik (huruf muncul satu per satu), Kecerahan & Kontras, Saturasi, dan Geser Warna.
+- **Layer Efek** berlaku untuk semua layer di bawahnya selama batangnya: Ombang-ambing (kamera goyang), Fisheye, Motion Blur, dan Vignette, ditambah efek warna dan blur biasa. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: penggeser penggaris, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
 
 ![Mask](docs/screens/05-mask.png)
 
 ### Huruf
-Pilih huruf dari semua font yang terpasang di komputer. Ada pengaturan tebal, miring, rata kiri/tengah/kanan, jarak huruf, dan jarak baris. Teks bisa lebih dari satu baris, dan kotak teks otomatis pas dengan isinya.
+Pilih huruf dari semua font yang terpasang di komputer, ditambah Inter dari Google Fonts. Ada pengaturan tebal, miring, rata kiri/tengah/kanan, jarak huruf, dan jarak baris. Teks bisa lebih dari satu baris, dan kotak teks otomatis pas dengan isinya.
 
 ![Huruf](docs/screens/06-huruf.png)
 
@@ -55,7 +61,7 @@ Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi H
 - Kodenya diubah lewat terminal, dan preview di editor langsung ikut berubah.
 - `staticFile('foto.jpg')` mengambil file dari folder proyek itu sendiri.
 - Paket Remotion yang sudah terpasang: effects, google-fonts, layout-utils, media, motion-blur, noise, paths, shapes, dan zod.
-- Proyek Remotion yang sudah ada juga bisa dimasukkan, bahkan dipecah supaya setiap elemennya (panel, foto, teks) jadi layer sendiri dengan keyframe yang bisa diedit, dan kameranya jadi Null. Caranya ada di skill `motionstudio`.
+- Proyek Remotion yang sudah ada juga bisa dimasukkan, bahkan dipecah supaya setiap elemennya (panel, foto, teks) jadi layer sendiri dengan keyframe yang bisa diedit, dan kameranya jadi Null. Isi setiap elemen juga bisa dibongkar jadi folder berisi layer Bentuk, Teks, dan Gambar biasa, dengan ◆ kamera di titik-titik yang sama dengan kodenya. Caranya ada di skill `motionstudio`.
 - Grup bisa diberi **Ruang 3D sendiri** (untuk dunia dengan kamera Null sendiri), dan adegan kode bisa **membungkus layer di bawahnya** untuk efek seluruh layar seperti lensa.
 - Adegan yang memakai `HtmlInCanvas` atau motion blur butuh Chrome/Edge versi 149 ke atas dengan `edge://flags/#canvas-draw-element` dinyalakan supaya tampil di preview. Ekspor MP4 tetap jalan tanpa pengaturan itu.
 

@@ -32,10 +32,14 @@ export const setValue = (l: Layer, prop: AnyProp, v: number, f: number) => {
 		const at = k.find((kk) => kk.f === f);
 		if (at) at.v = v;
 		else { k.push(key(f, v)); k.sort((a, b) => a.f - b.f); }
-	} else l.base[prop] = v;
+	} else setBase(l, prop, v);
+};
+/** Nilai tanpa ◆. Lebar/Tinggi disimpan di l.w / l.h (dipakai juga oleh panel Ukuran). */
+const setBase = (l: Layer, prop: AnyProp, v: number) => {
+	if (prop === 'w' || prop === 'h') { l[prop] = v; delete l.base[prop]; } else l.base[prop] = v;
 };
 
-const LABEL: Record<Exclude<LayerType, 'null'>, string> = {bentuk: 'Bentuk', teks: 'Teks', gambar: 'Gambar', audio: 'Audio', grup: 'Grup', kode: 'Adegan'};
+const LABEL: Record<Exclude<LayerType, 'null'>, string> = {bentuk: 'Bentuk', teks: 'Teks', gambar: 'Gambar', audio: 'Audio', grup: 'Grup', kode: 'Adegan', efek: 'Layer Efek'};
 
 /** Tambah layer. Null baru masuk di ujung rantai kamera dan mengambil alih layer yang tadinya ikut ujung rantai. */
 export function addLayer(p: Project, type: LayerType, frame: number, extra: {name?: string; src?: string; video?: boolean} = {}) {
@@ -58,8 +62,10 @@ export function addLayer(p: Project, type: LayerType, frame: number, extra: {nam
 	else if (type === 'grup') l = newLayer(p, {type, name});
 	else if (type === 'gambar') l = newLayer(p, {type, name, src: extra.src, video: extra.video, w: 600, h: 600, base});
 	else if (type === 'kode') l = newLayer(p, {type, name, src: extra.src, w: p.width, h: p.height, base: {x: 0, y: 0, z: 0}});
+	else if (type === 'efek') l = newLayer(p, {type, name, w: p.width, h: p.height, start: 0, end: p.duration - 1});
 	else l = newLayer(p, {type, name, src: extra.src});
-	if (type !== 'audio') l.parent = end?.id ?? null;
+	// Layer Efek selalu di luar rantai kamera dan paling atas, supaya mengenai semua layer di bawahnya
+	if (type !== 'audio') l.parent = type === 'efek' ? null : end?.id ?? null;
 	const first = p.layers.findIndex((x) => x.parent === l.parent);
 	p.layers.splice(first < 0 ? p.layers.length : first, 0, l);
 	return l;
@@ -210,7 +216,7 @@ export function toggleKey(l: Layer, prop: AnyProp, f: number) {
 	if (i >= 0) {
 		const v = valueAt(l, prop, f);
 		k.splice(i, 1);
-		if (!k.length) { delete l.keys[prop]; l.base[prop] = v; }
+		if (!k.length) { delete l.keys[prop]; setBase(l, prop, v); }
 	} else {
 		k.push(key(f, valueAt(l, prop, f)));
 		k.sort((a, b) => a.f - b.f);

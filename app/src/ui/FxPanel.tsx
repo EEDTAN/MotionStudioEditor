@@ -11,7 +11,9 @@ type Props = {l: Layer; frame: number; lock: boolean; edit: Edit; setSeg: (s: Se
 
 const round = (v: number) => Math.round(v * 100) / 100;
 const pid = (e: Effect, k: string) => `${e.id}.${k}` as FxProp;
-const cats = () => [...new Set(Object.values(FX).map((f) => f.cat))];
+/** Layer Efek: efek seluruh video + efek warna/blur; layer lain: semua kecuali efek seluruh video */
+const fits = (l: Layer, k: string) => (l.type === 'efek' ? FX[k].seluruh || !!FX[k].css : !FX[k].seluruh && (!FX[k].untuk || FX[k].untuk!.includes(l.type)));
+const cats = (l: Layer) => [...new Set(Object.keys(FX).filter((k) => fits(l, k)).map((k) => FX[k].cat))];
 
 /** Seret dengan langkah undo hanya di awal seretan. */
 function drag(ev: React.PointerEvent, move: (m: PointerEvent, first: boolean) => void) {
@@ -185,9 +187,9 @@ export function FxPanel({l, frame, lock, edit, setSeg, toast}: Props) {
 			<button style={{width: '100%', marginTop: 4}} aria-expanded={picker} disabled={lock} onClick={() => setPicker(!picker)}>{picker ? 'Tutup daftar efek' : '+ Tambah Efek'}</button>
 			{picker && (
 				<div className="fxpick">
-					{cats().map((c) => [
+					{cats(l).map((c) => [
 						<div key={c} className="cat">{c}</div>,
-						...Object.entries(FX).filter(([, f]) => f.cat === c).map(([k, f]) => (
+						...Object.entries(FX).filter(([k, f]) => f.cat === c && fits(l, k)).map(([k, f]) => (
 							<button key={k} onClick={() => { edit((x) => { x.effects.push(newEffect(x, k)); }); setPicker(false); toast(`Efek ${f.name} ditambahkan. Pasang ◆ di pengaturannya untuk menggerakkannya.`); }}>{f.name}</button>
 						)),
 					])}

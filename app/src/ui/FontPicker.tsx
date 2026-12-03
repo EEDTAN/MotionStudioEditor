@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {GOOGLE_FONTS, pakaiFont} from '../scene/fonts';
 
 let cache: Promise<string[]> | null = null; // daftar font cukup diambil sekali
 
@@ -8,8 +9,10 @@ export function FontPicker({value, onPick, disabled}: {value: string; onPick: (f
 	const [q, setQ] = useState('');
 	const [list, setList] = useState<string[] | null>(null);
 	useEffect(() => {
-		(cache ??= fetch('/api/font').then((r) => r.json())).then(setList, () => setList([]));
+		// huruf Google yang dimuat editor sendiri ikut di daftar (tanpa dipasang di komputer)
+		(cache ??= fetch('/api/font').then((r) => r.json()).then((l: string[]) => [...new Set([...GOOGLE_FONTS, ...l])].sort((a, b) => a.localeCompare(b)))).then(setList, () => setList([...GOOGLE_FONTS]));
 	}, []);
+	GOOGLE_FONTS.forEach(pakaiFont);
 	const shown = (list ?? []).filter((f) => f.toLowerCase().includes(q.trim().toLowerCase()));
 	const pick = (f: string) => { onPick(f); setOpen(false); setQ(''); };
 	return (

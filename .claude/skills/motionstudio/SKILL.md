@@ -53,7 +53,7 @@ Missing optional layer fields are filled with defaults when the project is loade
 | Field | Meaning |
 |---|---|
 | `id` | `"L1"`, `"L2"`, … |
-| `type` | `"null"` camera move, `"bentuk"` shape, `"teks"` text, `"gambar"` image or video, `"audio"`, `"grup"` group, `"kode"` code scene (see below) |
+| `type` | `"null"` camera move, `"bentuk"` shape, `"teks"` text, `"gambar"` image or video, `"audio"`, `"grup"` group, `"kode"` code scene (see below), `"efek"` Layer Efek: its effects apply to every layer below it while its bar runs (root level only, keep it at the top) |
 | `name` | label in the timeline. Give every element its own clear name. |
 | `parent` | id of a Null or grup, or `null`. A child follows all of its parent's transforms. |
 | `start`, `end` | visible frame range, inclusive (default `0` to `duration-1`). A Null's range is ignored: it is active from its first to its last keyframe. |
@@ -61,16 +61,22 @@ Missing optional layer fields are filled with defaults when the project is loade
 | `keys` | keyframes per property, see below |
 | `w`, `h` | box size in px (shape, image). Text boxes always fit their text, so text needs no `w`/`h`. |
 | `fill` | colour: shape fill, or text colour |
-| `radius` | rounded corners in px (shape) |
-| `border` | `{"w": 0, "color": "#ffffff"}` |
+| `radius` | rounded corners in px (shape, image). A rounded shape clips its children unless `clip` is `false`. |
+| `border` | `{"w": 0, "color": "#ffffff", "dalam": false}`; `dalam: true` draws it inside the box (CSS border with border-box) instead of outside |
+| `grad` | shape only: list of gradients drawn over `fill`, first = on top: `{"type": "linear", "angle": 180, "stops": [{"c": "#123", "p": 0}, {"c": "rgba(0,0,0,0)", "p": 100}]}` or `{"type": "radial", "at": "circle at 50% 30%", "stops": [...]}` |
+| `fit` | image only: `"cover"` fills the box (cropped); default is contain |
+| `clip` | `true` = cut off children outside the box; `false` = never; missing = cut when `radius` > 0 |
+| `datar` | grup only: children are drawn flat into the grup, which then tilts as one card (CSS transform-style flat) |
 | `shadow` | `{"on": false, "blur": 30, "dist": 12}` |
 | `effects` | list of `{"id": "f1", "type", "on", "set": {...}}`, run top to bottom. Number settings are NOT inside the effect: they live in the layer's `base` / `keys` under `"<id>.<setting>"` (e.g. `"f1.sudutY"`), so they take ◆ and curves like any property. `set` holds choices, colours and switches. See the effect table below. Old files with `{"type", "val"}` are converted when opened. |
 | `blend` | `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `plus-lighter` |
 | `visible`, `locked` | booleans |
 | `ruang3d` | grup only: its own 3D space. Use it for a group that holds its own camera Null chain, so its depth does not mix with layers outside the group and the layer order decides what is in front. |
-| `bungkus` | code scene only: while its bar runs, every layer below it is drawn inside the component (`children`). Use it for full-screen effects such as a lens. |
+| `bungkus` | code scene only: while its bar runs, every layer below it is drawn inside the component (`children`). For built-in full-screen effects use a Layer Efek instead. |
 
-Drawing order: among siblings, an earlier entry in `layers` is drawn in front of a later one.
+Drawing order: among siblings, an earlier entry in `layers` is drawn in front of a later one (also at the root, which is drawn flat in that order).
+
+Timeline order the user wants: Layer Efek at the very top; below it, the layer that starts latest on top and the earliest at the bottom, inside every folder too. Two layers that are on screen at the same time keep their front/back order, because that order decides the picture. A camera Null chain reads from the top: last Gerak first, Gerak 1 directly above the content (Gerak Nulls only move x/y/z, so the nesting order does not change the picture).
 
 ### Properties (`base` and `keys`)
 
@@ -88,6 +94,7 @@ The origin is the centre of the canvas. Every layer is anchored at its own centr
 | `op` | opacity % | 100 |
 | `mx`, `my` | mask centre offset from the layer centre, px | 0 |
 | `mw`, `mh` | mask size, % of the layer size | 100 |
+| `w`, `h` | box size px (shape, image); keyframes in `keys.w` / `keys.h`, the static value stays in the layer's own `w` / `h` field | layer `w` / `h` |
 
 ### Keyframes and curves
 
@@ -180,11 +187,17 @@ Bringing in an existing Remotion project (the editor never changes the original 
 A whole film as one code layer is not editable. Split it so every element (panel, photo, bubble, lyric line, icon) is its own layer:
 1. Each element = a code layer that draws only that element, centred in its box. Its position, rotation, scale and opacity are keyframes in the editor, so the user can change them.
 2. The camera becomes the Null chain above, inside a `ruang3d` grup per camera world (roll and head turns on the grup as Rotasi + Flip 3D). Element tilts become a Flip 3D effect on the element; when an element is also rotated, rewrite Rx·Ry·Rz as Rotasi(γ) then Flip Rx(α)·Ry(β) (same matrix).
-3. Full-screen effects (lens, fisheye, motion blur) become one `bungkus` code layer above everything.
+3. Full-screen effects (lens, fisheye, motion blur, vignette) become one Layer Efek (`type: "efek"`) at the top, not a code layer.
 4. Get the numbers from the code instead of guessing: record every element's values per frame and turn them into keyframes. Each segment between two keys is a cubic curve `{"type": "cubic", "i": -1, "p": [0.3333, y1, 0.6667, y2]}` (x1 = 1/3 and x2 = 2/3 make time linear, so y1/y2 set the start and end speed exactly). Add keys only where the error passes a small tolerance.
 5. Check by rendering the same frames from the original and from the editor project, and comparing them.
 
-Worked example: `proyek/film-ios-edit/` (scene 1 of the iOS film). `alat/rekam.mjs` records, `alat/susun1.py` builds the layers, `kode/adegan1.tsx` draws one element, and `kode/lensa.tsx` is the wrapper.
+6. Then break each element's code layer into real layers. The user wants Bentuk / Teks / Gambar layers, not code. Keep a code layer only for what plain layers truly cannot draw (a route line on a map, a window that shows another scene).
+   - Scan the element's DOM every frame (Remotion `renderFrames`, concurrency 1, jpeg + `onFrameBuffer` so images load; wait for `document.fonts.ready`). Per node record the visual rect, accumulated scale, background, gradient, border, radius, box-shadow, opacity, overflow, mask-image, text lines with font settings, image src, and svg markup. Turn off any sharpness wrapper (zoom + scale) so the DOM stays the same across frames.
+   - Build: the element layer becomes a `datar` grup; boxes → Bentuk (children inside when they have visual children, `clip` when overflow is hidden, `clip: false` for rounded boxes that are not hidden); wrappers without a look pass their opacity down; text → Teks (merged pieces; growing text → Ketik effect; colour change → a second "(nyala)" layer that fades in, the first one hidden once the second is full); text-shadow glow → Glow; box-shadow → Bayangan; `img` → Gambar; static svg → Gambar from a written `.svg` file (keep CSS mirror transforms); moving svg → grup of parts with keys; a radial-gradient mask → `bulat` mask with feather.
+   - Camera keys: put ◆ at the code's own key frames (`camPath` keys) and compute each segment's curve from the same monotone cubic, so there are few keys and the motion is identical; add keys only where the code is not exactly that curve.
+7. Compare frames of the original and the rebuilt project (mean pixel difference and a side-by-side image) and fix the builder, not the output.
+
+Worked example: `proyek/film-ios-edit/` (the iOS film). `alat/rekam.mjs` records, `alat/susun.py` builds the layers, `kode/adegan1.tsx` draws one element. `kode/bongkar.tsx` + `alat/bongkar.mjs` scan an element's DOM, `alat/bangun.py` turns a scan into real layers, `alat/kunci.py` holds the keyframe baking, and `alat/jadikan_asli.py` runs it all from `alat/dasar.json` (lens → Layer Efek, scanned elements → folders, camera ◆ at the code's points, timeline order).
 
 ## Effects
 
@@ -198,6 +211,12 @@ Number settings go in `base` / `keys` as `"<id>.<k>"`; the others go in `set`.
 | `bright` | Kecerahan & Kontras | `terang` %, 120 · `kontras` %, 100 |
 | `sat` | Saturasi | `sat` %, 150 · `abu` (black-and-white) %, 0 · `sepia` %, 0 |
 | `hue` | Geser Warna | `sudut` °, 40 · `balik` (negative) %, 0 |
+| `bayang` | Bayangan (box-shadow) | `x` px, 0 · `y` px, 12 · `blur` px, 30 · `sebar` px, 0 · `kuat` %, 60 · `warna` colour, `#000000` · `dalam`: switch, false (inset). One effect per shadow. |
+| `ketik` | Ketik (text only) | `huruf`: number of letters shown · `tahan`: switch, true (hidden letters keep their space, for left-aligned text; false for centred text so it grows from the middle) |
+| `ombang` | Ombang-ambing (Layer Efek only) | `kuat` 1 · `cepat` 1 |
+| `fisheye` | Fisheye (Layer Efek only) | `kuat` 1 · `diputar`: switch, true (also while playing in the preview) |
+| `mblur` | Motion Blur (Layer Efek only) | `sudut` 180 · `sampel` 8 · `diputar`: switch, false |
+| `vignette` | Vignette (Layer Efek only) | `kuat` %, 60 · `ukuran` %, 55 · `warna` colour |
 
 Example: a card that flips from 0 to 180° over one second:
 ```json

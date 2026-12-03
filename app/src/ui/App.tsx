@@ -13,7 +13,7 @@ import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
 
-const SHEET: [LayerType, string][] = [['null', 'Null · Gerakan Kamera'], ['bentuk', 'Bentuk'], ['teks', 'Teks'], ['gambar', 'Gambar & Video'], ['audio', 'Audio'], ['grup', 'Grup'], ['kode', 'Adegan Kode']];
+const SHEET: [LayerType, string][] = [['null', 'Null · Gerakan Kamera'], ['bentuk', 'Bentuk'], ['teks', 'Teks'], ['gambar', 'Gambar & Video'], ['audio', 'Audio'], ['grup', 'Grup'], ['kode', 'Adegan Kode'], ['efek', 'Layer Efek · seluruh video']];
 const round = (v: number) => Math.round(v * 100) / 100;
 
 type MenuItem = [label: string, hint: string, action?: () => void];

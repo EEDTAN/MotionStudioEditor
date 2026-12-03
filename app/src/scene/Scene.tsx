@@ -1,7 +1,10 @@
+import {HtmlInCanvasMotionBlur} from '@remotion/motion-blur';
 import {Suspense, type ComponentType} from 'react';
 import type React from 'react';
-import {AbsoluteFill, Html5Audio, Html5Video, Img, Sequence, staticFile, useCurrentFrame} from 'remotion';
-import {children, FX, fxGet, isNull, spanOf, valueAt, type Layer, type Project, type Prop} from '../model/project';
+import {AbsoluteFill, getRemotionEnvironment, Html5Audio, Html5Video, HtmlInCanvas, Img, Internals, Sequence, staticFile, useCurrentFrame} from 'remotion';
+import {childrenCached, FX, fxGet, gradCss, isNull, spanOf, valueAt, type Layer, type Project, type Prop} from '../model/project';
+import {fisheye} from './fisheye';
+import {pakaiFont} from './fonts';
 import './scene.css';
 
 /**
@@ -33,7 +36,7 @@ const volumeOf = (l: Layer, fps: number) => (f: number) => {
 
 /** Gambar mask: SVG putih (terlihat) / hitam (tersembunyi), dipakai sebagai mask-image layer. */
 function maskStyle(l: Layer, v: (p: Prop) => number): React.CSSProperties {
-	const m = l.mask!, W = l.w, H = l.h;
+	const m = l.mask!, W = v('w'), H = v('h');
 	const mw = Math.max(0, (W * v('mw')) / 100), mh = Math.max(0, (H * v('mh')) / 100), cx = W / 2 + v('mx'), cy = H / 2 + v('my');
 	const fill = m.invert ? 'black' : 'white';
 	const shape = m.shape === 'bulat'
@@ -56,7 +59,7 @@ export const textFont = (l: Layer): React.CSSProperties => ({
 const STARS = Array.from({length: 150}, (_, i) => [(i * 937) % 2600, (i * 577) % 2600, 1.5 + (i % 3)]);
 const full: React.CSSProperties = {width: '100%', height: '100%'};
 
-function Inner({l, src, fps, kode}: {l: Layer; src?: string; fps: number; kode?: SceneProps['kode']}) {
+function Inner({l, src, fps, kode, tx}: {l: Layer; src?: string; fps: number; kode?: SceneProps['kode']; tx?: [string, string] | null}) {
 	if (l.type === 'kode') {
 		const C = l.src ? kode?.(l.src) : null;
 		if (!C) return <div style={{...full, display: 'grid', placeItems: 'center', border: '4px dashed rgba(255,255,255,.4)', color: 'rgba(255,255,255,.6)', fontSize: 40}}>File kode tidak ditemukan: {l.src}</div>;
@@ -105,24 +108,31 @@ function Inner({l, src, fps, kode}: {l: Layer; src?: string; fps: number; kode?:
 				<div style={{position: 'absolute', right: 28, top: 28, width: 64, height: 64, borderRadius: '50%', background: '#ffc93c', boxShadow: '0 0 28px rgba(255,201,60,.6)'}} />
 			</div>
 		);
-	if (l.type === 'teks') return <div style={textFont(l)}>{l.text}</div>;
+	if (l.type === 'teks') {
+		pakaiFont(l.font);
+		// efek Ketik: sisa huruf tetap memakan tempat (tak terlihat), jadi teks tidak bergeser
+		return <div style={textFont(l)}>{tx ? <>{tx[0]}{tx[1] && <span style={{visibility: 'hidden'}}>{tx[1]}</span>}</> : l.text}</div>;
+	}
 	if (l.type === 'gambar' && src && l.video)
 		return (
 			<Sequence from={l.start} durationInFrames={l.end - l.start + 1} layout="none">
 				<Html5Video src={src} trimBefore={l.offset || undefined} volume={volumeOf(l, fps)} style={{...full, objectFit: 'contain', display: 'block'}} />
 			</Sequence>
 		);
-	if (l.type === 'gambar' && src) return <Img src={src} alt="" draggable={false} style={{...full, objectFit: 'contain', display: 'block'}} />;
+	if (l.type === 'gambar' && src) return <Img src={src} alt="" draggable={false} style={{...full, objectFit: l.fit ?? 'contain', display: 'block'}} />;
 	if (l.type === 'gambar') return <div style={{...full, display: 'grid', placeItems: 'center', border: '4px dashed rgba(255,255,255,.4)', color: 'rgba(255,255,255,.6)', fontSize: 40}}>Gambar</div>;
 	return <div style={full} />;
 }
 
 function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: number}) {
 	const {project, selId, onPick} = props;
+	if (l.type === 'efek') return null; // Layer Efek hanya bekerja di tingkat paling luar (EfekWrap)
 	const v = (p: Prop) => valueAt(l, p, frame);
 	// efek: filter CSS/SVG, dan Flip = transform tambahan di ruang layer (setelah skala, sebelum titik tengah)
-	const filters: string[] = [], svgs: string[] = [];
-	let flip = '', backHidden = false;
+	const filters: string[] = [], svgs: string[] = [], boxes: string[] = [];
+	let flip = '', backHidden = false, tx: [string, string] | null = null;
+	// di luar batangnya (atau disembunyikan): tidak digambar sama sekali, supaya preview ringan
+	if (!isNull(l)) { const [s0, e0] = spanOf(l); if (!l.visible || frame < s0 || frame >= e0 + 1) return null; }
 	if (!isNull(l))
 		for (const x of l.effects) {
 			const d = FX[x.type];
@@ -133,13 +143,15 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 			if (sv) svgs.push(sv);
 			if (d.tf) flip += ' ' + d.tf(g);
 			if (d.backHidden?.(g)) backHidden = true;
+			if (d.box) boxes.push(d.box(g));
+			if (d.teks) tx = d.teks(g, tx ? tx[0] + tx[1] : l.text);
 		}
 	const style: React.CSSProperties = {
 		transform: `translate3d(${v('x')}px,${v('y')}px,${v('z')}px) rotateX(${v('rx')}deg) rotateY(${v('ry')}deg) rotateZ(${v('rot')}deg) skew(${v('skx')}deg,${v('sky')}deg) scale(${v('scale') / 100})${flip} translate(-50%,-50%)`,
 		backfaceVisibility: backHidden ? 'hidden' : undefined,
 	};
 	const defs = svgs.length ? <svg width={0} height={0} style={{position: 'absolute'}} aria-hidden dangerouslySetInnerHTML={{__html: svgs.join('')}} /> : null;
-	const kids = children(project, l.id).slice().reverse().filter((c) => c.type !== 'audio');
+	const kids = childrenCached(project, l.id).slice().reverse().filter((c) => c.type !== 'audio');
 	const sub = kids.map((c) => <LayerNode key={c.id} l={c} props={props} frame={frame} />);
 
 	if (isNull(l))
@@ -150,28 +162,30 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 			</div>
 		);
 
-	const [s, e] = spanOf(l);
 	if (l.shadow.on && l.type !== 'grup') filters.push(`drop-shadow(0 ${l.shadow.dist}px ${l.shadow.blur}px rgba(0,0,0,.6))`);
 	Object.assign(style, {
-		visibility: l.visible && frame >= s && frame < e + 1 ? undefined : 'hidden',
 		opacity: v('op') / 100,
 		mixBlendMode: l.blend as React.CSSProperties['mixBlendMode'],
 		filter: filters.join(' ') || undefined,
 	} satisfies React.CSSProperties);
 	// ruang 3D sendiri: anak-anaknya dilihat dengan perspektif sendiri lalu digambar rata, seperti satu layar
-	if (l.type === 'grup') return <div className="L" data-id={l.id} style={l.ruang3d ? {...style, perspective: '1200px', transformStyle: 'flat'} : style}>{defs}{sub}</div>;
+	if (l.type === 'grup') return <div className={'L' + (l.datar ? ' datar' : '')} data-id={l.id} style={l.ruang3d ? {...style, perspective: '1200px', transformStyle: 'flat'} : l.datar ? {...style, transformStyle: 'flat'} : style}>{defs}{sub}</div>;
 
 	Object.assign(style, {
 		// teks: kotak selalu pas dengan isinya, jadi tetap di tengah walau w/h di file belum diukur
-		width: l.type === 'teks' ? 'max-content' : l.w,
-		height: l.type === 'teks' ? 'max-content' : l.h,
+		width: l.type === 'teks' ? 'max-content' : v('w'),
+		height: l.type === 'teks' ? 'max-content' : v('h'),
 		padding: l.type === 'teks' ? `0 ${textPad(l)}px` : undefined,
 		borderRadius: l.radius || undefined,
-		overflow: l.radius ? 'hidden' : undefined,
+		overflow: (l.clip ?? !!l.radius) ? 'hidden' : undefined,
 		background: l.kind === 'widget' || (l.type === 'bentuk' && !l.kind) ? l.fill : undefined,
+		backgroundImage: l.type === 'bentuk' && l.grad?.length ? l.grad.map(gradCss).join(', ') : undefined,
 		color: l.type === 'teks' ? l.fill : undefined,
 		fontSize: l.type === 'teks' ? l.fontSize : undefined,
-		outline: l.border.w ? `${l.border.w}px solid ${l.border.color}` : undefined,
+		outline: l.border.w && !l.border.dalam ? `${l.border.w}px solid ${l.border.color}` : undefined,
+		border: l.border.w && l.border.dalam ? `${l.border.w}px solid ${l.border.color}` : undefined,
+		boxSizing: l.border.w && l.border.dalam ? 'border-box' : undefined,
+		boxShadow: boxes.join(', ') || undefined,
 	} satisfies React.CSSProperties);
 	if (l.mask?.on && l.w > 0 && l.h > 0) Object.assign(style, maskStyle(l, v));
 	return (
@@ -182,7 +196,7 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 			onPointerDown={onPick ? (ev) => { ev.stopPropagation(); onPick(l.id, ev); } : undefined}
 		>
 			{defs}
-			<Inner l={l} src={l.src && l.type !== 'kode' ? resolveSrc(l.src, props.mediaBase) : undefined} fps={project.fps} kode={props.kode} />
+			<Inner l={l} src={l.src && l.type !== 'kode' ? resolveSrc(l.src, props.mediaBase) : undefined} fps={project.fps} kode={props.kode} tx={tx} />
 			{sub}
 		</div>
 	);
@@ -213,12 +227,67 @@ function Bungkus({l, props, children}: {l: Layer; props: SceneProps; children: R
 	);
 }
 
+/** Ombang-ambing kamera (sama dengan film iOS): goyangan pelan beberapa gelombang sinus, f = frame × kecepatan. */
+const swayAt = (f: number) => {
+	const s = f / 60, w = (p: number, ph: number) => Math.sin((s / p) * Math.PI * 2 + ph);
+	return {x: 9 * w(5.3, 0.3), y: 11 * w(4.1, 1.7), rz: 1.1 * w(6.2, 0.9) + 0.35 * w(2.9, 2.2), rx: 1.6 * w(4.7, 0.2), ry: 1.9 * w(5.9, 1.1)};
+};
+
+/**
+ * Layer Efek: selama batangnya, semua layer di bawahnya digambar di dalam efek-efek ini.
+ * Urutan tetap (seperti lensa kamera): motion blur → ombang-ambing → fisheye → filter warna/blur → vignette.
+ * Di editor saat diputar, efek berat bisa dimatikan sementara (saklar "Tampil saat diputar"); ekspor MP4 selalu lengkap.
+ */
+function EfekWrap({l, props, children}: {l: Layer; props: SceneProps; children: React.ReactNode}) {
+	const frame = useCurrentFrame();
+	const playing = Internals.usePlaying() && getRemotionEnvironment().isPlayer;
+	if (frame < l.start || frame >= l.end + 1) return <>{children}</>;
+	const {width: W, height: H} = props.project;
+	const on = l.effects.filter((e) => e.on && FX[e.type]);
+	const get = (t: string) => { const e = on.find((x) => x.type === t); return e ? fxGet(l, e, frame) : null; };
+	const ob = get('ombang'), fe = get('fisheye'), mb = get('mblur'), vg = get('vignette');
+	const k = ob?.n('kuat') ?? 0, amount = fe?.n('kuat') ?? 0;
+	let node = children;
+	if (mb && mb.n('sudut') > 0 && (!playing || mb.b('diputar')))
+		node = <HtmlInCanvasMotionBlur width={W} height={H} samples={Math.round(Math.max(2, Math.min(16, mb.n('sampel'))))} shutterAngle={Math.min(360, mb.n('sudut'))}>{node}</HtmlInCanvasMotionBlur>;
+	if (k || amount) {
+		const sw = swayAt(frame * (ob?.n('cepat') ?? 1)), zoom = 1 + 0.075 * Math.max(Math.abs(k), Math.abs(amount));
+		node = (
+			<AbsoluteFill style={{perspective: 1600}}>
+				<AbsoluteFill style={{transform: `translate(${sw.x * k}px, ${sw.y * k}px) rotateX(${sw.rx * k}deg) rotateY(${sw.ry * k}deg) rotateZ(${sw.rz * k}deg) scale(${zoom})`}}>{node}</AbsoluteFill>
+			</AbsoluteFill>
+		);
+	}
+	if (amount && (!playing || fe!.b('diputar'))) node = <HtmlInCanvas width={W} height={H} effects={[fisheye({amount})]}>{node}</HtmlInCanvas>;
+	const filters: string[] = [], svgs: string[] = [];
+	for (const e of on) {
+		const d = FX[e.type];
+		if (d.seluruh || !d.css) continue;
+		const g = fxGet(l, e, frame), sid = `fx-${l.id}-${e.id}`;
+		filters.push(d.css(g, sid));
+		const sv = d.svg?.(g, sid);
+		if (sv) svgs.push(sv);
+	}
+	return (
+		<AbsoluteFill style={{background: '#000', overflow: 'hidden'}}>
+			{svgs.length ? <svg width={0} height={0} style={{position: 'absolute'}} aria-hidden dangerouslySetInnerHTML={{__html: svgs.join('')}} /> : null}
+			<AbsoluteFill style={{filter: filters.join(' ') || undefined}}>{node}</AbsoluteFill>
+			{vg && vg.n('kuat') > 0 ? (
+				<AbsoluteFill style={{pointerEvents: 'none', background: `radial-gradient(ellipse at center, transparent ${vg.n('ukuran')}%, ${vg.s('warna')} 100%)`, opacity: vg.n('kuat') / 100}} />
+			) : null}
+		</AbsoluteFill>
+	);
+}
+
 function Layers({list, props}: {list: Layer[]; props: SceneProps}) {
-	const i = list.findIndex((l) => l.type === 'kode' && l.bungkus && l.visible);
+	const i = list.findIndex((l) => ((l.type === 'kode' && l.bungkus) || l.type === 'efek') && l.visible);
+
 	if (i < 0) return <Stage list={list} props={props} />;
 	return (
 		<>
-			<Bungkus l={list[i]} props={props}><Layers list={list.slice(i + 1)} props={props} /></Bungkus>
+			{list[i].type === 'efek'
+				? <EfekWrap l={list[i]} props={props}><Layers list={list.slice(i + 1)} props={props} /></EfekWrap>
+				: <Bungkus l={list[i]} props={props}><Layers list={list.slice(i + 1)} props={props} /></Bungkus>}
 			{i > 0 ? <Stage list={list.slice(0, i)} props={props} /> : null}
 		</>
 	);
@@ -226,7 +295,7 @@ function Layers({list, props}: {list: Layer[]; props: SceneProps}) {
 
 export function Scene(props: SceneProps) {
 	const {project, onPick} = props;
-	const top = children(project, null).filter((l) => l.type !== 'audio');
+	const top = childrenCached(project, null).filter((l) => l.type !== 'audio');
 	return (
 		<AbsoluteFill style={{background: '#000'}} onPointerDown={onPick ? (e) => onPick(null, e) : undefined}>
 			{project.layers.filter((l) => l.type === 'audio' && l.src && l.visible).map((l) => (

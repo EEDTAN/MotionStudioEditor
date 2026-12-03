@@ -1,8 +1,10 @@
 /* Gaya adegan: dipakai preview editor dan render MP4. */
 .stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1080px; transform-origin: 0 0; perspective: 1200px; overflow: hidden; }
-.root { position: absolute; left: 540px; top: 540px; width: 0; height: 0; transform-style: preserve-3d; }
+/* layer paling luar digambar menurut urutan layer (seperti Alight Motion), tidak saling tembus walau miring 3D; perspektif tetap dari tengah frame */
+.root { position: absolute; left: 540px; top: 540px; width: 0; height: 0; transform-style: flat; perspective: 1200px; }
 .L { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform-style: preserve-3d; }
 .L.content { cursor: move; }
+.datar .L { transform-style: flat; }
 .L.sel-outline::after { content: ""; position: absolute; inset: 0; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.4); pointer-events: none; }
 .nullbox { position: absolute; left: -110px; top: -110px; width: 220px; height: 220px; border: 3px dashed rgba(238,240,247,.85); pointer-events: none; display: none; }
 .nullbox::before, .nullbox::after { content: ""; position: absolute; background: rgba(238,240,247,.9); }

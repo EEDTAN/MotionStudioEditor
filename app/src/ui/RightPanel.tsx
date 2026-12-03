@@ -27,6 +27,58 @@ const PANELS: [PanelKey, IconName, string][] = [
 	['audio', 'audio', 'Suara'],
 ];
 
+/** "#rrggbb" / "rgb()" / "rgba()" → [#rrggbb, alfa 0-100] untuk kotak warna + kotak persen */
+const splitColor = (c: string): [string, number] => {
+	const m = c.match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?/);
+	if (!m) return [c.slice(0, 7), 100];
+	const hex = '#' + [m[1], m[2], m[3]].map((x) => Math.round(+x).toString(16).padStart(2, '0')).join('');
+	return [hex, m[4] === undefined ? 100 : Math.round(+m[4] * 1000) / 10];
+};
+const joinColor = (hex: string, a: number) => {
+	if (a >= 100) return hex;
+	const n = parseInt(hex.slice(1), 16);
+	return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, a) / 100})`;
+};
+
+/** Gradasi bentuk: jenis, sudut, dan titik-titik warna (warna + kekuatan + posisi). */
+function GradBody({l, lock, edit, live, arm}: {l: Layer; lock: boolean; edit: (m: (x: Layer) => void) => void; live: (m: (x: Layer) => void) => void; arm: () => void}) {
+	const gs = l.grad ?? [];
+	const on = gs.length > 0;
+	return (
+		<div className="sect"><h3>Gradasi</h3>
+			<label className="switch"><input type="checkbox" checked={on} disabled={lock} onChange={(e) => edit((x) => {
+				x.grad = e.target.checked ? [{type: 'linear', angle: 180, stops: [{c: x.fill, p: 0}, {c: '#000000', p: 100}]}] : undefined;
+			})} />Pakai gradasi</label>
+			{gs.map((g, gi) => (
+				<div key={gi} className="grad">
+					<div className="choice" role="group" aria-label="Jenis gradasi">
+						{([['linear', 'Lurus'], ['radial', 'Melingkar']] as const).map(([v, n]) => (
+							<button key={v} aria-pressed={g.type === v} disabled={lock} onClick={() => edit((x) => { x.grad![gi].type = v; })}>{n}</button>
+						))}
+					</div>
+					{g.type === 'linear' ? (
+						<div className="rowp"><label>Arah (°)</label><NumField label="Arah gradasi" value={g.angle} disabled={lock} onCommit={(v) => edit((x) => { x.grad![gi].angle = v; })} /></div>
+					) : (
+						<div className="rowp"><label>Bentuk & letak</label><input value={g.at ?? 'circle'} aria-label="Bentuk dan letak gradasi" disabled={lock} onFocus={arm} onChange={(e) => live((x) => { x.grad![gi].at = e.target.value; })} /></div>
+					)}
+					{g.stops.map((s, si) => {
+						const [hex, a] = splitColor(s.c);
+						return (
+							<div key={si} className="stop">
+								<input type="color" value={hex} aria-label={`Warna ${si + 1}`} disabled={lock} onFocus={arm} onPointerDown={arm} onChange={(e) => live((x) => { x.grad![gi].stops[si].c = joinColor(e.target.value, a); })} />
+								<label>Kuat %<NumField label={`Kekuatan warna ${si + 1}`} value={a} min={0} max={100} disabled={lock} onCommit={(v) => edit((x) => { x.grad![gi].stops[si].c = joinColor(hex, v); })} /></label>
+								<label>Posisi %<NumField label={`Posisi warna ${si + 1}`} value={s.p} disabled={lock} onCommit={(v) => edit((x) => { x.grad![gi].stops[si].p = v; x.grad![gi].stops.sort((p, q) => p.p - q.p); })} /></label>
+								<button title="Hapus warna ini" aria-label={`Hapus warna ${si + 1}`} disabled={lock || g.stops.length <= 2} onClick={() => edit((x) => { x.grad![gi].stops.splice(si, 1); })}>✕</button>
+							</div>
+						);
+					})}
+					<button style={{width: '100%'}} disabled={lock} onClick={() => edit((x) => { const st = x.grad![gi].stops; st.push({c: st[st.length - 1].c, p: 100}); })}>+ Tambah warna</button>
+				</div>
+			))}
+		</div>
+	);
+}
+
 /** Isi adegan kode: file komponen dan props-nya (JSON). Kodenya sendiri diubah lewat terminal. */
 function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x: Layer) => void) => void}) {
 	const [files, setFiles] = useState<string[]>([]);
@@ -62,7 +114,7 @@ const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; n
 	depth: {name: 'Kedalaman', props: ['z'], drag: (_dx, dy) => ({z: -dy * 3})},
 };
 /** batas wajar nilai (lainnya tanpa batas, boleh minus) */
-const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity]};
+const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity], w: [0, Infinity], h: [0, Infinity]};
 let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
 export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
@@ -83,7 +135,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 	const arm = () => { armed.current = true; };
 	const setTool = (t: ToolKey) => { lastTool = t; setToolState(t); };
 	const parents = project.layers.filter((p) => (isNull(p) || p.type === 'grup') && p.id !== l.id && !descendants(project, l.id).includes(p.id));
-	const list = isNull(l) ? [PANELS[0]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
+	const list = isNull(l) ? [PANELS[0]] : l.type === 'efek' ? [PANELS[3]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
 	const ease = seg?.id === l.id;
 	const open = ease ? null : panel && list.some(([k]) => k === panel) ? panel : null;
 
@@ -203,8 +255,8 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 				{l.type === 'teks' && <p className="note">Kotak teks otomatis pas dengan isinya. Ubah besarnya lewat Ukuran huruf di panel Warna & Isi, atau alat Skala.</p>}
 				{l.type !== 'grup' && l.type !== 'teks' && !isNull(l) && (
 					<div className="sect"><h3>Ukuran</h3>
-						<div className="rowp"><label>Lebar</label><NumField label="Lebar" value={l.w} min={1} disabled={lock} onCommit={(v) => edit((x) => { x.w = v; })} /></div>
-						<div className="rowp"><label>Tinggi</label><NumField label="Tinggi" value={l.h} min={1} disabled={lock} onCommit={(v) => edit((x) => { x.h = v; })} /></div>
+						<div className="vals">{(['w', 'h'] as Prop[]).map(valBox)}</div>
+						{l.type !== 'gambar' && <label className="switch" style={{marginTop: 10}}><input type="checkbox" checked={l.clip ?? !!l.radius} disabled={lock} onChange={(e) => edit((x) => { x.clip = e.target.checked; })} />Potong isi yang keluar dari kotak</label>}
 					</div>
 				)}
 			</div>
@@ -214,7 +266,11 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 		body = l.type === 'kode' ? (
 			<KodeBody l={l} slug={slug} edit={edit} />
 		) : l.type === 'gambar' ? (
-			<p className="note" style={{marginTop: 0}}>Layer gambar memakai warna aslinya. Untuk mengubah warnanya, pakai panel Efek (Kecerahan, Saturasi, Geser Warna).</p>
+			<div>
+				<label className="switch"><input type="checkbox" checked={l.fit === 'cover'} disabled={lock} onChange={(e) => edit((x) => { x.fit = e.target.checked ? 'cover' : undefined; })} />Isi penuh kotak (tepi gambar dipotong)</label>
+				<div className="rowp" style={{marginTop: 8}}><label>Sudut membulat</label><NumField label="Sudut membulat" value={l.radius} min={0} onCommit={(v) => edit((x) => { x.radius = v; })} /></div>
+				<p className="note">Layer gambar memakai warna aslinya. Untuk mengubah warnanya, pakai panel Efek (Kecerahan, Saturasi, Geser Warna).</p>
+			</div>
 		) : (
 			<div>
 				<div className="rowp"><label>{l.type === 'teks' ? 'Warna teks' : 'Warna isi'}</label>
@@ -244,6 +300,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 					</>
 				)}
 				{l.type === 'bentuk' && <div className="rowp"><label>Sudut membulat</label><NumField label="Sudut membulat" value={l.radius} min={0} onCommit={(v) => edit((x) => { x.radius = v; })} /></div>}
+				{l.type === 'bentuk' && <GradBody l={l} lock={lock} edit={edit} live={live} arm={arm} />}
 			</div>
 		);
 	} else if (open === 'border') {
@@ -253,6 +310,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 				<h3 style={{margin: '0 0 8px', fontSize: 12, color: 'var(--dim)'}}>Border</h3>
 				<div className="rowp"><label>Tebal</label><NumField label="Tebal border" value={l.border.w} min={0} onCommit={(v) => edit((x) => { x.border.w = v; })} /></div>
 				<div className="rowp"><label>Warna</label><input type="color" value={l.border.color} aria-label="Warna border" onFocus={arm} onPointerDown={arm} onChange={(e) => live((x) => { x.border.color = e.target.value; })} /></div>
+				<label className="switch"><input type="checkbox" checked={!!l.border.dalam} onChange={(e) => edit((x) => { x.border.dalam = e.target.checked || undefined; })} />Di dalam kotak</label>
 				<div className="sect"><h3>Bayangan</h3>
 					<label className="switch"><input type="checkbox" checked={l.shadow.on} onChange={(e) => edit((x) => { x.shadow.on = e.target.checked; })} />Pakai bayangan</label>
 					<div className="rowp" style={{marginTop: 8}}><label>Lembut (blur)</label><NumField label="Blur bayangan" value={l.shadow.blur} min={0} onCommit={(v) => edit((x) => { x.shadow.blur = v; })} /></div>
@@ -271,6 +329,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 				{l.type === 'grup' && (
 					<>
 						<label className="switch" style={{marginTop: 12}}><input type="checkbox" checked={!!l.ruang3d} onChange={(e) => edit((x) => { x.ruang3d = e.target.checked; })} />Ruang 3D sendiri</label>
+						<label className="switch" style={{marginTop: 8}}><input type="checkbox" checked={!!l.datar} onChange={(e) => edit((x) => { x.datar = e.target.checked || undefined; })} />Isi rata seperti satu kartu</label>
 						<p className="note">Nyalakan kalau grup ini berisi kamera Null sendiri: isinya tidak bercampur kedalaman dengan layer di luar grup, jadi urutan layer di timeline yang menentukan mana yang di depan.</p>
 					</>
 				)}
