@@ -48,6 +48,10 @@ export type Layer = {
 	offset?: number;
 	/** adegan kode: props untuk komponen di file src (kode/<nama>.tsx) */
 	props?: Record<string, unknown>;
+	/** adegan kode: bungkus semua layer di bawahnya (efek seluruh layar, mis. lensa) selama batangnya */
+	bungkus?: boolean;
+	/** grup: ruang 3D sendiri (kamera Null di dalamnya tidak bercampur kedalaman dengan layer di luar grup) */
+	ruang3d?: boolean;
 };
 export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]};
 

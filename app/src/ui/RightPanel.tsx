@@ -44,6 +44,8 @@ function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x:
 			<div className="sublab">Props (JSON)</div>
 			<textarea rows={6} value={txt} aria-label="Props adegan" spellCheck={false} onChange={(e) => setTxt(e.target.value)} onBlur={save} />
 			{bad && <p className="note">Penulisan JSON belum benar, jadi belum disimpan.</p>}
+			<label className="switch" style={{marginTop: 12}}><input type="checkbox" checked={!!l.bungkus} onChange={(e) => edit((x) => { x.bungkus = e.target.checked; })} />Bungkus layer di bawahnya</label>
+			<p className="note">Untuk efek seluruh layar (misalnya lensa): selama batangnya, semua layer di bawahnya ikut digambar di dalam adegan ini.</p>
 			<p className="note">Adegan ini digambar oleh kode di folder proyek (kode/). Kodenya diubah lewat terminal dan preview langsung ikut berubah. Waktu, potongan, kamera Null, efek, dan mask diatur di editor seperti layer lain.</p>
 		</div>
 	);
@@ -52,7 +54,7 @@ function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x:
 /** Alat di panel Pindah. Null (gerakan kamera) tidak punya Miring dan Flip 3D: itu diatur di layer isinya. */
 const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; noNull?: boolean; drag: (dx: number, dy: number, n: boolean) => Partial<Record<Prop, number>>}> = {
 	move: {name: 'Geser', props: ['x', 'y'], drag: (dx, dy) => ({x: dx * 2, y: dy * 2})},
-	rotate: {name: 'Putar', props: ['rot', 'rx', 'ry'], nullProps: ['rot'], drag: (dx, dy, n) => (n ? {rot: dx * 0.4} : {rot: dx * 0.4, rx: -dy * 0.3})},
+	rotate: {name: 'Putar', props: ['rot', 'rx', 'ry'], nullProps: ['rot', 'rx', 'ry'], drag: (dx, dy, n) => (n ? {rot: dx * 0.4} : {rot: dx * 0.4, rx: -dy * 0.3})},
 	scale: {name: 'Skala', props: ['scale'], drag: (dx) => ({scale: dx * 0.5})},
 	skew: {name: 'Miring', props: ['skx', 'sky'], noNull: true, drag: (dx, dy) => ({skx: dx * 0.3, sky: dy * 0.3})},
 	depth: {name: 'Kedalaman', props: ['z'], drag: (_dx, dy) => ({z: -dy * 3})},
@@ -287,6 +289,12 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 		body = (
 			<div>
 				<div className="bracket"><i /><i /><i /><i /><div className="vals">{valBox('op')}</div></div>
+				{l.type === 'grup' && (
+					<>
+						<label className="switch" style={{marginTop: 12}}><input type="checkbox" checked={!!l.ruang3d} onChange={(e) => edit((x) => { x.ruang3d = e.target.checked; })} />Ruang 3D sendiri</label>
+						<p className="note">Nyalakan kalau grup ini berisi kamera Null sendiri: isinya tidak bercampur kedalaman dengan layer di luar grup, jadi urutan layer di timeline yang menentukan mana yang di depan.</p>
+					</>
+				)}
 				<div className="rowp" style={{marginTop: 12, gridTemplateColumns: '1fr 170px'}}><label>Mode blending</label>
 					<select value={l.blend} aria-label="Mode blending" onChange={(e) => edit((x) => { x.blend = e.target.value; })}>
 						{BLENDS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}

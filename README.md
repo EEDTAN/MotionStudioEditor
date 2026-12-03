@@ -53,7 +53,8 @@ Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi H
 - Kodenya diubah lewat terminal, dan preview di editor langsung ikut berubah.
 - `staticFile('foto.jpg')` mengambil file dari folder proyek itu sendiri.
 - Paket Remotion yang sudah terpasang: effects, google-fonts, layout-utils, media, motion-blur, noise, paths, shapes, dan zod.
-- Proyek Remotion yang sudah ada juga bisa dimasukkan. Caranya ada di skill `motionstudio`.
+- Proyek Remotion yang sudah ada juga bisa dimasukkan, bahkan dipecah supaya setiap elemennya (panel, foto, teks) jadi layer sendiri dengan keyframe yang bisa diedit, dan kameranya jadi Null. Caranya ada di skill `motionstudio`.
+- Grup bisa diberi **Ruang 3D sendiri** (untuk dunia dengan kamera Null sendiri), dan adegan kode bisa **membungkus layer di bawahnya** untuk efek seluruh layar seperti lensa.
 - Adegan yang memakai `HtmlInCanvas` atau motion blur butuh Chrome/Edge versi 149 ke atas dengan `edge://flags/#canvas-draw-element` dinyalakan supaya tampil di preview. Ekspor MP4 tetap jalan tanpa pengaturan itu.
 
 ### Proyek dan ekspor

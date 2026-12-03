@@ -138,12 +138,13 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 	const filters = l.effects.filter((x) => x.on).map((x) => FX[x.type].css(x.val));
 	if (l.shadow.on && l.type !== 'grup') filters.push(`drop-shadow(0 ${l.shadow.dist}px ${l.shadow.blur}px rgba(0,0,0,.6))`);
 	Object.assign(style, {
-		visibility: l.visible && frame >= s && frame <= e ? undefined : 'hidden',
+		visibility: l.visible && frame >= s && frame < e + 1 ? undefined : 'hidden',
 		opacity: v('op') / 100,
 		mixBlendMode: l.blend as React.CSSProperties['mixBlendMode'],
 		filter: filters.join(' ') || undefined,
 	} satisfies React.CSSProperties);
-	if (l.type === 'grup') return <div className="L" data-id={l.id} style={style}>{sub}</div>;
+	// ruang 3D sendiri: anak-anaknya dilihat dengan perspektif sendiri lalu digambar rata, seperti satu layar
+	if (l.type === 'grup') return <div className="L" data-id={l.id} style={l.ruang3d ? {...style, perspective: '1200px', transformStyle: 'flat'} : style}>{sub}</div>;
 
 	Object.assign(style, {
 		// teks: kotak selalu pas dengan isinya, jadi tetap di tengah walau w/h di file belum diukur
@@ -171,10 +172,45 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 	);
 }
 
-export function Scene(props: SceneProps) {
+/** Layer-layer (urutan: depan dulu) dalam satu panggung 3D. */
+function Stage({list, props}: {list: Layer[]; props: SceneProps}) {
 	const frame = useCurrentFrame();
-	const {project, showAllNull, onPick} = props;
-	const top = children(project, null).slice().reverse().filter((l) => l.type !== 'audio');
+	const {project, showAllNull} = props;
+	return (
+		<div className="stage" style={{width: project.width, height: project.height}}>
+			<div className={'root' + (showAllNull ? ' shownull' : '')} style={{left: project.width / 2, top: project.height / 2}}>
+				{list.slice().reverse().map((l) => <LayerNode key={l.id} l={l} props={props} frame={frame} />)}
+			</div>
+		</div>
+	);
+}
+
+/** Adegan kode "bungkus": selama batangnya, semua layer di bawahnya digambar di dalam komponen itu (efek seluruh layar). */
+function Bungkus({l, props, children}: {l: Layer; props: SceneProps; children: React.ReactNode}) {
+	const frame = useCurrentFrame();
+	const C = l.src ? props.kode?.(l.src) : null;
+	if (!C || frame < l.start || frame >= l.end + 1) return <>{children}</>;
+	return (
+		<Suspense fallback={children}>
+			<AbsoluteFill><C {...l.props}>{children}</C></AbsoluteFill>
+		</Suspense>
+	);
+}
+
+function Layers({list, props}: {list: Layer[]; props: SceneProps}) {
+	const i = list.findIndex((l) => l.type === 'kode' && l.bungkus && l.visible);
+	if (i < 0) return <Stage list={list} props={props} />;
+	return (
+		<>
+			<Bungkus l={list[i]} props={props}><Layers list={list.slice(i + 1)} props={props} /></Bungkus>
+			{i > 0 ? <Stage list={list.slice(0, i)} props={props} /> : null}
+		</>
+	);
+}
+
+export function Scene(props: SceneProps) {
+	const {project, onPick} = props;
+	const top = children(project, null).filter((l) => l.type !== 'audio');
 	return (
 		<AbsoluteFill style={{background: '#000'}} onPointerDown={onPick ? (e) => onPick(null, e) : undefined}>
 			{project.layers.filter((l) => l.type === 'audio' && l.src && l.visible).map((l) => (
@@ -182,11 +218,7 @@ export function Scene(props: SceneProps) {
 					<Html5Audio src={resolveSrc(l.src!, props.mediaBase)} trimBefore={l.offset || undefined} volume={volumeOf(l, project.fps)} />
 				</Sequence>
 			))}
-			<div className="stage" style={{width: project.width, height: project.height}}>
-				<div className={'root' + (showAllNull ? ' shownull' : '')} style={{left: project.width / 2, top: project.height / 2}}>
-					{top.map((l) => <LayerNode key={l.id} l={l} props={props} frame={frame} />)}
-				</div>
-			</div>
+			<Layers list={top} props={props} />
 		</AbsoluteFill>
 	);
 }

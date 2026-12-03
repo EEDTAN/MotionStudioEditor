@@ -67,6 +67,8 @@ Missing optional layer fields are filled with defaults when the project is loade
 | `effects` | list of `{"type", "val", "on"}`. Types: `blur` (px), `glow` (px), `bright` (%), `contrast` (%), `sat` (%), `hue` (deg). They stack top to bottom. |
 | `blend` | `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `plus-lighter` |
 | `visible`, `locked` | booleans |
+| `ruang3d` | grup only: its own 3D space. Use it for a group that holds its own camera Null chain, so its depth does not mix with layers outside the group and the layer order decides what is in front. |
+| `bungkus` | code scene only: while its bar runs, every layer below it is drawn inside the component (`children`). Use it for full-screen effects such as a lens. |
 
 Drawing order: among siblings, an earlier entry in `layers` is drawn in front of a later one.
 
@@ -121,7 +123,8 @@ Never write `ease.r`. The editor sets it only when a layer is cut.
 - Every camera movement is its own Null layer, chained in order: Gerak 1 → Gerak 2 → Gerak 3. The parent of each next Null is the previous Null.
 - Content layers use the last Null of the chain as their parent.
 - Name the Nulls `"Gerak N · <what it does>"`.
-- Nulls only move: `x`, `y`, `z`, `scale`, `rot`. 3D flips, skew, effects, colour and opacity belong on the content layers.
+- Nulls only move: `x`, `y`, `z`, `scale`, `rot`, plus `rx`/`ry` for camera tilt (looking up/down, left/right). Skew, effects, colour and opacity belong on the content layers.
+- A true camera (rotating around the viewer's eye) is: Null `putar` with base `z: 1200` and `rot` = −roll, then Null `arah pandang` with `rx` = −pitch, `ry` = −yaw, then one Null per movement with `x`, `y`, `z` = −camera position (the first one absolute, the rest as changes). Put the whole chain in a grup with `ruang3d: true`.
 - To move the camera toward something, move the Null the opposite way (Null `x: -230` makes the scene slide left).
 
 ### Text (`type: "teks"`)
@@ -170,6 +173,17 @@ Bringing in an existing Remotion project (the editor never changes the original 
 2. Write `kode/<entry>.tsx` that default-exports the main composition component with its default props, e.g. `export default (p) => <Film {...DEFAULTS} {...p} />`.
 3. Give `proyek.json` the composition's width, height, fps and duration.
 4. Add one code layer per scene. Each layer uses the same `src`, with `start`/`end` set to the scene's frames and `offset` equal to `start`. Name each layer after what the scene shows.
+
+### Making a code film editable, one layer per element
+
+A whole film as one code layer is not editable. Split it so every element (panel, photo, bubble, lyric line, icon) is its own layer:
+1. Each element = a code layer that draws only that element, centred in its box. Its position, rotation, scale and opacity are keyframes in the editor, so the user can change them.
+2. The camera becomes the Null chain above, inside a `ruang3d` grup per camera world.
+3. Full-screen effects (lens, fisheye, motion blur) become one `bungkus` code layer above everything.
+4. Get the numbers from the code instead of guessing: record every element's values per frame and turn them into keyframes. Each segment between two keys is a cubic curve `{"type": "cubic", "i": -1, "p": [0.3333, y1, 0.6667, y2]}` (x1 = 1/3 and x2 = 2/3 make time linear, so y1/y2 set the start and end speed exactly). Add keys only where the error passes a small tolerance.
+5. Check by rendering the same frames from the original and from the editor project, and comparing them.
+
+Worked example: `proyek/film-ios-edit/` (scene 1 of the iOS film). `alat/rekam.mjs` records, `alat/susun1.py` builds the layers, `kode/adegan1.tsx` draws one element, and `kode/lensa.tsx` is the wrapper.
 
 ## Recipes
 
