@@ -128,9 +128,9 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 	const {project, selId, onPick} = props;
 	if (l.type === 'efek') return null; // Layer Efek hanya bekerja di tingkat paling luar (EfekWrap)
 	const v = (p: Prop) => valueAt(l, p, frame);
-	// efek: filter CSS/SVG, dan Flip = transform tambahan di ruang layer (setelah skala, sebelum titik tengah)
+	// efek: filter CSS/SVG (putar 3D ada di pengaturan Putar layer: Rotasi, Putar 3D X, Putar 3D Y)
 	const filters: string[] = [], svgs: string[] = [], boxes: string[] = [];
-	let flip = '', backHidden = false, tx: [string, string] | null = null;
+	let tx: [string, string] | null = null;
 	// di luar batangnya (atau disembunyikan): tidak digambar sama sekali, supaya preview ringan
 	if (!isNull(l)) { const [s0, e0] = spanOf(l); if (!l.visible || frame < s0 || frame >= e0 + 1) return null; }
 	if (!isNull(l))
@@ -141,14 +141,11 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 			if (d.css) filters.push(d.css(g, sid));
 			const sv = d.svg?.(g, sid);
 			if (sv) svgs.push(sv);
-			if (d.tf) flip += ' ' + d.tf(g);
-			if (d.backHidden?.(g)) backHidden = true;
 			if (d.box) boxes.push(d.box(g));
 			if (d.teks) tx = d.teks(g, tx ? tx[0] + tx[1] : l.text);
 		}
 	const style: React.CSSProperties = {
-		transform: `translate3d(${v('x')}px,${v('y')}px,${v('z')}px) rotateX(${v('rx')}deg) rotateY(${v('ry')}deg) rotateZ(${v('rot')}deg) skew(${v('skx')}deg,${v('sky')}deg) scale(${v('scale') / 100})${flip} translate(-50%,-50%)`,
-		backfaceVisibility: backHidden ? 'hidden' : undefined,
+		transform: `translate3d(${v('x')}px,${v('y')}px,${v('z')}px) rotateX(${v('rx')}deg) rotateY(${v('ry')}deg) rotateZ(${v('rot')}deg) skew(${v('skx')}deg,${v('sky')}deg) scale(${v('scale') / 100}) translate(-50%,-50%)`,
 	};
 	const defs = svgs.length ? <svg width={0} height={0} style={{position: 'absolute'}} aria-hidden dangerouslySetInnerHTML={{__html: svgs.join('')}} /> : null;
 	const kids = childrenCached(project, l.id).slice().reverse().filter((c) => c.type !== 'audio');

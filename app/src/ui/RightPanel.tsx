@@ -106,7 +106,7 @@ function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x:
 	);
 }
 
-/** Alat di panel Pindah. Null (gerakan kamera) tidak punya Miring dan Flip 3D: itu diatur di layer isinya. */
+/** Alat di panel Pindah. Null (gerakan kamera) tidak punya Miring: itu diatur di layer isinya. */
 const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; noNull?: boolean; drag: (dx: number, dy: number, n: boolean) => Partial<Record<Prop, number>>}> = {
 	// X, Y, Z satu tempat; bantalan seret mengubah X dan Y, Z lewat kolom angkanya
 	move: {name: 'Posisi', props: ['x', 'y', 'z'], drag: (dx, dy) => ({x: dx * 2, y: dy * 2})},
@@ -349,7 +349,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 				{list.map(([k, ic, name]) => (
 					<button key={k} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
 				))}
-				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Flip, efek, warna dan opasitas diatur di layer isinya.</p>}
+				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Efek, warna dan opasitas diatur di layer isinya.</p>}
 				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} update={update} seek={seek} />}
 			</div>
 		);

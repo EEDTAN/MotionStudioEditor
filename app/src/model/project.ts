@@ -110,9 +110,6 @@ export type FxDef = {
 	css?: (g: FxGet, svgId: string) => string;
 	/** filter SVG, untuk yang tidak bisa dengan CSS (blur satu arah) */
 	svg?: (g: FxGet, svgId: string) => string | null;
-	/** transform di ruang layer, setelah skala (Flip) */
-	tf?: (g: FxGet) => string;
-	backHidden?: (g: FxGet) => boolean;
 	/** box-shadow (bayangan yang bisa diberi ◆) */
 	box?: (g: FxGet) => string;
 	/** teks: bagian yang tampil dan sisanya (sisa disembunyikan tapi tetap memakan tempat, kalau jaga posisi) */
@@ -129,25 +126,6 @@ const rgba = (hex: string, a: number) => {
 };
 
 export const FX: Record<string, FxDef> = {
-	flip: {
-		name: 'Flip 3D', cat: 'Gerak 3D', main: 'sudutY',
-		note: 'Membalik layer seperti kartu. Titik putar diukur dari tengah layer. Titik putar maju (Z) memindahkan titik putar ke arah penonton: 1200 = tepat di mata kamera, jadi layer terlihat seperti kamera yang menoleh.',
-		params: [
-			{k: 'arah', name: 'Arah flip', kind: 'pilih', def: 'h', opts: [['h', 'Kiri-kanan'], ['v', 'Atas-bawah'], ['bebas', 'Bebas']]},
-			{k: 'sudutY', name: 'Sudut kiri-kanan', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah !== 'v'},
-			{k: 'sudutX', name: 'Sudut atas-bawah', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah === 'v' || s.arah === 'bebas'},
-			{k: 'sudutZ', name: 'Sudut miring (putar Z)', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah === 'bebas'},
-			{k: 'titik', name: 'Titik putar', kind: 'titik', def: [0, 0], unit: 'px'},
-			{k: 'titikZ', name: 'Titik putar maju (Z)', kind: 'angka', def: 0, unit: 'px', slider: [-1200, 1200]},
-			{k: 'belakang', name: 'Tampilkan sisi belakang', kind: 'saklar', def: true},
-		],
-		tf: (g) => {
-			const a = g.s('arah'), x = g.n('titikX'), y = g.n('titikY'), z = g.n('titikZ');
-			const rx = a === 'h' ? 0 : g.n('sudutX'), ry = a === 'v' ? 0 : g.n('sudutY'), rz = a === 'bebas' ? g.n('sudutZ') : 0;
-			return `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) translate3d(${-x}px,${-y}px,${-z}px)`;
-		},
-		backHidden: (g) => !g.b('belakang'),
-	},
 	blur: {
 		name: 'Gaussian Blur', cat: 'Blur', main: 'kuat',
 		params: [

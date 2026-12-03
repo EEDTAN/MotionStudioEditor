@@ -89,7 +89,7 @@ The origin is the centre of the canvas. Every layer is anchored at its own centr
 | `z` | px, positive = toward the viewer (perspective 1200 px) | 0 |
 | `scale` | % | 100 |
 | `rot` | degrees, clockwise | 0 |
-| `rx`, `ry` | 3D turn around X / Y, degrees (for card flips prefer the Flip 3D effect) | 0 |
+| `rx`, `ry` | 3D turn around X / Y, degrees (Putar 3D X / Y; card flips and tilts use these) | 0 |
 | `skx`, `sky` | skew, degrees | 0 |
 | `op` | opacity % | 100 |
 | `mx`, `my` | mask centre offset from the layer centre, px | 0 |
@@ -130,9 +130,9 @@ Never write `ease.r`. The editor sets it only when a layer is cut.
 - Every camera movement is its own Null layer, chained in order: Gerak 1 → Gerak 2 → Gerak 3. The parent of each next Null is the previous Null.
 - Content layers use the last Null of the chain as their parent.
 - Name the Nulls `"Gerak N · <what it does>"`.
-- Nulls only move: `x`, `y`, `z`, `scale`, `rot`. Flips, skew, effects, colour and opacity belong on the content layers.
-- Tilting a layer left/right or up/down = the **Flip 3D** effect on that layer, not `rx`/`ry`.
-- A camera that also turns its head (looks left/right/up/down) = a grup with `ruang3d: true` that holds the Null chain. On the grup: `rot` = −roll, and a Flip 3D effect with `set.arah: "bebas"`, `f1.sudutX` = −pitch, `f1.sudutY` = −yaw, `f1.titikZ: 1200` (turning point at the camera's eye). Inside: one Null per movement, `x`, `y`, `z` = −camera position (Gerak 1 absolute with z + 1200, the rest as changes from where the previous one ended).
+- Nulls only move: `x`, `y`, `z`, `scale`, `rot`. 3D turns, skew, effects, colour and opacity belong on the content layers.
+- Tilting or flipping a layer = its own `rx` (Putar 3D X), `ry` (Putar 3D Y) and `rot` (Rotasi), applied in that order like CSS `rotateX rotateY rotateZ`, around the layer centre. There is **no Flip 3D effect** (removed: it did the same thing). A turning point away from the centre = extra `x`/`y`/`z` movement at the same frames.
+- A camera that also turns its head (looks left/right/up/down) = a grup with `ruang3d: true` that holds the Null chain. On the grup: `rot`, `rx`, `ry` hold the turn; because the turning point must be at the camera's eye (1200 px toward the viewer) while layers turn around their centre, the grup also gets `x`/`y`/`z` movement that keeps the eye in place (offset = p − R·p, p = (0, 0, 1200)). Inside: one Null per movement, `x`, `y`, `z` = −camera position (Gerak 1 absolute with z + 1200, the rest as changes from where the previous one ended).
 - To move the camera toward something, move the Null the opposite way (Null `x: -230` makes the scene slide left).
 
 ### Text (`type: "teks"`)
@@ -186,10 +186,10 @@ Bringing in an existing Remotion project (the editor never changes the original 
 
 One layer per element (below) gives hundreds of layers, which lag and crowd the timeline. Prefer this: each camera world becomes ONE code layer, the camera stays an editable Null chain, and texts and photos are edited in the right panel.
 1. Give the film's `World` component a no-camera mode (a context holding the world name): it draws only that world, without camera or background, inside `<div style="position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d">`. The world origin is then the centre of the code layer. Elements keep their own 3D transforms, and the camera context still feeds distance fades.
-2. Per world: a `ruang3d` grup (camera roll = Rotasi, head turns = Flip 3D with the pivot at the eye, z = focal length) → Null chain "Gerak N" (x/y/z) → one code layer `{"src": "kode/adegan.tsx", "props": {"dunia": "<name>"}, "w": 1080, "h": 1080, "offset": start}`. Keep the layer at opacity 100, radius 0 and blend normal, or the browser flattens its 3D.
+2. Per world: a `ruang3d` grup (camera roll and head turns = Rotasi / Putar 3D X / Y on the grup, z = focal length) → Null chain "Gerak N" (x/y/z) → one code layer `{"src": "kode/adegan.tsx", "props": {"dunia": "<name>"}, "w": 1080, "h": 1080, "offset": start}`. Keep the layer at opacity 100, radius 0 and blend normal, or the browser flattens its 3D.
    - Camera keys: **one Gerak Null per movement, exactly 2 ◆ (start and end) per axis that moves**, with the curve between them fitted to the film (cubic-bezier x1 = 1/3, x2 = 2/3, y1/y2 by least squares). Keep the Gerak spans as the user sees them (one visible move = one Null); never cut a move into several Nulls to follow every bend in the code camera. The ends match the film exactly and the middle may drift; the user shapes it by editing that one curve.
-   - 3D effects (Flip 3D, head turns, tilt) always go on a layer as editor effects with ◆, never inside the code. film-ios-adegan has no camera head turns.
-   - **Every element the code tilts or turns in 3D (rx/ry/rz ≠ 0) becomes its own layer**, named `3D · <element> (<what it does>)`, so the user can edit it without code. It is a code layer `{"src": "kode/lapisan.tsx", "props": {"dunia", "nama", "w", "h"}}` that draws only that element (a "pick" context in the film's Layer component), under the same last Gerak Null, spanning the frames where the element shows. Its x/y/z, Skala and Opasitas are layer ◆, its tilt is a Flip 3D effect with `arah: "bebas"` (sudutX/Y/Z, titik = the code's transform-origin minus the element centre). ◆ are **chained**: one ◆ where the first movement starts, then ONE ◆ at the end of each movement (the end of move 1 is the start of move 2; a new move begins after a pause or a change of direction). A pause between moves is shaped by the curve (free x1/x2, fitted to the film), never by extra ◆. A setting that never changes gets a fixed value, no ◆. Never add ◆ just to follow the film more closely. Record the values per frame from the code (a recorder context in Layer, `alat/rekam_elemen.mjs`), never guess them.
+   - 3D turns (head turns, tilt) always go on a layer as its own Putar settings with ◆, never inside the code. film-ios-adegan has no camera head turns.
+   - **Every element the code tilts or turns in 3D (rx/ry/rz ≠ 0) becomes its own layer**, named `3D · <element> (<what it does>)`, so the user can edit it without code. It is a code layer `{"src": "kode/lapisan.tsx", "props": {"dunia", "nama", "w", "h"}}` that draws only that element (a "pick" context in the film's Layer component), under the same last Gerak Null, spanning the frames where the element shows. Its x/y/z, Skala and Opasitas are layer ◆, its tilt is the layer's own `rx`, `ry`, `rot` (the code turns in the same order X → Y → Z → scale, so the values copy straight over); a code transform-origin away from the centre p becomes extra x/y/z: p − R·(s·p) (`alat/putaran.py`). ◆ are **chained**: one ◆ where the first movement starts, then ONE ◆ at the end of each movement (the end of move 1 is the start of move 2; a new move begins after a pause or a change of direction). A pause between moves is shaped by the curve (free x1/x2, fitted to the film), never by extra ◆. A setting that never changes gets a fixed value, no ◆. Never add ◆ just to follow the film more closely. Record the values per frame from the code (a recorder context in Layer, `alat/rekam_elemen.mjs`), never guess them.
    - **Draw order:** fisheye and motion blur draw the scene into a canvas, which paints layers in timeline order, not by 3D depth. So siblings must sit in the code's draw order (the code writes far elements first; far = lower in the timeline). Split the world layer where 3D layers fall between its elements: each part is `kode/adegan.tsx` with `props.hanya` = the element names it draws, named by what they hold plus "(di belakang)" / "(di depan)", e.g. "Adegan 2a · Lirik (di depan)". Check with fisheye on.
    - Top level: all "Latar …" background layers at the bottom of the timeline, with the song (audio) as the very last layer.
 3. Parts that are not one world stay separate code layers: transitions (a window showing another scene), a tilted map with its own camera, plus background Bentuk layers and the Layer Efek lens.
@@ -202,7 +202,7 @@ Worked example: `proyek/film-ios-adegan/`. `alat/jadikan_adegan.py` builds `proy
 
 A whole film as one code layer is not editable. Split it so every element (panel, photo, bubble, lyric line, icon) is its own layer:
 1. Each element = a code layer that draws only that element, centred in its box. Its position, rotation, scale and opacity are keyframes in the editor, so the user can change them.
-2. The camera becomes the Null chain above, inside a `ruang3d` grup per camera world (roll and head turns on the grup as Rotasi + Flip 3D). Element tilts become a Flip 3D effect on the element; when an element is also rotated, rewrite Rx·Ry·Rz as Rotasi(γ) then Flip Rx(α)·Ry(β) (same matrix).
+2. The camera becomes the Null chain above, inside a `ruang3d` grup per camera world (roll and head turns on the grup as Rotasi + Putar 3D X / Y). Element tilts become the element layer's own `rx`, `ry`, `rot`.
 3. Full-screen effects (lens, fisheye, motion blur, vignette) become one Layer Efek (`type: "efek"`) at the top, not a code layer.
 4. Get the numbers from the code instead of guessing: record every element's values per frame and turn them into keyframes. Each segment between two keys is a cubic curve `{"type": "cubic", "i": -1, "p": [0.3333, y1, 0.6667, y2]}` (x1 = 1/3 and x2 = 2/3 make time linear, so y1/y2 set the start and end speed exactly). Add keys only where the error passes a small tolerance.
 5. Check by rendering the same frames from the original and from the editor project, and comparing them.
@@ -221,7 +221,6 @@ Number settings go in `base` / `keys` as `"<id>.<k>"`; the others go in `set`.
 
 | type | name | settings (k: kind, default) |
 |---|---|---|
-| `flip` | Flip 3D | `arah`: choice `h` (left-right) / `v` (up-down) / `bebas`, default `h` · `sudutY`: angle °, 0 (used unless arah = v) · `sudutX`: angle °, 0 (used when arah = v or bebas) · `sudutZ`: tilt (turn Z) °, 0 (only arah = bebas; order X → Y → Z like CSS rotateX rotateY rotateZ) · `titikX`, `titikY`: turning point px from layer centre, 0 · `titikZ`: px toward the viewer, 0 (1200 = at the camera eye) · `belakang`: switch, true (show the back side) |
 | `blur` | Gaussian Blur | `kuat` px, 6 · `arah`: `semua` / `h` / `v` |
 | `glow` | Glow | `ukuran` px, 18 · `kuat` %, 75 (up to 200) · `warna` colour, `#ffffff` |
 | `bright` | Kecerahan & Kontras | `terang` %, 120 · `kontras` %, 100 |
@@ -234,10 +233,9 @@ Number settings go in `base` / `keys` as `"<id>.<k>"`; the others go in `set`.
 | `mblur` | Motion Blur (Layer Efek only) | `sudut` 180 · `sampel` 8 · `diputar`: switch, true (off = lighter preview while playing; export always has the blur) |
 | `vignette` | Vignette (Layer Efek only) | `kuat` %, 60 · `ukuran` %, 55 · `warna` colour |
 
-Example: a card that flips from 0 to 180° over one second:
+Example: a card that flips left-right from 0 to 180° over one second (layer setting, no effect):
 ```json
-"effects": [{"id": "f1", "type": "flip", "on": true, "set": {"arah": "h", "belakang": false}}],
-"keys": {"f1.sudutY": [{"f": 0, "v": 0, "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}, {"f": 60, "v": 180}]}
+"keys": {"ry": [{"f": 0, "v": 0, "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}, {"f": 60, "v": 180}]}
 ```
 
 ## Recipes

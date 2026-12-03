@@ -19,7 +19,7 @@ Ada delapan jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gamb
 ![Tambah layer](docs/screens/02-tambah-layer.png)
 
 ### Pindah & Transformasi
-Ada empat alat: Posisi (X, Y, dan Z maju/mundur di satu tempat), Putar (termasuk flip 3D), Skala, dan Miring.
+Ada empat alat: Posisi (X, Y, dan Z maju/mundur di satu tempat), Putar (Rotasi, Putar 3D X, dan Putar 3D Y untuk membalik atau memiringkan layer), Skala, dan Miring.
 - Nilainya bisa diketik, atau diubah dengan menyeret kotak "Seret di sini".
 - Tombol ◆ memasang keyframe di posisi playhead.
 - Di bilah timeline, **＋◆** memasang keyframe di playhead untuk semua pengaturan layer terpilih yang sudah punya ◆ (kalau belum ada, di Posisi X, Y, Z). **Salin ◆** menyalin semua keyframe sebuah layer, termasuk kurva dan efeknya, lalu **Tempel ◆** memasangnya ke layer lain mulai dari playhead, jadi gerakannya sama persis.
@@ -37,7 +37,7 @@ Ada tujuh jenis kurva: Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan
 ![Kurva gerak](docs/screens/04-kurva.png)
 
 ### Kamera dengan Null
-Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Flip, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan efek Flip 3D pada grup dunianya, dengan titik putar di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
+Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Putar 3D, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan Putar 3D X/Y pada grup dunianya, ditambah geser posisi supaya titik putarnya tetap di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
 
 ### Mask, efek, dan tampilan
 - **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.
@@ -46,7 +46,7 @@ Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terak
 - **Border & Bayangan** (garis tepi bisa di luar atau **di dalam kotak**) dan **Blending & Opasitas**.
 - Grup punya pilihan **Isi rata seperti satu kartu**: isinya digambar rata, lalu grupnya miring sebagai satu bidang.
 - **Penggeser penggaris** di bawah setiap angka (Pindah & Transformasi dan Efek): seret ke kiri atau kanan, atau gulir roda mouse. Tidak ada batas ujung, nilai bisa minus, dan satu langkah = 0,1. Seret cepat untuk loncatan besar, tahan Shift untuk 0,01, tahan Ctrl untuk 1. Tanda 0 menunjukkan letak nol, dan satu kali geser = satu langkah Undo.
-- **Efek**: Flip 3D (kiri-kanan, atas-bawah, dan miring/putar Z), Gaussian Blur, Glow, Bayangan (seperti box-shadow, bisa di dalam), Ketik (huruf muncul satu per satu), Kecerahan & Kontras, Saturasi, dan Geser Warna.
+- **Efek**: Gaussian Blur, Glow, Bayangan (seperti box-shadow, bisa di dalam), Ketik (huruf muncul satu per satu), Kecerahan & Kontras, Saturasi, dan Geser Warna.
 - **Layer Efek** berlaku untuk semua layer di bawahnya selama batangnya: Ombang-ambing (kamera goyang), Fisheye, Motion Blur, dan Vignette, ditambah efek warna dan blur biasa. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: penggeser penggaris, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
 
 ![Mask](docs/screens/05-mask.png)
