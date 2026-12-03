@@ -9,6 +9,8 @@ const sliderOf = (ppf: number) => Math.round((100 * Math.log(ppf / ZMIN)) / Math
 const ppfOf = (v: number) => ZMIN * (ZMAX / ZMIN) ** (v / 100);
 
 type Props = {
+	/** timeline sedang diseret: panel kanan menunggu sampai dilepas */
+	onGrab?: (on: boolean) => void;
 	project: Project;
 	frame: number;
 	seek: (f: number) => void;
@@ -46,7 +48,7 @@ const useWidth = <T extends HTMLElement>() => {
 };
 
 /** Timeline seperti Alight Motion: playhead tetap di tengah, timeline yang digeser (seret ke kiri = maju). */
-export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, seg, setSeg}: Props) {
+export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, seg, setSeg, onGrab}: Props) {
 	const ppf = ppfState || 4;
 	const DUR = project.duration, FPS = project.fps;
 	const [tvRef, tvW] = useWidth<HTMLDivElement>();
@@ -101,12 +103,13 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		const x0 = e.clientX, f0 = live.current.frame;
 		let moved = false;
 		setGrabbing(true);
+		onGrab?.(true);
 		dragWin(
 			(m) => {
 				if (Math.abs(m.clientX - x0) > 3) moved = true;
 				if (moved) seek(clampF(f0 - (m.clientX - x0) / ppf));
 			},
-			() => { setGrabbing(false); if (!moved) onClick?.(); },
+			() => { setGrabbing(false); onGrab?.(false); if (!moved) onClick?.(); },
 		);
 	};
 

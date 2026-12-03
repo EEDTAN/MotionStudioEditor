@@ -43,6 +43,9 @@ export function App() {
 	const [slug, setSlug] = useState<string | null>(null);
 	const [saved, setSaved] = useState(true);
 	const [dlg, setDlg] = useState<DialogMode | null>(null);
+	const [grab, setGrab] = useState(false);
+	const panelFrame = useRef(0);
+	if (!grab) panelFrame.current = frame;
 	// lebar panel kanan dan tinggi timeline: diseret dari garis pembatasnya, diingat untuk dibuka lagi
 	const [tata, setTata] = useState<{kanan: number; bawah: number}>(() => ({kanan: 460, bawah: 260, ...JSON.parse(localStorage.getItem('tata') ?? '{}')}));
 	useEffect(() => localStorage.setItem('tata', JSON.stringify(tata)), [tata]);
@@ -141,7 +144,7 @@ export function App() {
 		uploadMedia(slug, f).then(({src}) => doAdd(type, {name: f.name, src, video: f.type.startsWith('video/')}), (err) => toast('Gagal menyalin file: ' + err.message));
 	};
 	/** Tekan elemen di preview: pilih layer, lalu seret untuk memindahkan (X, Y). */
-	const onPick = (id: string | null, e: React.PointerEvent) => {
+	const pickNow = (id: string | null, e: React.PointerEvent) => {
 		setSelId(id);
 		const l = byId(project, id);
 		if (!l || l.locked) return;
@@ -304,7 +307,12 @@ export function App() {
 	const kode = useMemo(() => (slug ? kodeLoader(slug) : undefined), [slug]);
 	// staticFile('x') di adegan kode = file x di folder proyek, sama seperti saat ekspor
 	if (slug) (window as {remotion_staticBase?: string}).remotion_staticBase = mediaBase(slug).slice(0, -1);
-	const inputProps: SceneProps = {project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode};
+	// onPick tetap sama antar render, dan inputProps hanya baru kalau isinya berubah: Player tidak menggambar ulang adegan
+	// hanya karena playhead pindah (frame sudah dipindah oleh seekTo), jadi saat timeline digeser adegan digambar sekali per frame
+	const pickRef = useRef(pickNow);
+	pickRef.current = pickNow;
+	const onPick = useCallback((id: string | null, e: React.PointerEvent) => pickRef.current(id, e), []);
+	const inputProps = useMemo<SceneProps>(() => ({project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode}), [project, selId, showAllNull, onPick, slug, kode]);
 
 	return (
 		<div className="app" style={{'--kanan': tata.kanan + 'px', '--bawah': tata.bawah + 'px'} as React.CSSProperties}>
@@ -341,12 +349,13 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} seek={seek} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={panelFrame.current} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} seek={seek} />
 
 			<Timeline
 				project={project}
 				frame={frame}
 				seek={seek}
+				onGrab={setGrab}
 				seg={seg}
 				setSeg={setSeg}
 				selId={selId}

@@ -226,7 +226,7 @@ Number settings go in `base` / `keys` as `"<id>.<k>"`; the others go in `set`.
 | `ketik` | Ketik (text only) | `huruf`: number of letters shown · `tahan`: switch, true (hidden letters keep their space, for left-aligned text; false for centred text so it grows from the middle) |
 | `ombang` | Ombang-ambing (Layer Efek only) | `kuat` 1 · `cepat` 1 |
 | `fisheye` | Fisheye (Layer Efek only) | `kuat` 1 · `diputar`: switch, true (also while playing in the preview) |
-| `mblur` | Motion Blur (Layer Efek only) | `sudut` 180 · `sampel` 8 · `diputar`: switch, false |
+| `mblur` | Motion Blur (Layer Efek only) | `sudut` 180 · `sampel` 8 · `diputar`: switch, true (off = lighter preview while playing; export always has the blur) |
 | `vignette` | Vignette (Layer Efek only) | `kuat` %, 60 · `ukuran` %, 55 · `warna` colour |
 
 Example: a card that flips from 0 to 180° over one second:

@@ -230,7 +230,7 @@ export const FX: Record<string, FxDef> = {
 		params: [
 			{k: 'sudut', name: 'Sudut rana', kind: 'angka', def: 180, unit: '°', min: 0, max: 360},
 			{k: 'sampel', name: 'Jumlah sampel', kind: 'angka', def: 8, unit: '', min: 2, max: 16},
-			{k: 'diputar', name: 'Tampil saat diputar di editor', kind: 'saklar', def: false},
+			{k: 'diputar', name: 'Tampil saat diputar di editor', kind: 'saklar', def: true},
 		],
 	},
 	vignette: {

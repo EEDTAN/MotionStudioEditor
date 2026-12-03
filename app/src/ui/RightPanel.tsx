@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
 import {setValue, toggleKey} from '../model/ops';
 import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
@@ -118,7 +118,9 @@ const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; n
 const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity], w: [0, Infinity], h: [0, Infinity]};
 let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
-export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast, seek}: Props) {
+/** Digambar ulang hanya kalau datanya berubah (fungsi di props diabaikan): playhead yang sama = panel yang sama. */
+export const RightPanel = memo(RightPanelBody, (a, b) => (Object.keys(a) as (keyof Props)[]).every((k) => typeof a[k] === 'function' || a[k] === b[k]));
+function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, setSeg, toast, seek}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
