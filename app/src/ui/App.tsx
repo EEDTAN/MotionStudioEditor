@@ -270,9 +270,12 @@ export function App() {
 	useEffect(() => {
 		const hot = import.meta.hot;
 		if (!hot || !slug) return;
+		let urut = 0; // beberapa perubahan cepat berturut-turut: muatan yang selesai belakangan bisa versi lama, jadi hanya yang terakhir dipakai
 		const onChange = async (d: {slug: string}) => {
 			if (d.slug !== slug) return;
+			const n = ++urut;
 			const p = await loadProject(slug);
+			if (n !== urut) return;
 			const berubah = new Set(bedaProyek(projRef.current, p).map((e) => e.id)).size;
 			skipSave.current = true;
 			load(p, true);

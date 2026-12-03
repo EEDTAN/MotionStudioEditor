@@ -3,6 +3,8 @@
 //   --cek                      hanya lihat mana yang tertimpa, tanpa mengubah
 //   --lupakan "<nama layer>|<apa>"  hapus catatan itu (pengguna minta pengaturan itu diubah lewat terminal)
 //   --dari <berkas.json>       proyek hasil bangun ulang: editan dipasang ke situ lalu ditulis ke proyek.json (sekali tulis)
+//   --dari <a> --ke <b>        hasilnya ditulis ke <b> (boleh sama dengan <a>), proyek.json tidak disentuh: pembangun
+//                              masih mengubahnya lalu menulis proyek.json sekali, jadi editor tidak memuat versi setengah jadi
 import fs from 'node:fs/promises';
 import {dirOf, fileOf} from './proyek.mjs';
 import {bacaManual, cekManual, fileManual, pasangManual} from './manual.mjs';
@@ -17,7 +19,7 @@ if (opsi === '--lupakan') {
 	console.log(`${ed.length - sisa.length} catatan dilupakan, sisa ${sisa.length}`);
 	process.exit(0);
 }
-const dari = opsi === '--dari' ? arg : null;
+const dari = opsi === '--dari' ? arg : null, ke = dari && process.argv[5] === '--ke' ? process.argv[6] : null;
 const P = JSON.parse(await fs.readFile(dari ?? fileOf(slug), 'utf8'));
 const tulis = (e) => `  ${e.nama} → ${e.apa}`;
 if (opsi === '--cek') {
@@ -28,7 +30,7 @@ if (opsi === '--cek') {
 	process.exit(0);
 }
 const {diubah, hilang} = pasangManual(P, ed);
-if (diubah.length || dari) await fs.writeFile(fileOf(slug), JSON.stringify(P, null, '\t'));
-if (dari) await fs.rm(dari);
+if (diubah.length || dari) await fs.writeFile(ke ?? fileOf(slug), JSON.stringify(P, null, '\t'));
+if (dari && dari !== ke) await fs.rm(dari);
 console.log(`${ed.length} editan manual · ${diubah.length} dipasang lagi · ${hilang.length} layernya tidak ditemukan`);
 for (const e of hilang) console.log('hilang' + tulis(e));
