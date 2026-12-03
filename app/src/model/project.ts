@@ -136,14 +136,15 @@ export const FX: Record<string, FxDef> = {
 			{k: 'arah', name: 'Arah flip', kind: 'pilih', def: 'h', opts: [['h', 'Kiri-kanan'], ['v', 'Atas-bawah'], ['bebas', 'Bebas']]},
 			{k: 'sudutY', name: 'Sudut kiri-kanan', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah !== 'v'},
 			{k: 'sudutX', name: 'Sudut atas-bawah', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah === 'v' || s.arah === 'bebas'},
+			{k: 'sudutZ', name: 'Sudut miring (putar Z)', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah === 'bebas'},
 			{k: 'titik', name: 'Titik putar', kind: 'titik', def: [0, 0], unit: 'px'},
 			{k: 'titikZ', name: 'Titik putar maju (Z)', kind: 'angka', def: 0, unit: 'px', slider: [-1200, 1200]},
 			{k: 'belakang', name: 'Tampilkan sisi belakang', kind: 'saklar', def: true},
 		],
 		tf: (g) => {
 			const a = g.s('arah'), x = g.n('titikX'), y = g.n('titikY'), z = g.n('titikZ');
-			const rx = a === 'h' ? 0 : g.n('sudutX'), ry = a === 'v' ? 0 : g.n('sudutY');
-			return `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) translate3d(${-x}px,${-y}px,${-z}px)`;
+			const rx = a === 'h' ? 0 : g.n('sudutX'), ry = a === 'v' ? 0 : g.n('sudutY'), rz = a === 'bebas' ? g.n('sudutZ') : 0;
+			return `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) translate3d(${-x}px,${-y}px,${-z}px)`;
 		},
 		backHidden: (g) => !g.b('belakang'),
 	},

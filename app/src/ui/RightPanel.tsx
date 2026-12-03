@@ -13,7 +13,7 @@ import {dragWin} from './Timeline';
 type Update = (m: (p: Project) => void, undoable?: boolean) => void;
 type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void; seek: (f: number) => void};
 type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
-type ToolKey = 'move' | 'rotate' | 'scale' | 'skew' | 'depth';
+type ToolKey = 'move' | 'rotate' | 'scale' | 'skew';
 
 const descendants = (p: Project, id: string): string[] => p.layers.filter((l) => l.parent === id).flatMap((c) => [c.id, ...descendants(p, c.id)]);
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -108,11 +108,11 @@ function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x:
 
 /** Alat di panel Pindah. Null (gerakan kamera) tidak punya Miring dan Flip 3D: itu diatur di layer isinya. */
 const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; noNull?: boolean; drag: (dx: number, dy: number, n: boolean) => Partial<Record<Prop, number>>}> = {
-	move: {name: 'Geser', props: ['x', 'y'], drag: (dx, dy) => ({x: dx * 2, y: dy * 2})},
+	// X, Y, Z satu tempat; bantalan seret mengubah X dan Y, Z lewat kolom angkanya
+	move: {name: 'Posisi', props: ['x', 'y', 'z'], drag: (dx, dy) => ({x: dx * 2, y: dy * 2})},
 	rotate: {name: 'Putar', props: ['rot', 'rx', 'ry'], nullProps: ['rot', 'rx', 'ry'], drag: (dx, dy, n) => (n ? {rot: dx * 0.4} : {rot: dx * 0.4, rx: -dy * 0.3})},
 	scale: {name: 'Skala', props: ['scale'], drag: (dx) => ({scale: dx * 0.5})},
 	skew: {name: 'Miring', props: ['skx', 'sky'], noNull: true, drag: (dx, dy) => ({skx: dx * 0.3, sky: dy * 0.3})},
-	depth: {name: 'Kedalaman', props: ['z'], drag: (_dx, dy) => ({z: -dy * 3})},
 };
 /** batas wajar nilai (lainnya tanpa batas, boleh minus) */
 const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity], w: [0, Infinity], h: [0, Infinity]};
