@@ -1,89 +1,128 @@
-# MotionStudioEditor
+[![Support me](https://img.shields.io/badge/%E2%99%A5%20Support%20me-ff5e5b?style=for-the-badge)](https://sociabuzz.com/ewrofficial/tribe)
 
-Editor video dengan layer, keyframe, dan kurva gerak, mirip Alight Motion, tapi untuk PC. Jalan di browser, menyimpan proyek di komputermu sendiri, dan mengekspor MP4.
+<p align="center">
+  <img src="docs/banner.png" alt="MotionStudioEditor: layers, keyframes and motion curves on your PC, built on Remotion" width="100%">
+</p>
 
-Dibangun di atas **[Remotion](https://www.remotion.dev)**: preview memakai Remotion Player, ekspor memakai Remotion renderer.
+<p align="center">
+  <b>English</b> · <a href="README.id.md">Bahasa Indonesia</a>
+</p>
 
-![Tampilan studio](docs/screens/01-studio.png)
+<p align="center">
+  <a href="https://www.remotion.dev"><img alt="Built on Remotion" src="https://img.shields.io/badge/built%20on-Remotion%204-0b84f3?style=for-the-badge"></a>
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-3ee0a1?style=for-the-badge">
+  <img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-20%2B-a9adc6?style=for-the-badge">
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-eef0f7?style=for-the-badge">
+</p>
 
-## Fitur
+MotionStudioEditor is a video editor with layers, keyframes and motion curves, in the spirit of Alight Motion, made for the PC. It runs in your browser, keeps every project on your own computer, and exports MP4, GIF, ProRes, stills or audio. The interface is in Indonesian; the labels in bold below are the ones you will see on screen.
 
-### Layer dan timeline
-Ada delapan jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gambar & Video**, **Audio**, **Grup**, **Adegan Kode**, dan **Layer Efek** (efek untuk seluruh video).
-- Tambah layer lewat tombol **+** di pojok timeline.
-- Grup dan layer yang punya anak tampil seperti folder. Klik ▸ untuk membuka atau menutupnya, atau klik dua kali nama grup untuk masuk ke dalamnya. Tombol **‹ Kembali** di atas daftar membawa kembali ke luar.
-- Timeline hanya menggambar baris yang terlihat, jadi proyek dengan ratusan layer tetap ringan.
-- Klik batang untuk memilih. Seret batang untuk menggeser waktu, seret ‹ › untuk memanjangkan atau memendekkan, dan seret ≡ untuk mengubah urutan.
-- Ada tiga cara potong: **Potong Kiri** `[`, **Potong** `S` (belah dua), dan **Potong Kanan** `]`.
+> [!NOTE]
+> **Built on [Remotion](https://www.remotion.dev).** Every frame in the preview is a Remotion composition played by the Remotion Player, and every export goes through the Remotion renderer. Because of that you can drop a React/Remotion component into a project as its own layer and keep editing its timing, camera and effects in the editor. Thank you to Jonny Burger and the Remotion contributors.
 
-![Tambah layer](docs/screens/02-tambah-layer.png)
+## Highlights
 
-### Pindah & Transformasi
-Ada empat alat: Posisi (X, Y, dan Z maju/mundur di satu tempat), Putar (Rotasi, Putar 3D X, dan Putar 3D Y untuk membalik atau memiringkan layer), Skala, dan Miring.
-- Nilainya bisa diketik, atau diubah dengan menyeret kotak "Seret di sini".
-- Tombol ◆ memasang keyframe di posisi playhead.
-- Di bilah timeline, tombol di kanan dikelompokkan jadi tiga: **Potong** (kiri, belah dua, kanan), **Keyframe**, dan **Layer** (duplikat, layar penuh). Nama lengkap setiap tombol muncul saat mouse diarahkan ke tombol itu. Isi kelompok Keyframe:
-  - **Tambah ◆** (tombol K) memasang keyframe di playhead untuk semua pengaturan layer terpilih yang sudah punya ◆. Kalau belum ada, ◆ dipasang di Posisi X, Y, Z.
-  - **Hapus ◆** (Shift+K) menghapus semua ◆ layer terpilih di posisi playhead. Klik ◆ di timeline untuk loncat ke sana. Klik kanan sebuah ◆ untuk langsung menghapus ◆ itu saja.
-  - **Salin ◆** menyalin semua keyframe sebuah layer, termasuk kurva dan efeknya.
-  - **Tempel ◆** memasang keyframe salinan ke layer lain mulai dari playhead, jadi gerakannya sama persis.
-- Elemen juga bisa diseret langsung di preview.
+### A full studio in the browser
 
-![Pindah & Transformasi](docs/screens/03-pindah-transformasi.png)
+Preview on top, layers and keyframes in the timeline below, settings on the right. Projects save themselves as you work.
 
-### Kurva gerak
-Ada tujuh jenis kurva: Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan Elastic Steps.
-- Titik kurva bisa diseret, dan ada preset siap pakai.
-- Tombol **Balik** membalik arah kurva.
-- Kurva X dan Y diatur sendiri-sendiri. Untuk menyamakannya, pakai menu ⋯ → Salin Kurva / Tempel Kurva.
-- Pilihan **Overshoot** membolehkan titik kurva keluar kotak untuk efek memantul balik.
+<p align="center"><img src="docs/screenshots/studio.png" alt="The studio: preview, timeline with layers and keyframes, settings panel" width="88%"></p>
 
-![Kurva gerak](docs/screens/04-kurva.png)
+### Turn layers in 3D
 
-### Kamera dengan Null
-Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Putar 3D, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan Putar 3D X/Y pada grup dunianya, ditambah geser posisi supaya titik putarnya tetap di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
+Every layer has **Rotasi**, **Putar 3D X** and **Putar 3D Y**. Give them keyframes and a card flips, tilts and settles flat. Type a value, drag the "Seret di sini" pad, or use the ruler slider under each number.
 
-### Mask, efek, dan tampilan
-- **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.
-- **Ukuran** Lebar dan Tinggi bisa diberi ◆. Ada saklar **Potong isi yang keluar dari kotak** (nyala sendiri kalau sudutnya membulat, tapi bisa dimatikan).
-- **Warna** Bentuk bisa berupa gradasi lurus atau melingkar dengan banyak titik warna. Gambar punya pilihan **Isi penuh kotak**.
-- **Border & Bayangan** (garis tepi bisa di luar atau **di dalam kotak**) dan **Blending & Opasitas**.
-- Grup punya pilihan **Isi rata seperti satu kartu**: isinya digambar rata, lalu grupnya miring sebagai satu bidang.
-- **Penggeser penggaris** di bawah setiap angka (Pindah & Transformasi dan Efek): seret ke kiri atau kanan, atau gulir roda mouse. Tidak ada batas ujung, nilai bisa minus, dan satu langkah = 0,1. Seret cepat untuk loncatan besar, tahan Shift untuk 0,01, tahan Ctrl untuk 1. Tanda 0 menunjukkan letak nol, dan satu kali geser = satu langkah Undo.
-- **Efek**: Gaussian Blur, Glow, Bayangan (seperti box-shadow, bisa di dalam), Ketik (huruf muncul satu per satu), Kecerahan & Kontras, Saturasi, dan Geser Warna.
-- **Layer Efek** berlaku untuk semua layer di bawahnya selama batangnya: Ombang-ambing (kamera goyang), Fisheye, Motion Blur, dan Vignette, ditambah efek warna dan blur biasa. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: penggeser penggaris, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
+<p align="center"><img src="docs/screenshots/putar-3d.png" alt="Rotation, 3D Turn X and 3D Turn Y with keyframes" width="88%"></p>
 
-![Mask](docs/screens/05-mask.png)
+### Seven kinds of motion curve
 
-### Huruf
-Pilih huruf dari semua font yang terpasang di komputer, ditambah Inter dari Google Fonts. Ada pengaturan tebal, miring, rata kiri/tengah/kanan, jarak huruf, dan jarak baris. Teks bisa lebih dari satu baris, dan kotak teks otomatis pas dengan isinya.
+Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps and Elastic Steps. Drag the handles, pick a preset, or mirror the curve with **Balik**. X and Y each have their own curve.
 
-![Huruf](docs/screens/06-huruf.png)
+<p align="center"><img src="docs/screenshots/kurva.png" alt="Curve editor with a cubic Bezier ease" width="88%"></p>
 
-### Adegan dari kode
-Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi HP, chat yang mengetik, peta, atau satu film Remotion utuh, tulis komponen React di folder `proyek/<nama>/kode/`. Komponen itu lalu masuk sebagai satu layer **Adegan Kode**. Waktunya, potongannya, kamera Null, efek, dan mask tetap diatur di editor. Kalau dipotong, gambarnya tetap bersambung.
+### Camera moves with Nulls
 
-- Kodenya diubah lewat terminal, dan preview di editor langsung ikut berubah.
-- `staticFile('foto.jpg')` mengambil file dari folder proyek itu sendiri.
-- Paket Remotion yang sudah terpasang: effects, google-fonts, layout-utils, media, motion-blur, noise, paths, shapes, dan zod.
-- Proyek Remotion yang sudah ada juga bisa dimasukkan, bahkan dipecah supaya setiap elemennya (panel, foto, teks) jadi layer sendiri dengan keyframe yang bisa diedit, dan kameranya jadi Null. Isi setiap elemen juga bisa dibongkar jadi folder berisi layer Bentuk, Teks, dan Gambar biasa, dengan ◆ kamera di titik-titik yang sama dengan kodenya. Caranya ada di skill `motionstudio`.
-- **Satu layer kode per adegan, dengan panel Isi Adegan.** Film kode bisa dimasukkan sebagai satu layer per adegan, sementara kameranya tetap rantai Null yang bisa diedit. Timeline jadi rapi dan preview lancar. Kalau proyek punya `kode/isi.json`, memilih layer adegan menampilkan panel **Isi Adegan** di kanan: teks cerita, baris lirik, dan foto film bisa diganti langsung. Isinya dikelompokkan dalam folder per Dunia, sesuai urutan film. Folder Dunia tempat playhead berada terbuka sendiri, dan teks atau foto yang sedang tampil di layar diberi bingkai hijau, ikut berpindah saat timeline diseret. Folder yang kamu buka sendiri tetap terbuka. Setiap isi ada keterangan letaknya (elemen dan detik), dan kalau diklik, playhead lompat ke saat isi itu tampil. Hal lain diubah lewat terminal. Contohnya ada di `proyek/film-ios-adegan`.
-- Grup bisa diberi **Ruang 3D sendiri** (untuk dunia dengan kamera Null sendiri), dan adegan kode bisa **membungkus layer di bawahnya** untuk efek seluruh layar seperti lensa.
-- Adegan yang memakai `HtmlInCanvas` atau motion blur butuh Chrome/Edge versi 149 ke atas dengan `edge://flags/#canvas-draw-element` dinyalakan supaya tampil di preview. Ekspor MP4 tetap jalan tanpa pengaturan itu.
+One Null per camera move, chained one after another. Move a Null and the whole scene follows. Cutting a Null in two keeps the motion exactly the same.
 
-### Proyek dan ekspor
-- **Proyek Baru** dengan ukuran siap pakai: TikTok/Reels 1080×1920, YouTube 1920×1080, Kotak, atau Instagram 4:5. Ukuran lain bisa diketik sendiri.
-- Proyek **tersimpan otomatis**. Setiap editan yang tersimpan memunculkan pop-up kecil "✓ Tersimpan" di pojok kanan bawah preview, berisi apa yang diubah (misalnya "Latar Home → X"). Foto, video, dan lagu disalin ke folder proyek.
-- **Editan manual tetap ikut.** Semua yang kamu ubah di editor dicatat di `editan-manual.json` di folder proyek. Kalau proyek diubah atau dibangun ulang dari terminal, editan itu dipasang lagi (`npm run pasang-manual -- <nama-folder-proyek>`). Setiap kali proyek berubah dari terminal, muncul notifikasi kecil: berapa layer yang berubah, berapa editan manualmu yang tetap, dan mana yang tertimpa.
-- Untuk audio dan video ada **Volume** dan **Fade** masuk/keluar.
-- **Ekspor** lewat tombol Ekspor atau dari terminal. Tombol Ekspor membuka jendela pengaturan dulu, seperti Render di Remotion Studio. Pilihannya: jenis (video, gambar diam, atau audio saja), format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), nama file, rentang frame (bisa dari posisi playhead), kualitas (CRF atau bitrate), skala, tanpa suara, profil ProRes, pixel format, pengaturan GIF (ambil tiap n frame, jumlah putaran), dan jumlah render bersamaan. Pengaturan terakhir diingat per proyek.
+<p align="center"><img src="docs/screenshots/kamera-null.png" alt="Two camera Nulls chained in the timeline" width="88%"></p>
 
-![Proyek baru](docs/screens/07-proyek-baru.png)
-![Ekspor](docs/screens/08-ekspor.png)
+### Keyframe tools in one place
 
-## Cara memasang
+The buttons under the preview sit in three groups: **Potong** (cut), **Keyframe** and layer tools. Add a keyframe (K), delete the keyframes at the playhead (Shift+K), copy all of a layer's keyframes and paste them onto another layer. Right-click a single ◆ in the timeline to delete just that one. Hover a button to see its full name.
 
-Yang dibutuhkan: [Node.js](https://nodejs.org) versi 20 ke atas, dan [Git](https://git-scm.com).
+<p align="center"><img src="docs/screenshots/keyframe.png" alt="Cut, Keyframe and Layer button groups above the timeline" width="88%"></p>
+
+### Export settings before you render
+
+Pick a still image, a video or audio only. Then choose the format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), the frame range, quality, scale and more, much like Render in Remotion Studio. The last settings are remembered per project.
+
+<p align="center"><img src="docs/screenshots/ekspor.png" alt="Export window with format, file name and frame range" width="88%"></p>
+
+### Every edit is saved and survives terminal edits
+
+A small **✓ Tersimpan** note in the corner tells you what just changed. Everything you change by hand is also logged, so when a project is rebuilt or edited from the terminal, your hand edits are put back and a notice tells you which ones were overwritten.
+
+<p align="center"><img src="docs/screenshots/tersimpan.png" alt="Small saved notice in the corner of the preview" width="50%"></p>
+
+### Eight layer types
+
+Null (camera move), Shape, Text, Image & Video, Audio, Group, Code Scene and Effect Layer (effects for the whole video).
+
+<p align="center"><img src="docs/screenshots/tambah-layer.png" alt="Add Layer menu with the eight layer types" width="88%"></p>
+
+---
+
+## Tutorial: a camera move in four steps
+
+### 1. Add a Null
+
+Press **+** in the corner of the timeline and choose **Null · Gerakan Kamera**. The new Null joins the end of the camera chain.
+
+<p align="center"><img src="docs/screenshots/tutorial-kamera-1.png" alt="Step 1: Add Layer menu with Null highlighted" width="88%"></p>
+
+### 2. Set the start keyframe
+
+Move the playhead to where the move begins (2), open **Gerakan Kamera** in the right panel and press ◆ under X (1).
+
+<p align="center"><img src="docs/screenshots/tutorial-kamera-2.png" alt="Step 2: keyframe button under X and the playhead at frame 0" width="88%"></p>
+
+### 3. Set the end value
+
+Move the playhead to where the move ends (2) and type the new value (1). A second ◆ appears by itself and the scene slides.
+
+<p align="center"><img src="docs/screenshots/tutorial-kamera-3.png" alt="Step 3: X typed as -300 at frame 60" width="88%"></p>
+
+### 4. Shape the motion
+
+Click the line between the two ◆ in the timeline (1). The curve editor opens on the right (2). Pick a preset or drag the handles.
+
+<p align="center"><img src="docs/screenshots/tutorial-kamera-4.png" alt="Step 4: the line between two keyframes and the curve editor" width="88%"></p>
+
+## Tutorial: export a video
+
+### 1. Open the export window
+
+Press **Ekspor…** at the top right.
+
+<p align="center"><img src="docs/screenshots/tutorial-ekspor-1.png" alt="The Export button at the top right" width="88%"></p>
+
+### 2. Choose and start
+
+Pick the kind of output (1) and the frame range (2), then press **Mulai ekspor** (3).
+
+<p align="center"><img src="docs/screenshots/tutorial-ekspor-2.png" alt="Export window: output type, end frame, start button" width="88%"></p>
+
+### 3. Done
+
+A card shows the progress and, when it finishes, where the file is. **Tampilkan di folder** opens it in File Explorer.
+
+<p align="center"><img src="docs/screenshots/tutorial-ekspor-3.png" alt="Export finished card with Show in folder" width="88%"></p>
+
+---
+
+## Install
+
+You need [Node.js](https://nodejs.org) 20 or newer and [Git](https://git-scm.com).
 
 ```bash
 git clone https://github.com/EEDTAN/MotionStudioEditor.git
@@ -92,68 +131,74 @@ npm install
 npm run dev
 ```
 
-Lalu buka **http://localhost:3010**. Di Windows cukup klik dua kali `Buka MotionStudioEditor.bat`, yang menjalankan `npm install` (kalau belum) lalu membuka editor.
+Then open **http://localhost:3010**. On Windows you can double-click `Buka MotionStudioEditor.bat` instead. It runs `npm install` if needed and opens the editor.
 
-Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) ke dalam folder `app`. Ekspor berikutnya langsung jalan.
+On the first export Remotion downloads a browser for rendering (about 100 MB) into the `app` folder. Later exports start right away.
 
-**Sudah punya Remotion?** Tidak masalah. Remotion dipasang per proyek di `node_modules`, jadi editor ini memakai salinannya sendiri (versi 4.0.548) dan tidak mengganggu proyek Remotion lain. Portnya juga berbeda: Remotion Studio biasanya di 3000, editor ini di 3010.
+**Already use Remotion?** That is fine. Remotion is installed per project in `node_modules`, so this editor uses its own copy (4.0.548) and leaves your other Remotion projects alone. The port is different too: Remotion Studio usually runs on 3000, this editor on 3010.
 
-## Cara memakai
+## Keyboard
 
-1. **Proyek → Proyek Baru…**: beri nama, pilih ukuran, FPS, dan durasi.
-2. Tambah layer dengan tombol **+**. Pilih layer, lalu atur di panel kanan. Lebar panel kanan dan tinggi timeline bisa diubah dengan menyeret garis pembatasnya.
-3. Pindahkan playhead, ubah nilai, lalu tekan ◆ untuk keyframe. Klik garis di antara dua ◆ untuk membuka kurva.
-4. Untuk gerakan kamera, tambah **Null**. Setiap Null untuk satu gerakan.
-5. Tekan **Ekspor**, atur pilihannya, lalu tekan **Mulai ekspor**. Hasilnya ada di folder `ekspor`.
-
-### Tombol pintas
-
-| Tombol | Fungsi |
+| Key | Action |
 |---|---|
-| Spasi | Putar / jeda |
-| ← → | Mundur / maju 1 frame |
-| Home / End | Ke awal / ke akhir |
-| S | Potong (belah dua) di playhead |
-| [ / ] | Potong Kiri / Potong Kanan |
-| Ctrl+D | Duplikat layer |
-| Delete | Hapus layer |
-| Ctrl+Z / Ctrl+Y | Undo / Redo |
-| - / = | Rapatkan / renggangkan timeline |
-| Roda mouse | Gulir daftar layer |
-| Shift + roda | Maju / mundur frame |
-| Ctrl + roda | Zoom timeline |
+| Space | Play / pause |
+| ← → | One frame back / forward |
+| Home / End | Go to start / end |
+| S | Cut in two at the playhead |
+| [ / ] | Cut left / cut right |
+| K | Add keyframe at the playhead |
+| Shift+K | Delete the layer's keyframes at the playhead |
+| Right-click ◆ | Delete that one keyframe |
+| Ctrl+D | Duplicate layer |
+| Delete | Delete layer |
+| Ctrl+Z / Ctrl+Y | Undo / redo |
+| - / = | Zoom the timeline out / in |
+| Shift + wheel | Step frames |
+| Ctrl + wheel | Zoom the timeline |
 
-## Mengedit dari terminal
+## More features
 
-Setiap proyek adalah satu file, `proyek/<nama>/proyek.json`, berisi layer, keyframe, kurva, dan efek. File ini boleh diubah dari luar editor. Kalau editornya sedang terbuka, perubahan langsung muncul di preview dalam sekitar satu detik, dan bisa dibatalkan dengan Ctrl+Z.
+- **Masks**: box or circle, soft edge, invert. Position and size take keyframes.
+- **Colour**: solid, linear or radial gradients with many stops. Images can fill their box.
+- **Border & shadow**, **blending & opacity**, and groups that tilt as one flat card.
+- **Effects**: Gaussian Blur, Glow, Shadow, Typewriter, Brightness & Contrast, Saturation, Hue Shift. Every number setting takes keyframes and curves.
+- **Effect Layer** for everything below it: camera shake, fisheye, motion blur and vignette, plus colour and blur.
+- **Fonts** from every font installed on your PC, plus Inter. Weight, italic, alignment, letter and line spacing.
+- **Audio and video**: volume and fade in/out.
+- **Code scenes**: write a React/Remotion component in `proyek/<name>/kode/` and it becomes a layer. Its timing, cuts, camera Nulls, effects and masks stay editable in the editor. A project can also have a **Scene Content** panel, where text and photos inside a code scene are swapped from the right panel, grouped per world and following the playhead.
 
-Repo ini membawa skill untuk [Claude Code](https://claude.com/claude-code) di `.claude/skills/motionstudio/SKILL.md`. Isinya format file proyek, aturan kamera Null, dan contoh resep, jadi Claude bisa diminta langsung, misalnya: "di proyek video-baru, tambah judul yang masuk dengan kurva Bounce di detik 2".
+## Edit from the terminal
 
-Ekspor dari terminal:
+Each project is one file, `proyek/<name>/proyek.json`, holding layers, keyframes, curves and effects. You can change it outside the editor. If the editor is open, the change shows up in the preview in about a second and can be undone with Ctrl+Z.
+
+This repo ships a skill for [Claude Code](https://claude.com/claude-code) in `.claude/skills/motionstudio/SKILL.md` with the file format, the camera rules and recipes.
 
 ```bash
 cd app
-npm run ekspor -- <nama-folder-proyek>
-# dengan pengaturan, sama seperti jendela Ekspor:
-npm run ekspor -- <nama-folder-proyek> '{"codec":"gif","dari":0,"sampai":120,"tiapN":2,"skala":0.5}'
+npm run ekspor -- <project-folder>
+# with settings, the same as the Export window:
+npm run ekspor -- <project-folder> '{"codec":"gif","dari":0,"sampai":120,"tiapN":2,"skala":0.5}'
+# put your hand edits back after a rebuild:
+npm run pasang-manual -- <project-folder>
 ```
 
-## Isi folder
+## Folders
 
-| Folder | Isi |
+| Folder | Contents |
 |---|---|
-| `app/` | Aplikasi editor (Vite + React + TypeScript) dan server proyek (`app/server/proyek.mjs`) |
-| `proyek/` | Proyek-proyekmu (tidak ikut ke Git) |
-| `ekspor/` | Hasil MP4 (tidak ikut ke Git) |
-| `mockup/` | Rancangan awal tampilan dalam satu file HTML |
-| `docs/screens/` | Gambar untuk README ini |
+| `app/` | The editor (Vite + React + TypeScript) and the project server (`app/server/proyek.mjs`) |
+| `proyek/` | Your projects (not in Git) |
+| `ekspor/` | Exported files (not in Git) |
+| `mockup/` | The first design sketch in one HTML file |
+| `docs/` | Banner and screenshots for this README |
 
-## Catatan
+## Notes
 
-- Daftar font dan tombol "Tampilkan di folder" saat ini hanya untuk Windows. Bagian lain jalan di semua sistem yang bisa menjalankan Node.js.
-- Semua file proyek tersimpan di komputer sendiri. Editor tidak mengirim apa pun ke internet.
+- The font list and the "Tampilkan di folder" button are Windows only for now. Everything else runs wherever Node.js runs.
+- All project files stay on your computer. The editor sends nothing to the internet.
 
-## Kredit dan lisensi
+## Credits and license
 
-- **[Remotion](https://www.remotion.dev)** oleh Jonny Burger dan kontributornya adalah dasar editor ini: komposisi adegan, Player untuk preview, dan renderer untuk ekspor MP4. Remotion dipakai sebagai paket npm biasa dan kodenya tidak diubah.
-- Remotion punya lisensinya sendiri. Remotion gratis untuk perorangan dan perusahaan kecil, sedangkan perusahaan yang lebih besar perlu membeli lisensi perusahaan. Baca ketentuannya di [remotion.dev/license](https://www.remotion.dev/license) sebelum memakai editor ini untuk pekerjaan perusahaan.
+- **[Remotion](https://www.remotion.dev)** by Jonny Burger and contributors is the base of this editor: scene composition, the Player for the preview and the renderer for export. It is used as a normal npm package and its code is not changed.
+- Remotion has its own license. It is free for individuals and small companies; larger companies need a company license. Read [remotion.dev/license](https://www.remotion.dev/license) before using this editor for company work.
+- MotionStudioEditor's own code: [MIT](LICENSE) © EEDTAN
