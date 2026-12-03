@@ -102,14 +102,41 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		e.stopPropagation();
 		const x0 = e.clientX, f0 = live.current.frame;
 		let moved = false;
+		const jejak: [number, number][] = [[performance.now(), x0]]; // gerakan mouse terakhir, untuk kecepatan lemparan
 		setGrabbing(true);
 		onGrab?.(true);
 		dragWin(
 			(m) => {
 				if (Math.abs(m.clientX - x0) > 3) moved = true;
+				const t = performance.now();
+				jejak.push([t, m.clientX]);
+				while (jejak.length > 2 && t - jejak[0][0] > 100) jejak.shift();
 				if (moved) seek(clampF(f0 - (m.clientX - x0) / ppf));
 			},
-			() => { setGrabbing(false); onGrab?.(false); if (!moved) onClick?.(); },
+			() => {
+				setGrabbing(false);
+				if (!moved) { onGrab?.(false); return onClick?.(); }
+				// lempar = meluncur: kecepatan 100 ms terakhir; mouse sudah diam sebelum dilepas = langsung berhenti
+				const t = performance.now(), [ta, xa] = jejak[0], [tb, xb] = jejak[jejak.length - 1];
+				let v = t - tb > 60 || tb - ta < 10 ? 0 : (xb - xa) / (tb - ta); // px per ms
+				if (Math.abs(v) < 0.3) return onGrab?.(false);
+				let f = clampF(f0 - (xb - x0) / ppf), dulu = performance.now(), raf = 0;
+				const kirim = [live.current.frame, f];
+				const henti = () => { cancelAnimationFrame(raf); window.removeEventListener('pointerdown', henti, true); onGrab?.(false); };
+				window.addEventListener('pointerdown', henti, true);
+				const langkah = (kini: number) => {
+					// berhenti kalau playhead dipindah hal lain (tombol, putar, klik)
+					if (!kirim.includes(live.current.frame)) return henti();
+					const dt = Math.min(50, kini - dulu); dulu = kini;
+					f -= (v * dt) / live.current.ppf;
+					v *= Math.pow(0.95, dt / 16);
+					const g = clampF(f);
+					if (g !== kirim[kirim.length - 1]) { seek(g); kirim.push(g); if (kirim.length > 6) kirim.shift(); }
+					if (Math.abs(v) < 0.02 || g <= 0 || g >= DUR - 1) return henti();
+					raf = requestAnimationFrame(langkah);
+				};
+				raf = requestAnimationFrame(langkah);
+			},
 		);
 	};
 

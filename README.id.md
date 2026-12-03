@@ -127,6 +127,7 @@ Ada delapan jenis layer: **Null** (gerakan kamera), **Bentuk**, **Teks**, **Gamb
 - Tambah layer lewat tombol **+** di pojok timeline.
 - Grup dan layer yang punya anak tampil seperti folder. Klik ▸ untuk membuka atau menutupnya, atau klik dua kali nama grup untuk masuk ke dalamnya. Tombol **‹ Kembali** di atas daftar membawa kembali ke luar.
 - Timeline hanya menggambar baris yang terlihat, jadi proyek dengan ratusan layer tetap ringan.
+- Seret timeline untuk menggeser waktu. Kalau ditarik cepat lalu dilepas, timeline terus meluncur dan pelan-pelan berhenti, seperti menggulir di HP. Klik timeline untuk menghentikannya. Tarik pelan dan diamkan sebelum dilepas kalau ingin berhenti tepat di satu frame.
 - Klik batang untuk memilih. Seret batang untuk menggeser waktu, seret ‹ › untuk memanjangkan atau memendekkan, dan seret ≡ untuk mengubah urutan.
 - Ada tiga cara potong: **Potong Kiri** `[`, **Potong** `S` (belah dua), dan **Potong Kanan** `]`.
 

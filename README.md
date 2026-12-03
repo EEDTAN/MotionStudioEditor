@@ -158,6 +158,8 @@ On the first export Remotion downloads a browser for rendering (about 100 MB) in
 
 ## More features
 
+- **Fling the timeline**: drag it fast and let go, and it keeps gliding and slows to a stop, like scrolling on a phone. Click to stop it. Hold still before letting go to stop on an exact frame.
+
 - **Masks**: box or circle, soft edge, invert. Position and size take keyframes.
 - **Colour**: solid, linear or radial gradients with many stops. Images can fill their box.
 - **Border & shadow**, **blending & opacity**, and groups that tilt as one flat card.
