@@ -254,6 +254,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 						))}
 					</div>
 				</div>
+				{isNull(l) && <JagaSesudah />}
 				{isNull(l) && <p className="note">Null ini satu gerakan kamera. Untuk mengatur kurvanya, klik tombol kurva di kiri (di bawah ◆) atau klik garis di antara dua ◆ di timeline.</p>}
 				{l.type === 'teks' && <p className="note">Kotak teks otomatis pas dengan isinya. Ubah besarnya lewat Ukuran huruf di panel Warna & Isi, atau alat Skala.</p>}
 				{l.type !== 'grup' && l.type !== 'teks' && !isNull(l) && (
@@ -383,5 +384,16 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 			)}
 			<div className="pbody">{body}</div>
 		</aside>
+	);
+}
+
+/** Saklar "Jaga gerakan sesudahnya" (berlaku untuk semua Null, diingat di browser ini). Logikanya: jagaSesudah di ops.ts. */
+function JagaSesudah() {
+	const [on, setOn] = useState(() => localStorage.getItem('jagaSesudah') !== '0');
+	return (
+		<label className="switch" style={{marginTop: 12}} title="Mengubah nilai Null ini tidak menggeser Null sesudahnya: Null berikutnya diberi kebalikannya">
+			<input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); localStorage.setItem('jagaSesudah', e.target.checked ? '1' : '0'); }} />
+			Jaga gerakan sesudahnya
+		</label>
 	);
 }

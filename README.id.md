@@ -42,7 +42,7 @@ Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan Elastic Steps. Seret t
 
 ### Gerakan kamera dengan Null
 
-Satu Null untuk satu gerakan kamera, berantai satu setelah yang lain. Geser Null-nya, seluruh adegan ikut bergerak. Null yang dibelah dengan Potong tetap bergerak sama persis.
+Satu Null untuk satu gerakan kamera, berantai satu setelah yang lain. Geser Null-nya, seluruh adegan ikut bergerak. Null yang dibelah dengan Potong tetap bergerak sama persis. Kalau saklar **Jaga gerakan sesudahnya** menyala (bawaannya menyala), mengubah nilai satu Null tidak lagi menggeser semua gerakan sesudahnya. Null berikutnya yang bergerak di arah yang sama diberi kebalikannya, jadi semua yang sesudahnya tetap di tempat. Satu kali Ctrl+Z membatalkan keduanya.
 
 <p align="center"><img src="docs/screenshots/kamera-null.png" alt="Dua Null kamera yang berantai di timeline" width="88%"></p>
 
@@ -150,7 +150,7 @@ Ada tujuh jenis kurva: Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan
 - Pilihan **Overshoot** membolehkan titik kurva keluar kotak untuk efek memantul balik.
 
 ### Kamera dengan Null
-Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Putar 3D, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan Putar 3D X/Y pada grup dunianya, ditambah geser posisi supaya titik putarnya tetap di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
+Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Putar 3D, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan Putar 3D X/Y pada grup dunianya, ditambah geser posisi supaya titik putarnya tetap di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis. Saklar **Jaga gerakan sesudahnya** di panel Gerakan Kamera membuat perubahan nilai satu Null diimbangi di Null berikutnya, supaya gerakan sesudahnya tidak ikut bergeser.
 
 ### Mask, efek, dan tampilan
 - **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.

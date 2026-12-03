@@ -1,0 +1,22 @@
+// Cek jagaSesudah (ops.ts): npm run cek. Gagal = keluar dengan galat.
+const cek = (ok: boolean, apa: string) => { if (!ok) throw new Error('GAGAL: ' + apa); };
+import {jagaSesudah, nilaiAkhirNull, setValue, newLayer} from './ops';
+import {valueAt, type Project} from './project';
+const p = {name: 't', width: 100, height: 100, fps: 30, duration: 100, uid: 0, layers: []} as unknown as Project;
+const A = newLayer(p, {type: 'null', name: 'Gerak 1'}), B = newLayer(p, {type: 'null', name: 'Gerak 2', parent: A.id}), C = newLayer(p, {type: 'null', name: 'Gerak 3', parent: B.id});
+p.layers.push(A, B, C);
+const k = (f: number, v: number) => ({f, v, ease: {type: 'cubic', p: [0.42, 0, 0.58, 1]}}) as any;
+A.keys = {x: [k(0, 0), k(10, 100)], scale: [k(0, 100), k(10, 200)]};
+B.keys = {y: [k(10, 0), k(20, 40)]};
+C.keys = {x: [k(20, 0), k(30, 50)]};
+const tot = (q: 'x' | 'y' | 'z', f: number) => [A, B, C].reduce((t, l) => t + valueAt(l, q, f), 0);
+const sebelum = [tot('x', 30), tot('y', 30), tot('z', 30)];
+let lama = nilaiAkhirNull(p); setValue(A, 'x', 160, 10); jagaSesudah(p, lama);
+cek(C.keys.x![1].v === -10 && tot('x', 30) === sebelum[0], 'x lewati Gerak 2 ke Gerak 3');
+cek(tot('x', 10) === 160, 'gerakan yang diubah tetap berubah');
+lama = nilaiAkhirNull(p); setValue(A, 'z', -80, 0); jagaSesudah(p, lama);
+cek(B.keys.z!.length === 2 && B.keys.z![0].v === 0 && B.keys.z![1].v === 80 && tot('z', 30) === 0, 'z: Gerak 2 diberi ◆');
+lama = nilaiAkhirNull(p); setValue(A, 'scale', 150, 10); jagaSesudah(p, lama);
+cek(Math.abs(valueAt(A, 'scale', 30) * valueAt(B, 'scale', 30) - 200 * 100) < 0.1, 'skala: perbandingan');
+lama = nilaiAkhirNull(p); setValue(C, 'x', 20, 30); cek(jagaSesudah(p, lama).length === 0, 'ujung rantai: tidak ada yang disesuaikan');
+console.log('ok');

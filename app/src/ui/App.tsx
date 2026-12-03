@@ -1,6 +1,6 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip, removeKeysAt} from '../model/ops';
+import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip, removeKeysAt, nilaiAkhirNull, jagaSesudah} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
 import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
@@ -43,7 +43,7 @@ const labelEditan = (e: Editan, p: Project) => {
 };
 
 export function App() {
-	const {project, update, load, undo, redo, canUndo, canRedo} = useProject();
+	const {project, update: ubah, load, undo, redo, canUndo, canRedo} = useProject();
 	const player = useRef<PlayerRef>(null);
 	const center = useRef<HTMLElement>(null);
 	const [frame, setFrame] = useState(0);
@@ -86,6 +86,15 @@ export function App() {
 		clearTimeout(toastTimer.current);
 		toastTimer.current = window.setTimeout(() => setToastMsg(''), ms);
 	}, []);
+	// Jaga gerakan sesudahnya (saklar di panel Null): nilai akhir Null berubah → Null berikutnya diberi kebalikannya.
+	// Tidak dipakai saat layer bertambah/berkurang/berpindah urutan (potong, duplikat, hapus), karena itu bukan ubah nilai.
+	const update = useCallback((m: (p: Project) => void, undoable = true) => ubah((p) => {
+		const ids = p.layers.map((l) => l.id).join(), lama = localStorage.getItem('jagaSesudah') !== '0' ? nilaiAkhirNull(p) : null;
+		m(p);
+		if (!lama || p.layers.map((l) => l.id).join() !== ids) return;
+		const pesan = jagaSesudah(p, lama);
+		if (pesan.length) queueMicrotask(() => toast(pesan.join(' · ') + ', supaya gerakan sesudahnya tetap', 3600));
+	}, undoable), [ubah, toast]);
 	const setPpf = useCallback((p: number) => setPpfRaw(Math.max(ZMIN, Math.min(ZMAX, p))), []);
 
 	// Player Remotion = sumber waktu: saat diputar, frame-nya diteruskan ke timeline

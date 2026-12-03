@@ -3,7 +3,7 @@
  * dan sama perilakunya dengan mockup yang disetujui.
  */
 import {E, type Ease} from './ease';
-import {allKeyFrames, children, isNull, newEffect, spanOf, valueAt, type AnyProp, type Effect, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
+import {allKeyFrames, children, isNull, newEffect, PROPS, spanOf, valueAt, type AnyProp, type Effect, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
 
 export const byId = (p: Project, id: string | null) => p.layers.find((l) => l.id === id);
 const key = (f: number, v: number, e: Ease = E()): Key => ({f, v, ease: structuredClone(e)});
@@ -261,4 +261,42 @@ export function pasteKeys(l: Layer, c: KeyClip, f: number) {
 		l.keys[q] = ks!.map((k) => ({...structuredClone(k), f: k.f - c.f0 + f}));
 		delete l.base[q];
 	}
+}
+
+/**
+ * Jaga gerakan sesudahnya. Null kamera saling menumpuk, jadi mengubah nilai akhir satu Null menggeser semua Null
+ * sesudahnya. Di sini selisihnya diberikan terbalik ke Null berikutnya di rantai yang bergerak di arah yang sama
+ * (geser/putar: dikurangi selisihnya, skala: dibagi perbandingannya), sehingga mulai akhir Null itu semuanya kembali
+ * di tempat semula. Kalau tidak ada yang bergerak di arah itu, Null tepat berikutnya diberi ◆ di awal dan akhirnya.
+ */
+const KAMERA: Prop[] = ['x', 'y', 'z', 'scale', 'rot', 'rx', 'ry'];
+const AKHIR = 1e9;
+export const nilaiAkhirNull = (p: Project) => new Map(p.layers.filter(isNull).map((l) => [l.id, KAMERA.map((q) => valueAt(l, q, AKHIR))]));
+export function jagaSesudah(p: Project, lama: Map<string, number[]>): string[] {
+	const ubah: [Layer, Prop, number, number][] = [];
+	for (const l of p.layers) {
+		const a = lama.get(l.id);
+		if (a) KAMERA.forEach((q, i) => { const b = valueAt(l, q, AKHIR); if (Math.abs(b - a[i]) > 1e-6) ubah.push([l, q, a[i], b]); });
+	}
+	const pesan: string[] = [];
+	for (const [l, q, a, b] of ubah) {
+		if (q === 'scale' && (!a || !b)) continue;
+		const n = children(p, l.id).find(isNull);
+		let g = n;
+		while (g && (g.keys[q]?.length ?? 0) < 2) g = children(p, g.id).find(isNull);
+		g ??= n;
+		if (!g) continue;
+		let k = g.keys[q];
+		if (!k || k.length < 2) {
+			const fs = allKeyFrames(g);
+			if (fs.length < 2) continue;
+			const v = valueAt(g, q, 0);
+			k = g.keys[q] = [key(fs[0], v), key(fs[fs.length - 1], v)];
+		}
+		const akhir = k[k.length - 1], dulu = akhir.v;
+		akhir.v = Math.round((q === 'scale' ? (akhir.v * a) / b : akhir.v - (b - a)) * 1000) / 1000;
+		const d = Math.round((akhir.v - dulu) * 100) / 100;
+		pesan.push(`${g.name} disesuaikan ${PROPS[q][0].split(' ')[0]} ${d > 0 ? '+' : ''}${d}`);
+	}
+	return pesan;
 }

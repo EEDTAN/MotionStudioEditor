@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "ekspor": "node server/ekspor-cli.mjs",
-    "pasang-manual": "node server/pasang-manual.mjs"
+    "pasang-manual": "node server/pasang-manual.mjs",
+    "cek": "esbuild src/model/jaga.cek.ts --bundle --platform=node --log-level=error | node"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.548",
