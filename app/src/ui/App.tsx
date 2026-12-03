@@ -1,8 +1,8 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip} from '../model/ops';
-import {isNull, TYPE, valueAt, type LayerType} from '../model/project';
-import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob} from '../model/files';
+import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
+import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
 import {useProject} from '../model/store';
 import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
@@ -11,6 +11,7 @@ import {kodeLoader} from './kode';
 import type {Seg} from './CurvePanel';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {EksporDialog, type Ekspor} from './EksporDialog';
+import {bedaProyek, type Editan} from '../model/manual';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
 
@@ -31,6 +32,9 @@ function Menu({name, items, open, setOpen}: {name: string; items: MenuItem[]; op
 		</div>
 	);
 }
+
+/** nama pengaturan untuk notifikasi editan manual */
+const APA: Record<string, string> = {efek: 'Efek', name: 'Nama', start: 'Awal batang', end: 'Akhir batang', offset: 'Mulai isi', parent: 'Induk', props: 'Isi', layer: 'layer baru', hapus: 'dihapus', urutan: 'urutan di timeline', visible: 'Tampil', locked: 'Kunci', text: 'Teks', fill: 'Warna'};
 
 export function App() {
 	const {project, update, load, undo, redo, canUndo, canRedo} = useProject();
@@ -71,10 +75,10 @@ export function App() {
 	const fileAud = useRef<HTMLInputElement>(null);
 	const DUR = project.duration;
 
-	const toast = useCallback((m: string) => {
+	const toast = useCallback((m: string, ms = 2600) => {
 		setToastMsg(m);
 		clearTimeout(toastTimer.current);
-		toastTimer.current = window.setTimeout(() => setToastMsg(''), 2600);
+		toastTimer.current = window.setTimeout(() => setToastMsg(''), ms);
 	}, []);
 	const setPpf = useCallback((p: number) => setPpfRaw(Math.max(ZMIN, Math.min(ZMAX, p))), []);
 
@@ -214,11 +218,20 @@ export function App() {
 			await openSlug(s);
 		})().catch((e) => toast('Gagal membuka proyek: ' + e.message));
 	}, [openSlug, toast]);
-	// simpan otomatis 0,3 detik setelah perubahan terakhir
+	// simpan otomatis 0,3 detik setelah perubahan terakhir. Yang berubah sejak simpanan/muatan terakhir = editan manual:
+	// dicatat ke editan-manual.json supaya pengeditan dari terminal bisa memasangnya lagi (server/manual.mjs)
+	const dasar = useRef(project);
+	const projRef = useRef(project);
+	projRef.current = project;
 	useEffect(() => {
-		if (skipSave.current || !slug) { skipSave.current = false; return; }
+		if (skipSave.current || !slug) { skipSave.current = false; dasar.current = project; return; }
 		setSaved(false);
-		const t = setTimeout(() => saveProject(slug, project).then(() => setSaved(true), (e) => toast('Gagal menyimpan: ' + e.message)), 300);
+		const t = setTimeout(() => {
+			const ed = bedaProyek(dasar.current, project);
+			dasar.current = project;
+			saveProject(slug, project).then(() => setSaved(true), (e) => toast('Gagal menyimpan: ' + e.message));
+			if (ed.length) catatManual(slug, ed).catch((e) => toast('Gagal mencatat editan manual: ' + e.message));
+		}, 300);
 		return () => clearTimeout(t);
 	}, [project, slug, toast]);
 	// proyek.json diubah dari luar (misalnya dari terminal): muat ulang, bisa dibatalkan dengan Ctrl+Z
@@ -228,10 +241,22 @@ export function App() {
 		const onChange = async (d: {slug: string}) => {
 			if (d.slug !== slug) return;
 			const p = await loadProject(slug);
+			const berubah = new Set(bedaProyek(projRef.current, p).map((e) => e.id)).size;
 			skipSave.current = true;
 			load(p, true);
 			setSaved(true);
-			toast('Proyek diperbarui dari file · Ctrl+Z untuk membatalkan');
+			// notifikasi kecil: editan manual tetap atau tertimpa oleh perubahan dari terminal
+			const c = await cekManual(slug).catch(() => null);
+			const kena = c ? [...c.tertimpa, ...c.hilang] : [];
+			const label = (e: Editan) => {
+				const l = p.layers.find((x) => x.id === e.id) ?? p.layers.find((x) => x.name === e.nama);
+				const k = e.apa.startsWith('keys.') || e.apa.startsWith('base.') ? e.apa.slice(5) : null;
+				return `${e.nama} → ${k ? (l ? propLabel(l, k as AnyProp) : k) : (APA[e.apa] ?? e.apa)}`;
+			};
+			toast(`Diperbarui dari terminal · ${berubah} layer berubah` +
+				(!c || !c.jumlah ? '' : ` · editan manualmu tetap (${c.jumlah - kena.length})`) +
+				(kena.length ? ` · tertimpa (${kena.length}): ${kena.slice(0, 3).map(label).join(', ')}${kena.length > 3 ? ', …' : ''}` : '') +
+				' · Ctrl+Z untuk membatalkan', kena.length ? 8000 : 4000);
 		};
 		hot.on('proyek:berubah', onChange);
 		return () => hot.off('proyek:berubah', onChange);

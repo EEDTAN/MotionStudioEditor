@@ -1,3 +1,4 @@
+import type {Editan} from './manual';
 import {normalizeProject, type Project} from './project';
 
 /** Panggilan ke server proyek (server/proyek.mjs). Semua file tersimpan di D:\MotionStudioEditor\proyek\. */
@@ -20,6 +21,9 @@ export const createProject = (p: Project) => call<{slug: string}>('/api/proyek/b
 export const uploadMedia = (slug: string, f: File) => call<{src: string}>(`/api/media${q(slug)}&nama=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
 export const startExport = (slug: string, opsi: object = {}) => call<ExportJob>('/api/ekspor' + q(slug), {method: 'POST', body: JSON.stringify(opsi)});
 export const exportStatus = () => call<ExportJob>('/api/ekspor');
+/** Catat editan manual (server/manual.mjs) dan cek mana yang tertimpa setelah proyek diubah dari terminal. */
+export const catatManual = (slug: string, e: Editan[]) => call<{jumlah: number}>('/api/proyek/manual' + q(slug), {method: 'POST', body: JSON.stringify(e)});
+export const cekManual = (slug: string) => call<{jumlah: number; tertimpa: Editan[]; hilang: Editan[]}>('/api/proyek/manual/cek' + q(slug));
 export const openExportFolder = () => call('/api/buka-folder', {method: 'POST'});
 /** File adegan kode proyek: ["kode/film.tsx", ...] */
 export const listKode = (slug: string) => call<string[]>('/api/kode' + q(slug));

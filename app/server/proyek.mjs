@@ -7,6 +7,7 @@ import {createReadStream, existsSync, mkdirSync} from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {execFile, spawn} from 'node:child_process';
+import {bacaManual, catatManual, cekManual} from './manual.mjs';
 import {fileURLToPath} from 'node:url';
 
 export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -17,7 +18,7 @@ for (const d of [ROOT, EKSPOR, TMP]) mkdirSync(d, {recursive: true});
 // file sementara render jangan ke C: (hampir penuh)
 process.env.TEMP = process.env.TMP = TMP;
 
-const dirOf = (slug) => {
+export const dirOf = (slug) => {
 	const d = path.resolve(ROOT, slug);
 	if (!slug || path.dirname(d) !== ROOT) throw new Error('Nama proyek tidak valid');
 	return d;
@@ -176,9 +177,13 @@ export function proyekPlugin() {
 			const onFile = async (f) => {
 				if (path.basename(f) !== 'proyek.json' || path.dirname(path.dirname(f)) !== ROOT) return;
 				const slug = path.basename(path.dirname(f));
-				const text = await fs.readFile(f, 'utf8').catch(() => null);
+				// file besar yang ditulis sedikit demi sedikit (mis. dari Python) bisa terbaca setengah jadi: coba lagi sebentar
+				let text = null;
+				for (let i = 0; i < 20; i++) {
+					text = await fs.readFile(f, 'utf8').catch(() => null);
+					try { JSON.parse(text); break; } catch { text = null; await new Promise((r) => setTimeout(r, 150)); }
+				}
 				if (text == null || text === written.get(slug)) return;
-				try { JSON.parse(text); } catch { return; } // file belum selesai ditulis
 				written.set(slug, text);
 				server.ws.send({type: 'custom', event: 'proyek:berubah', data: {slug}});
 			};
@@ -232,6 +237,9 @@ export function proyekPlugin() {
 								.catch((e) => { job = {state: 'gagal', slug, error: String(e?.message ?? e)}; });
 							return json(job);
 						}
+						// editan manual dari editor (lihat manual.mjs): dicatat, dan dicek setelah proyek diubah dari terminal
+						case 'POST /api/proyek/manual': return json({jumlah: await catatManual(dirOf(slug), JSON.parse((await body(req)).toString('utf8')))});
+						case 'GET /api/proyek/manual/cek': return json(cekManual(JSON.parse(await fs.readFile(fileOf(slug), 'utf8')), await bacaManual(dirOf(slug))));
 						case 'GET /api/ekspor': return json(job);
 						case 'GET /api/font': return json(await fonts());
 						case 'GET /api/kode': return json(await kodeFiles(slug));
