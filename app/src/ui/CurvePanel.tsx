@@ -1,11 +1,11 @@
 import {useState} from 'react';
 import {clampP, CUBIC, E, easeAt, GRUP, grpOf, KURVA, reverseEase, type Ease, type Params} from '../model/ease';
-import {PROPS, type Key, type Layer, type Project, type Prop} from '../model/project';
+import {keyedProps, propLabel, type AnyProp, type Key, type Layer, type Project} from '../model/project';
 import {Icon} from './icons';
 import {dragWin} from './Timeline';
 
 /** Ruas kurva yang sedang diatur: layer, properti, dan indeks ◆ awal ruas. */
-export type Seg = {id: string; p: Prop; i: number};
+export type Seg = {id: string; p: AnyProp; i: number};
 
 const GW = 260, GH = 230, GX = 18, GY = 50, SW = GW - 36, SH = GH - 100;
 const gx = (x: number) => GX + x * SW, gy = (y: number) => GY + (1 - y) * SH;
@@ -89,8 +89,8 @@ export function CurvePanel({l, seg, setSeg, frame, update, toast}: Props) {
 	const go = (d: number) =>
 		setEase(e.type === 'cubic' ? E('cubic', ((e.i < 0 ? 0 : e.i) + d + CUBIC.length) % CUBIC.length) : E(types[(types.indexOf(e.type) + d + types.length) % types.length] as Ease['type']));
 	// tab properti: kurva X dan Y diatur sendiri-sendiri
-	const tabs = (Object.keys(PROPS) as Prop[]).filter((p) => (l.keys[p]?.length ?? 0) > 1);
-	const pickProp = (p: Prop) => {
+	const tabs = keyedProps(l).filter((p) => (l.keys[p]?.length ?? 0) > 1);
+	const pickProp = (p: AnyProp) => {
 		const kk = l.keys[p]!;
 		const i = kk.findIndex((x, j) => kk[j + 1] && a.f >= x.f && a.f < kk[j + 1].f);
 		setSeg({id: l.id, p, i: Math.max(0, i)});
@@ -100,10 +100,10 @@ export function CurvePanel({l, seg, setSeg, frame, update, toast}: Props) {
 
 	return (
 		<div>
-			<div style={{marginBottom: 8}}><b>{l.name}</b><br /><span style={{color: 'var(--dim)'}}>{PROPS[seg.p][0]} · frame {a.f} → {b.f} · {round(a.v)} → {round(b.v)}</span></div>
+			<div style={{marginBottom: 8}}><b>{l.name}</b><br /><span style={{color: 'var(--dim)'}}>{propLabel(l, seg.p)} · frame {a.f} → {b.f} · {round(a.v)} → {round(b.v)}</span></div>
 			{tabs.length > 1 && (
 				<div className="ptabs" role="tablist">
-					{tabs.map((p) => <button key={p} role="tab" aria-selected={p === seg.p} onClick={() => pickProp(p)}>{PROPS[p][0]}</button>)}
+					{tabs.map((p) => <button key={p} role="tab" aria-selected={p === seg.p} onClick={() => pickProp(p)}>{propLabel(l, p)}</button>)}
 				</div>
 			)}
 			<div className="etools">

@@ -1,7 +1,7 @@
 import {Suspense, type ComponentType} from 'react';
 import type React from 'react';
 import {AbsoluteFill, Html5Audio, Html5Video, Img, Sequence, staticFile, useCurrentFrame} from 'remotion';
-import {children, FX, isNull, spanOf, valueAt, type Layer, type Project, type Prop} from '../model/project';
+import {children, FX, fxGet, isNull, spanOf, valueAt, type Layer, type Project, type Prop} from '../model/project';
 import './scene.css';
 
 /**
@@ -119,10 +119,26 @@ function Inner({l, src, fps, kode}: {l: Layer; src?: string; fps: number; kode?:
 
 function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: number}) {
 	const {project, selId, onPick} = props;
-	const v = (p: Parameters<typeof valueAt>[1]) => valueAt(l, p, frame);
+	const v = (p: Prop) => valueAt(l, p, frame);
+	// efek: filter CSS/SVG, dan Flip = transform tambahan di ruang layer (setelah skala, sebelum titik tengah)
+	const filters: string[] = [], svgs: string[] = [];
+	let flip = '', backHidden = false;
+	if (!isNull(l))
+		for (const x of l.effects) {
+			const d = FX[x.type];
+			if (!x.on || !d) continue;
+			const g = fxGet(l, x, frame), sid = `fx-${l.id}-${x.id}`;
+			if (d.css) filters.push(d.css(g, sid));
+			const sv = d.svg?.(g, sid);
+			if (sv) svgs.push(sv);
+			if (d.tf) flip += ' ' + d.tf(g);
+			if (d.backHidden?.(g)) backHidden = true;
+		}
 	const style: React.CSSProperties = {
-		transform: `translate3d(${v('x')}px,${v('y')}px,${v('z')}px) rotateX(${v('rx')}deg) rotateY(${v('ry')}deg) rotateZ(${v('rot')}deg) skew(${v('skx')}deg,${v('sky')}deg) scale(${v('scale') / 100}) translate(-50%,-50%)`,
+		transform: `translate3d(${v('x')}px,${v('y')}px,${v('z')}px) rotateX(${v('rx')}deg) rotateY(${v('ry')}deg) rotateZ(${v('rot')}deg) skew(${v('skx')}deg,${v('sky')}deg) scale(${v('scale') / 100})${flip} translate(-50%,-50%)`,
+		backfaceVisibility: backHidden ? 'hidden' : undefined,
 	};
+	const defs = svgs.length ? <svg width={0} height={0} style={{position: 'absolute'}} aria-hidden dangerouslySetInnerHTML={{__html: svgs.join('')}} /> : null;
 	const kids = children(project, l.id).slice().reverse().filter((c) => c.type !== 'audio');
 	const sub = kids.map((c) => <LayerNode key={c.id} l={c} props={props} frame={frame} />);
 
@@ -135,7 +151,6 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 		);
 
 	const [s, e] = spanOf(l);
-	const filters = l.effects.filter((x) => x.on).map((x) => FX[x.type].css(x.val));
 	if (l.shadow.on && l.type !== 'grup') filters.push(`drop-shadow(0 ${l.shadow.dist}px ${l.shadow.blur}px rgba(0,0,0,.6))`);
 	Object.assign(style, {
 		visibility: l.visible && frame >= s && frame < e + 1 ? undefined : 'hidden',
@@ -144,7 +159,7 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 		filter: filters.join(' ') || undefined,
 	} satisfies React.CSSProperties);
 	// ruang 3D sendiri: anak-anaknya dilihat dengan perspektif sendiri lalu digambar rata, seperti satu layar
-	if (l.type === 'grup') return <div className="L" data-id={l.id} style={l.ruang3d ? {...style, perspective: '1200px', transformStyle: 'flat'} : style}>{sub}</div>;
+	if (l.type === 'grup') return <div className="L" data-id={l.id} style={l.ruang3d ? {...style, perspective: '1200px', transformStyle: 'flat'} : style}>{defs}{sub}</div>;
 
 	Object.assign(style, {
 		// teks: kotak selalu pas dengan isinya, jadi tetap di tengah walau w/h di file belum diukur
@@ -166,6 +181,7 @@ function LayerNode({l, props, frame}: {l: Layer; props: SceneProps; frame: numbe
 			style={style}
 			onPointerDown={onPick ? (ev) => { ev.stopPropagation(); onPick(l.id, ev); } : undefined}
 		>
+			{defs}
 			<Inner l={l} src={l.src && l.type !== 'kode' ? resolveSrc(l.src, props.mediaBase) : undefined} fps={project.fps} kode={props.kode} />
 			{sub}
 		</div>

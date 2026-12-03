@@ -34,11 +34,12 @@ Ada tujuh jenis kurva: Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan
 ![Kurva gerak](docs/screens/04-kurva.png)
 
 ### Kamera dengan Null
-Setiap gerakan kamera punya Null sendiri yang berantai: Gerak 1 → Gerak 2 → Gerak 3. Null hanya menggerakkan. Flip 3D, efek, warna, dan opasitas diatur di layer isinya. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
+Setiap gerakan kamera punya Null sendiri yang berantai: Gerak 1 → Gerak 2 → Gerak 3. Null hanya menggerakkan. Flip, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan efek Flip 3D pada grup dunianya, dengan titik putar di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis.
 
 ### Mask, efek, dan tampilan
 - **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.
-- **Border & Bayangan**, **Efek** (Blur, Glow, Kecerahan, Kontras, Saturasi, Geser Warna), dan **Blending & Opasitas**.
+- **Border & Bayangan** dan **Blending & Opasitas**.
+- **Efek**: Flip 3D, Gaussian Blur, Glow, Kecerahan & Kontras, Saturasi, dan Geser Warna. Setiap efek punya beberapa pengaturan dengan kontrol yang cocok: slider, lingkaran putar untuk sudut, kotak titik yang bisa diseret, pemilih warna, tombol pilihan, dan saklar. Setiap pengaturan angka bisa diberi ◆ dan kurva, lalu muncul di timeline seperti properti lain. Efek bisa dinaikkan, diturunkan, digandakan, dan dimatikan sementara.
 
 ![Mask](docs/screens/05-mask.png)
 

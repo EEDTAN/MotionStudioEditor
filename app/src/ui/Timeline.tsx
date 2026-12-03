@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {dragBar, reorder} from '../model/ops';
-import {allKeyFrames, isNull, order, PROPS, spanOf, TYPE, type Layer, type Project, type Prop} from '../model/project';
+import {allKeyFrames, isNull, keyedProps, order, propLabel, spanOf, TYPE, type AnyProp, type Layer, type Project} from '../model/project';
 import type {Seg} from './CurvePanel';
 import {Icon} from './icons';
 
@@ -115,7 +115,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	};
 
 	/** ◆ bisa diseret ke kiri/kanan, tapi tidak melewati ◆ tetangganya. Klik tanpa seret = loncat ke frame itu. */
-	const diaDown = (e: React.PointerEvent, l: Layer, p: Prop, i: number) => {
+	const diaDown = (e: React.PointerEvent, l: Layer, p: AnyProp, i: number) => {
 		e.stopPropagation();
 		const k = l.keys[p]!, f0 = k[i].f;
 		if (l.locked) return seek(f0);
@@ -175,10 +175,9 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 				</div>
 			</div>,
 		);
-		if (s) for (const p of Object.keys(PROPS) as Prop[]) {
-			const k = l.keys[p];
-			if (!k?.length) continue;
-			left.push(<div key={l.id + p} className="lsub" title={PROPS[p][0]}>◆ {PROPS[p][0]}</div>);
+		if (s) for (const p of keyedProps(l)) {
+			const k = l.keys[p]!, nm = propLabel(l, p);
+			left.push(<div key={l.id + p} className="lsub" title={nm}>◆ {nm}</div>);
 			rows.push(
 				<div key={l.id + p} className="srow">
 					{k.slice(0, -1).map((kk, i) => (
@@ -186,7 +185,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 							onPointerDown={(e) => startScrub(e, () => setSeg({id: l.id, p, i}))} />
 					))}
 					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === frame ? ' at' : '')} title={`${PROPS[p][0]} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100}`} style={{left: fx(kk.f)}}
+						<div key={i} className={'dia' + (kk.f === frame ? ' at' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100}`} style={{left: fx(kk.f)}}
 							onPointerDown={(e) => diaDown(e, l, p, i)} />
 					))}
 				</div>,

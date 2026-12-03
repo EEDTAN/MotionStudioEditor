@@ -88,6 +88,24 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .fx { background: #202233; border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; margin-bottom: 8px; }
 .fx .top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .fx .top b { flex: 1; font-weight: 600; }
+.fx.off > :not(.top) { opacity: .45; }
+.fx .top button { padding: 2px 7px; }
+.fx .top .fxname { flex: 1; text-align: left; font-weight: 600; background: none; border: none; color: var(--fg, #eef0f7); }
+.fxp { margin: 8px 0 10px; }
+.fxl { display: flex; align-items: center; gap: 4px; color: var(--dim); font-size: 12px; margin-bottom: 4px; }
+.fxl span { color: #eef0f7; }
+.fxl small { opacity: .7; flex: 1; }
+.fxc { display: grid; grid-template-columns: 1fr 76px; gap: 10px; align-items: center; }
+.fxc input[type=number] { color: var(--acc); font-weight: 600; }
+.fxc input[type=range] { width: 100%; accent-color: var(--acc); }
+.fxc.pt { grid-template-columns: auto 1fr; align-items: start; }
+.fxc .xy { display: grid; gap: 6px; }
+.fxc .xy label { display: grid; grid-template-columns: 14px 1fr; gap: 6px; align-items: center; color: var(--dim); }
+.dial { width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--line); background: #1d1f2e; position: relative; cursor: grab; touch-action: none; justify-self: start; }
+.dial i { position: absolute; left: 50%; top: 50%; width: 19px; height: 2px; margin-top: -1px; background: var(--acc); transform-origin: 0 50%; border-radius: 2px; }
+.dial::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--acc); }
+.ppad { position: relative; background: #1d1f2e; border: 1px dashed var(--line); border-radius: 6px; cursor: crosshair; touch-action: none; }
+.ppad i { position: absolute; width: 12px; height: 12px; margin: -6px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 3px rgba(0,0,0,.4); pointer-events: none; }
 .fxpick { display: grid; gap: 4px; margin-top: 8px; }
 .fxpick .cat { font-size: 11px; color: var(--dim); margin-top: 6px; }
 .fxpick button { text-align: left; }

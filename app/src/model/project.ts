@@ -3,8 +3,12 @@ import {E, easeAt, type Ease} from './ease';
 /** Satu file proyek = semua ini. Disimpan sebagai proyek.json di D:\MotionStudioEditor\proyek\<nama>\. */
 export type LayerType = 'null' | 'bentuk' | 'teks' | 'gambar' | 'audio' | 'grup' | 'kode';
 export type Prop = 'x' | 'y' | 'z' | 'scale' | 'rot' | 'rx' | 'ry' | 'skx' | 'sky' | 'op' | 'mx' | 'my' | 'mw' | 'mh';
+/** Pengaturan angka sebuah efek: "<id efek>.<pengaturan>", misalnya "f1.sudutY". Nilainya disimpan di base/keys layer seperti properti lain, jadi bisa diberi ◆ dan kurva. */
+export type FxProp = `f${number}.${string}`;
+export type AnyProp = Prop | FxProp;
 export type Key = {f: number; v: number; ease: Ease};
-export type Effect = {type: string; val: number; on: boolean};
+/** Efek: angka ada di base/keys layer (FxProp), pilihan/warna/saklar di `set`. `val` = format lama (satu angka), diubah saat proyek dibuka. */
+export type Effect = {id: string; type: string; on: boolean; set?: Record<string, string | boolean>; val?: number};
 export type Layer = {
 	id: string;
 	type: LayerType;
@@ -14,8 +18,8 @@ export type Layer = {
 	parent: string | null;
 	w: number;
 	h: number;
-	base: Partial<Record<Prop, number>>;
-	keys: Partial<Record<Prop, Key[]>>;
+	base: Partial<Record<AnyProp, number>>;
+	keys: Partial<Record<AnyProp, Key[]>>;
 	fill: string;
 	text: string;
 	fontSize: number;
@@ -67,18 +71,168 @@ export const TYPE: Record<LayerType, {label: string; color: string}> = {
 
 export const PROPS: Record<Prop, [string, number]> = {
 	x: ['X', 0], y: ['Y', 0], z: ['Z (maju/mundur)', 0], scale: ['Skala %', 100], rot: ['Rotasi °', 0],
-	rx: ['Flip 3D X °', 0], ry: ['Flip 3D Y °', 0], skx: ['Miring X °', 0], sky: ['Miring Y °', 0], op: ['Opasitas %', 100],
+	rx: ['Putar 3D X °', 0], ry: ['Putar 3D Y °', 0], skx: ['Miring X °', 0], sky: ['Miring Y °', 0], op: ['Opasitas %', 100],
 	mx: ['Mask X', 0], my: ['Mask Y', 0], mw: ['Mask Lebar %', 100], mh: ['Mask Tinggi %', 100],
 };
 
-export const FX: Record<string, {name: string; cat: string; unit: string; def: number; css: (v: number) => string}> = {
-	blur: {name: 'Gaussian Blur', cat: 'Blur', unit: 'px', def: 6, css: (v) => `blur(${v}px)`},
-	glow: {name: 'Glow', cat: 'Cahaya', unit: 'px', def: 18, css: (v) => `drop-shadow(0 0 ${v}px rgba(255,255,255,.75))`},
-	bright: {name: 'Kecerahan', cat: 'Warna', unit: '%', def: 120, css: (v) => `brightness(${v}%)`},
-	contrast: {name: 'Kontras', cat: 'Warna', unit: '%', def: 125, css: (v) => `contrast(${v}%)`},
-	sat: {name: 'Saturasi', cat: 'Warna', unit: '%', def: 150, css: (v) => `saturate(${v}%)`},
-	hue: {name: 'Geser Warna (Hue)', cat: 'Warna', unit: '°', def: 40, css: (v) => `hue-rotate(${v}deg)`},
+/** Satu pengaturan efek. angka/sudut/titik bisa diberi ◆ (titik = dua angka: <k>X dan <k>Y). */
+export type FxParam = {k: string; name: string; show?: (set: FxSet) => boolean} & (
+	| {kind: 'angka' | 'sudut'; def: number; unit: string; min?: number; max?: number; slider?: [number, number]}
+	| {kind: 'titik'; def: [number, number]; unit: string}
+	| {kind: 'warna'; def: string}
+	| {kind: 'pilih'; def: string; opts: [string, string][]}
+	| {kind: 'saklar'; def: boolean}
+);
+export type FxSet = Record<string, string | boolean>;
+/** Nilai pengaturan efek pada satu frame: angka, teks (pilihan/warna), saklar. */
+export type FxGet = {n: (k: string) => number; s: (k: string) => string; b: (k: string) => boolean};
+export type FxDef = {
+	name: string;
+	cat: string;
+	note?: string;
+	params: FxParam[];
+	/** pengaturan yang menerima angka format lama */
+	main: string;
+	/** filter CSS */
+	css?: (g: FxGet, svgId: string) => string;
+	/** filter SVG, untuk yang tidak bisa dengan CSS (blur satu arah) */
+	svg?: (g: FxGet, svgId: string) => string | null;
+	/** transform di ruang layer, setelah skala (Flip) */
+	tf?: (g: FxGet) => string;
+	backHidden?: (g: FxGet) => boolean;
 };
+
+const rgba = (hex: string, a: number) => {
+	const n = parseInt(hex.replace('#', ''), 16);
+	return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a))})`;
+};
+
+export const FX: Record<string, FxDef> = {
+	flip: {
+		name: 'Flip 3D', cat: 'Gerak 3D', main: 'sudutY',
+		note: 'Membalik layer seperti kartu. Titik putar diukur dari tengah layer. Titik putar maju (Z) memindahkan titik putar ke arah penonton: 1200 = tepat di mata kamera, jadi layer terlihat seperti kamera yang menoleh.',
+		params: [
+			{k: 'arah', name: 'Arah flip', kind: 'pilih', def: 'h', opts: [['h', 'Kiri-kanan'], ['v', 'Atas-bawah'], ['bebas', 'Bebas']]},
+			{k: 'sudutY', name: 'Sudut kiri-kanan', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah !== 'v'},
+			{k: 'sudutX', name: 'Sudut atas-bawah', kind: 'sudut', def: 0, unit: '°', show: (s) => s.arah === 'v' || s.arah === 'bebas'},
+			{k: 'titik', name: 'Titik putar', kind: 'titik', def: [0, 0], unit: 'px'},
+			{k: 'titikZ', name: 'Titik putar maju (Z)', kind: 'angka', def: 0, unit: 'px', slider: [-1200, 1200]},
+			{k: 'belakang', name: 'Tampilkan sisi belakang', kind: 'saklar', def: true},
+		],
+		tf: (g) => {
+			const a = g.s('arah'), x = g.n('titikX'), y = g.n('titikY'), z = g.n('titikZ');
+			const rx = a === 'h' ? 0 : g.n('sudutX'), ry = a === 'v' ? 0 : g.n('sudutY');
+			return `translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg) translate3d(${-x}px,${-y}px,${-z}px)`;
+		},
+		backHidden: (g) => !g.b('belakang'),
+	},
+	blur: {
+		name: 'Gaussian Blur', cat: 'Blur', main: 'kuat',
+		params: [
+			{k: 'kuat', name: 'Kekuatan', kind: 'angka', def: 6, unit: 'px', min: 0, slider: [0, 100]},
+			{k: 'arah', name: 'Arah', kind: 'pilih', def: 'semua', opts: [['semua', 'Semua'], ['h', 'Mendatar'], ['v', 'Tegak']]},
+		],
+		css: (g, id) => (g.s('arah') === 'semua' ? `blur(${g.n('kuat')}px)` : `url(#${id})`),
+		svg: (g, id) => (g.s('arah') === 'semua' ? null : `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${g.s('arah') === 'h' ? `${g.n('kuat')} 0` : `0 ${g.n('kuat')}`}"/></filter>`),
+	},
+	glow: {
+		name: 'Glow', cat: 'Cahaya', main: 'ukuran',
+		params: [
+			{k: 'ukuran', name: 'Ukuran', kind: 'angka', def: 18, unit: 'px', min: 0, slider: [0, 120]},
+			{k: 'kuat', name: 'Kekuatan', kind: 'angka', def: 75, unit: '%', min: 0, max: 200, slider: [0, 200]},
+			{k: 'warna', name: 'Warna', kind: 'warna', def: '#ffffff'},
+		],
+		css: (g) => {
+			const k = g.n('kuat') / 100, c = g.s('warna'), r = g.n('ukuran');
+			return `drop-shadow(0 0 ${r}px ${rgba(c, k)})` + (k > 1 ? ` drop-shadow(0 0 ${r}px ${rgba(c, k - 1)})` : '');
+		},
+	},
+	bright: {
+		name: 'Kecerahan & Kontras', cat: 'Warna', main: 'terang',
+		params: [
+			{k: 'terang', name: 'Kecerahan', kind: 'angka', def: 120, unit: '%', min: 0, slider: [0, 300]},
+			{k: 'kontras', name: 'Kontras', kind: 'angka', def: 100, unit: '%', min: 0, slider: [0, 300]},
+		],
+		css: (g) => `brightness(${g.n('terang')}%) contrast(${g.n('kontras')}%)`,
+	},
+	sat: {
+		name: 'Saturasi', cat: 'Warna', main: 'sat',
+		params: [
+			{k: 'sat', name: 'Saturasi', kind: 'angka', def: 150, unit: '%', min: 0, slider: [0, 300]},
+			{k: 'abu', name: 'Hitam putih', kind: 'angka', def: 0, unit: '%', min: 0, max: 100, slider: [0, 100]},
+			{k: 'sepia', name: 'Sepia', kind: 'angka', def: 0, unit: '%', min: 0, max: 100, slider: [0, 100]},
+		],
+		css: (g) => `saturate(${g.n('sat')}%) grayscale(${g.n('abu')}%) sepia(${g.n('sepia')}%)`,
+	},
+	hue: {
+		name: 'Geser Warna (Hue)', cat: 'Warna', main: 'sudut',
+		params: [
+			{k: 'sudut', name: 'Geser', kind: 'sudut', def: 40, unit: '°'},
+			{k: 'balik', name: 'Balik warna (negatif)', kind: 'angka', def: 0, unit: '%', min: 0, max: 100, slider: [0, 100]},
+		],
+		css: (g) => `hue-rotate(${g.n('sudut')}deg) invert(${g.n('balik')}%)`,
+	},
+};
+/** Efek lama "Kontras" (satu angka) sekarang bagian dari Kecerahan & Kontras. */
+const FX_LAMA: Record<string, [string, string]> = {contrast: ['bright', 'kontras']};
+
+const isFx = (p: string): p is FxProp => p.includes('.');
+/** Angka-angka sebuah pengaturan (titik = dua angka). */
+export const numKeys = (pr: FxParam) => (pr.kind === 'titik' ? [pr.k + 'X', pr.k + 'Y'] : pr.kind === 'angka' || pr.kind === 'sudut' ? [pr.k] : []);
+const fxOf = (l: Layer, p: FxProp) => {
+	const [id, k] = p.split('.');
+	const e = l.effects.find((x) => x.id === id);
+	const d = e ? FX[e.type] : undefined;
+	return {d, pr: d?.params.find((q) => numKeys(q).includes(k)), k};
+};
+/** Nama properti untuk timeline dan panel kurva. */
+export const propLabel = (l: Layer, p: AnyProp) => {
+	if (!isFx(p)) return PROPS[p][0];
+	const {d, pr, k} = fxOf(l, p);
+	return d && pr ? `${d.name} · ${pr.name}${pr.kind === 'titik' ? ' ' + k.slice(-1) : ''}` : p;
+};
+function defOf(l: Layer, p: AnyProp): number {
+	if (!isFx(p)) return PROPS[p][1];
+	const {pr, k} = fxOf(l, p);
+	if (!pr) return 0;
+	if (pr.kind === 'titik') return pr.def[k.endsWith('X') ? 0 : 1];
+	return pr.kind === 'angka' || pr.kind === 'sudut' ? pr.def : 0;
+}
+/** Semua properti layer yang punya ◆: transform dulu, lalu pengaturan efek menurut urutan efek. */
+export const keyedProps = (l: Layer): AnyProp[] =>
+	[...(Object.keys(PROPS) as AnyProp[]), ...l.effects.flatMap((e) => (FX[e.type]?.params ?? []).flatMap((pr) => numKeys(pr).map((k) => `${e.id}.${k}` as FxProp)))].filter(
+		(p) => (l.keys[p]?.length ?? 0) > 0,
+	);
+/** Pembaca pengaturan efek e pada frame f. */
+export const fxGet = (l: Layer, e: Effect, f: number): FxGet => {
+	const par = (k: string) => FX[e.type].params.find((q) => q.k === k);
+	return {
+		n: (k) => valueAt(l, `${e.id}.${k}` as FxProp, f),
+		s: (k) => String(e.set?.[k] ?? par(k)?.def ?? ''),
+		b: (k) => Boolean(e.set?.[k] ?? par(k)?.def),
+	};
+};
+/** Efek baru dengan id yang belum dipakai di layer ini. */
+export const newEffect = (l: Layer, type: string): Effect => {
+	let n = 1;
+	while (l.effects.some((e) => e.id === 'f' + n)) n++;
+	return {id: 'f' + n, type, on: true};
+};
+/** Format lama efek (tanpa id, satu angka `val`) → format sekarang. */
+function fixEffects(l: Layer) {
+	for (const e of l.effects) {
+		const lama = FX_LAMA[e.type];
+		if (!e.id) e.id = newEffect(l, e.type).id;
+		if (lama && e.val !== undefined) l.base[`${e.id}.terang` as FxProp] = 100; // dulu hanya kontras: kecerahan tetap 100%
+		if (lama) e.type = lama[0];
+		if (e.val !== undefined) {
+			l.base[`${e.id}.${lama ? lama[1] : FX[e.type]?.main}` as FxProp] = e.val;
+			delete e.val;
+		}
+	}
+	l.effects = l.effects.filter((e) => FX[e.type]);
+	return l;
+}
 export const BLENDS: [string, string][] = [['normal', 'Normal'], ['multiply', 'Kali (Multiply)'], ['screen', 'Layar (Screen)'], ['overlay', 'Overlay'], ['darken', 'Gelapkan'], ['lighten', 'Terangkan'], ['color-dodge', 'Color Dodge'], ['plus-lighter', 'Tambah (Add)']];
 
 export const isNull = (l?: Layer | null) => !!l && l.type === 'null';
@@ -94,9 +248,9 @@ export const spanOf = (l: Layer): [number, number] => {
 	return [l.start, l.end];
 };
 
-export const valueAt = (l: Layer, p: Prop, f: number) => {
+export const valueAt = (l: Layer, p: AnyProp, f: number): number => {
 	const k = l.keys[p];
-	if (!k || !k.length) return l.base[p] ?? PROPS[p][1];
+	if (!k || !k.length) return l.base[p] ?? defOf(l, p);
 	if (f <= k[0].f) return k[0].v;
 	const last = k[k.length - 1];
 	if (f >= last.f) return last.v;
@@ -111,14 +265,16 @@ export const valueAt = (l: Layer, p: Prop, f: number) => {
  * ◆ diurutkan, ◆ tanpa kurva diberi Ease In-Out, uid tidak lebih kecil dari id layer terbesar.
  */
 export function normalizeProject(p: Project): Project {
-	const layers = (p.layers ?? []).map((l, i): Layer => ({
-		parent: null, w: 0, h: 0, base: {}, fill: '#ffffff', text: '', fontSize: 64, radius: 0, border: {w: 0, color: '#ffffff'},
-		shadow: {on: false, blur: 30, dist: 12}, effects: [], blend: 'normal', visible: true, locked: false, start: 0, end: p.duration - 1,
+	const layers = (p.layers ?? []).map((l, i): Layer => fixEffects({
+		parent: null, w: 0, h: 0, fill: '#ffffff', text: '', fontSize: 64, radius: 0, border: {w: 0, color: '#ffffff'},
+		shadow: {on: false, blur: 30, dist: 12}, blend: 'normal', visible: true, locked: false, start: 0, end: p.duration - 1,
 		...(l as Partial<Layer>),
 		id: (l as Partial<Layer>).id ?? 'L' + (i + 1),
 		type: (l as Partial<Layer>).type ?? 'bentuk',
 		name: (l as Partial<Layer>).name ?? 'Layer ' + (i + 1),
 		keys: Object.fromEntries(Object.entries(l.keys ?? {}).map(([k, ks]) => [k, [...ks!].sort((a, b) => a.f - b.f).map((kk) => ({...kk, ease: kk.ease ?? E()}))])),
+		base: {...(l as Partial<Layer>).base},
+		effects: structuredClone((l as Partial<Layer>).effects ?? []),
 	}));
 	const top = Math.max(0, ...layers.map((l) => Number(l.id.replace(/[^0-9]/g, '')) || 0));
 	return {...p, uid: Math.max(p.uid ?? 0, top), layers};

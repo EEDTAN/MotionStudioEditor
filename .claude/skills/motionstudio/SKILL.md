@@ -64,7 +64,7 @@ Missing optional layer fields are filled with defaults when the project is loade
 | `radius` | rounded corners in px (shape) |
 | `border` | `{"w": 0, "color": "#ffffff"}` |
 | `shadow` | `{"on": false, "blur": 30, "dist": 12}` |
-| `effects` | list of `{"type", "val", "on"}`. Types: `blur` (px), `glow` (px), `bright` (%), `contrast` (%), `sat` (%), `hue` (deg). They stack top to bottom. |
+| `effects` | list of `{"id": "f1", "type", "on", "set": {...}}`, run top to bottom. Number settings are NOT inside the effect: they live in the layer's `base` / `keys` under `"<id>.<setting>"` (e.g. `"f1.sudutY"`), so they take ◆ and curves like any property. `set` holds choices, colours and switches. See the effect table below. Old files with `{"type", "val"}` are converted when opened. |
 | `blend` | `normal`, `multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `plus-lighter` |
 | `visible`, `locked` | booleans |
 | `ruang3d` | grup only: its own 3D space. Use it for a group that holds its own camera Null chain, so its depth does not mix with layers outside the group and the layer order decides what is in front. |
@@ -83,7 +83,7 @@ The origin is the centre of the canvas. Every layer is anchored at its own centr
 | `z` | px, positive = toward the viewer (perspective 1200 px) | 0 |
 | `scale` | % | 100 |
 | `rot` | degrees, clockwise | 0 |
-| `rx`, `ry` | 3D flip around X / Y, degrees | 0 |
+| `rx`, `ry` | 3D turn around X / Y, degrees (for card flips prefer the Flip 3D effect) | 0 |
 | `skx`, `sky` | skew, degrees | 0 |
 | `op` | opacity % | 100 |
 | `mx`, `my` | mask centre offset from the layer centre, px | 0 |
@@ -123,8 +123,9 @@ Never write `ease.r`. The editor sets it only when a layer is cut.
 - Every camera movement is its own Null layer, chained in order: Gerak 1 → Gerak 2 → Gerak 3. The parent of each next Null is the previous Null.
 - Content layers use the last Null of the chain as their parent.
 - Name the Nulls `"Gerak N · <what it does>"`.
-- Nulls only move: `x`, `y`, `z`, `scale`, `rot`, plus `rx`/`ry` for camera tilt (looking up/down, left/right). Skew, effects, colour and opacity belong on the content layers.
-- A true camera (rotating around the viewer's eye) is: Null `putar` with base `z: 1200` and `rot` = −roll, then Null `arah pandang` with `rx` = −pitch, `ry` = −yaw, then one Null per movement with `x`, `y`, `z` = −camera position (the first one absolute, the rest as changes). Put the whole chain in a grup with `ruang3d: true`.
+- Nulls only move: `x`, `y`, `z`, `scale`, `rot`. Flips, skew, effects, colour and opacity belong on the content layers.
+- Tilting a layer left/right or up/down = the **Flip 3D** effect on that layer, not `rx`/`ry`.
+- A camera that also turns its head (looks left/right/up/down) = a grup with `ruang3d: true` that holds the Null chain. On the grup: `rot` = −roll, and a Flip 3D effect with `set.arah: "bebas"`, `f1.sudutX` = −pitch, `f1.sudutY` = −yaw, `f1.titikZ: 1200` (turning point at the camera's eye). Inside: one Null per movement, `x`, `y`, `z` = −camera position (Gerak 1 absolute with z + 1200, the rest as changes from where the previous one ended).
 - To move the camera toward something, move the Null the opposite way (Null `x: -230` makes the scene slide left).
 
 ### Text (`type: "teks"`)
@@ -178,12 +179,31 @@ Bringing in an existing Remotion project (the editor never changes the original 
 
 A whole film as one code layer is not editable. Split it so every element (panel, photo, bubble, lyric line, icon) is its own layer:
 1. Each element = a code layer that draws only that element, centred in its box. Its position, rotation, scale and opacity are keyframes in the editor, so the user can change them.
-2. The camera becomes the Null chain above, inside a `ruang3d` grup per camera world.
+2. The camera becomes the Null chain above, inside a `ruang3d` grup per camera world (roll and head turns on the grup as Rotasi + Flip 3D). Element tilts become a Flip 3D effect on the element; when an element is also rotated, rewrite Rx·Ry·Rz as Rotasi(γ) then Flip Rx(α)·Ry(β) (same matrix).
 3. Full-screen effects (lens, fisheye, motion blur) become one `bungkus` code layer above everything.
 4. Get the numbers from the code instead of guessing: record every element's values per frame and turn them into keyframes. Each segment between two keys is a cubic curve `{"type": "cubic", "i": -1, "p": [0.3333, y1, 0.6667, y2]}` (x1 = 1/3 and x2 = 2/3 make time linear, so y1/y2 set the start and end speed exactly). Add keys only where the error passes a small tolerance.
 5. Check by rendering the same frames from the original and from the editor project, and comparing them.
 
 Worked example: `proyek/film-ios-edit/` (scene 1 of the iOS film). `alat/rekam.mjs` records, `alat/susun1.py` builds the layers, `kode/adegan1.tsx` draws one element, and `kode/lensa.tsx` is the wrapper.
+
+## Effects
+
+Number settings go in `base` / `keys` as `"<id>.<k>"`; the others go in `set`.
+
+| type | name | settings (k: kind, default) |
+|---|---|---|
+| `flip` | Flip 3D | `arah`: choice `h` (left-right) / `v` (up-down) / `bebas`, default `h` · `sudutY`: angle °, 0 (used unless arah = v) · `sudutX`: angle °, 0 (used when arah = v or bebas) · `titikX`, `titikY`: turning point px from layer centre, 0 · `titikZ`: px toward the viewer, 0 (1200 = at the camera eye) · `belakang`: switch, true (show the back side) |
+| `blur` | Gaussian Blur | `kuat` px, 6 · `arah`: `semua` / `h` / `v` |
+| `glow` | Glow | `ukuran` px, 18 · `kuat` %, 75 (up to 200) · `warna` colour, `#ffffff` |
+| `bright` | Kecerahan & Kontras | `terang` %, 120 · `kontras` %, 100 |
+| `sat` | Saturasi | `sat` %, 150 · `abu` (black-and-white) %, 0 · `sepia` %, 0 |
+| `hue` | Geser Warna | `sudut` °, 40 · `balik` (negative) %, 0 |
+
+Example: a card that flips from 0 to 180° over one second:
+```json
+"effects": [{"id": "f1", "type": "flip", "on": true, "set": {"arah": "h", "belakang": false}}],
+"keys": {"f1.sudutY": [{"f": 0, "v": 0, "ease": {"type": "cubic", "i": 3, "p": [0.42, 0, 0.58, 1]}}, {"f": 60, "v": 180}]}
+```
 
 ## Recipes
 

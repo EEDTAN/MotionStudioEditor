@@ -3,7 +3,7 @@
  * dan sama perilakunya dengan mockup yang disetujui.
  */
 import {E, type Ease} from './ease';
-import {allKeyFrames, children, isNull, spanOf, valueAt, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
+import {allKeyFrames, children, isNull, spanOf, valueAt, type AnyProp, type Key, type Layer, type LayerType, type Project, type Prop} from './project';
 
 export const byId = (p: Project, id: string | null) => p.layers.find((l) => l.id === id);
 const key = (f: number, v: number, e: Ease = E()): Key => ({f, v, ease: structuredClone(e)});
@@ -26,7 +26,7 @@ export const chainEnd = (p: Project) => {
 };
 
 /** Ubah nilai di frame f: kalau properti punya keyframe, ◆ di frame itu dibuat/diubah; kalau tidak, nilai dasarnya. */
-export const setValue = (l: Layer, prop: Prop, v: number, f: number) => {
+export const setValue = (l: Layer, prop: AnyProp, v: number, f: number) => {
 	const k = l.keys[prop];
 	if (k?.length) {
 		const at = k.find((kk) => kk.f === f);
@@ -108,8 +108,8 @@ function splitKeys(k: Key[], f: number, v: number) {
 	return {left: [...before, key(f, v, ez)], right: [key(f, v, ez), ...after], hasAfter: after.length > 0};
 }
 /** Nilai Null dibuat relatif dari titik potong: bagian setelahnya mulai dari posisi diam (0, skala 100). */
-const relKeys = (prop: Prop, v: number, ks: Key[]) => ks.map((kk) => ({...kk, v: prop === 'scale' ? (v ? (kk.v / v) * 100 : 100) : kk.v - v}));
-const propsOf = (l: Layer) => Object.keys(l.keys) as Prop[];
+const relKeys = (prop: AnyProp, v: number, ks: Key[]) => ks.map((kk) => ({...kk, v: prop === 'scale' ? (v ? (kk.v / v) * 100 : 100) : kk.v - v}));
+const propsOf = (l: Layer) => Object.keys(l.keys) as AnyProp[];
 
 export type CutMode = 'belah' | 'kiri' | 'kanan';
 /** Bisa dipotong di frame ini? (playhead harus di dalam batang) */
@@ -177,7 +177,7 @@ export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: n
 	const [a0, b0] = spanOf(orig);
 	if (mode === 'geser') {
 		const dd = Math.max(-a0, Math.min(DUR - 1 - b0, d));
-		for (const [prop, ks] of Object.entries(orig.keys)) l.keys[prop as Prop] = ks!.map((kk) => ({...structuredClone(kk), f: kk.f + dd}));
+		for (const [prop, ks] of Object.entries(orig.keys)) l.keys[prop as AnyProp] = ks!.map((kk) => ({...structuredClone(kk), f: kk.f + dd}));
 		l.start = orig.start + dd;
 		l.end = orig.end + dd;
 		return;
@@ -188,7 +188,7 @@ export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: n
 		const nb = mode === 'r' ? Math.min(DUR - 1, Math.max(a0 + minLen, b0 + d)) : b0;
 		for (const [prop, ks] of Object.entries(orig.keys)) {
 			let prev = -1;
-			l.keys[prop as Prop] = ks!.map((kk) => {
+			l.keys[prop as AnyProp] = ks!.map((kk) => {
 				let f = Math.round(na + ((kk.f - a0) * (nb - na)) / (b0 - a0));
 				if (f <= prev) f = prev + 1;
 				prev = f;
@@ -204,7 +204,7 @@ export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: n
 }
 
 /** Tombol ◆: pasang keyframe di frame ini, atau lepas kalau sudah ada (nilai terakhir jadi nilai dasar). */
-export function toggleKey(l: Layer, prop: Prop, f: number) {
+export function toggleKey(l: Layer, prop: AnyProp, f: number) {
 	const k = (l.keys[prop] ||= []);
 	const i = k.findIndex((kk) => kk.f === f);
 	if (i >= 0) {

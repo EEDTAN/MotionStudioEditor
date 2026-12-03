@@ -1,9 +1,10 @@
 import {useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
 import {setValue, toggleKey} from '../model/ops';
-import {BLENDS, FX, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
+import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
+import {FxPanel} from './FxPanel';
 import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
@@ -64,7 +65,6 @@ let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 export function RightPanel({slug, project, selId, frame, update, onDelete, seg, setSeg, toast}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
-	const [fxPicker, setFxPicker] = useState(false);
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
 	const dot = useRef<HTMLDivElement>(null);
 	const l = project.layers.find((x) => x.id === selId);
@@ -258,32 +258,7 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 		);
 	} else if (open === 'fx') {
 		title = PANELS[3][2];
-		const cats = [...new Set(Object.values(FX).map((f) => f.cat))];
-		body = (
-			<div>
-				{l.effects.length ? l.effects.map((x, i) => (
-					<div className="fx" key={i}>
-						<div className="top">
-							<input type="checkbox" checked={x.on} aria-label={'Aktifkan ' + FX[x.type].name} onChange={(e) => edit((y) => { y.effects[i].on = e.target.checked; })} />
-							<b>{FX[x.type].name}</b>
-							<button aria-label="Hapus efek" title="Hapus efek" onClick={() => edit((y) => { y.effects.splice(i, 1); })}>✕</button>
-						</div>
-						<div className="rowp" style={{marginBottom: 0}}><label>Nilai ({FX[x.type].unit})</label><NumField label={'Nilai ' + FX[x.type].name} value={x.val} onCommit={(v) => edit((y) => { y.effects[i].val = v; })} /></div>
-					</div>
-				)) : <p className="note" style={{marginTop: 0}}>Layer ini belum punya efek. Efek bertumpuk dari atas ke bawah.</p>}
-				<button style={{width: '100%', marginTop: 4}} aria-expanded={fxPicker} onClick={() => setFxPicker(!fxPicker)}>{fxPicker ? 'Tutup daftar efek' : '+ Tambah Efek'}</button>
-				{fxPicker && (
-					<div className="fxpick">
-						{cats.map((c) => [
-							<div key={c} className="cat">{c}</div>,
-							...Object.entries(FX).filter(([, f]) => f.cat === c).map(([k, f]) => (
-								<button key={k} onClick={() => { edit((y) => { y.effects.push({type: k, val: f.def, on: true}); }); setFxPicker(false); }}>{f.name}</button>
-							)),
-						])}
-					</div>
-				)}
-			</div>
-		);
+		body = <FxPanel l={l} frame={frame} lock={lock} edit={edit} setSeg={setSeg} toast={toast} />;
 	} else if (open === 'blend') {
 		title = PANELS[4][2];
 		body = (
@@ -308,11 +283,12 @@ export function RightPanel({slug, project, selId, frame, update, onDelete, seg, 
 				{list.map(([k, ic, name]) => (
 					<button key={k} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
 				))}
-				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Flip 3D, efek, warna dan opasitas diatur di layer isinya.</p>}
+				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Flip, efek, warna dan opasitas diatur di layer isinya.</p>}
 			</div>
 		);
 
-	const back = () => { if (ease) { setSeg(null); setPanel('move'); } else { setPanel(null); setFxPicker(false); } };
+	// dari kurva kembali ke panel asalnya: pengaturan efek → Efek, lainnya → Pindah
+	const back = () => { if (ease) { setPanel(seg!.p.includes('.') ? 'fx' : 'move'); setSeg(null); } else setPanel(null); };
 	return (
 		<aside className="right" aria-label="Pengaturan layer">
 			<div className="lhead">
