@@ -2,8 +2,7 @@ import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
 import {setValue, toggleKey, type KSel} from '../model/ops';
 import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop, type AnyProp} from '../model/project';
-import {NumField, type Seg} from './CurvePanel';
-import {KeyPanel} from './KeyPanel';
+import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
 import {IsiAdegan} from './IsiAdegan';
@@ -126,18 +125,10 @@ export const RightPanel = memo(RightPanelBody, (a, b) => (Object.keys(a) as (key
 function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, setKSel, toast, seek}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
-	const [kurvaBuka, setKurvaBuka] = useState(false); // kurva ◆ terpilih: terbuka kalau dibuka lewat tombol kurva
+	const [kurva, setKurva] = useState(false); // layar kurva untuk ◆ terpilih (tombol ikon kurva)
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
 	const dot = useRef<HTMLDivElement>(null);
 	const l = project.layers.find((x) => x.id === selId);
-	// ◆ dipilih di timeline: buka panel (dan alat) tempat pengaturannya berada
-	const kp = kSel?.id === selId && kSel.keys.length ? kSel.keys[0].p : null;
-	useEffect(() => {
-		if (!kp) return;
-		const pn = panelOf(kp);
-		setPanel(pn);
-		if (pn === 'move') { const t = (Object.keys(TOOLS) as ToolKey[]).find((k) => TOOLS[k].props.includes(kp as Prop)); if (t) { lastTool = t; setToolState(t); } }
-	}, [kp]);
 	if (!l)
 		return (
 			<aside className="right" aria-label="Pengaturan layer">
@@ -147,13 +138,24 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	const id = l.id, lock = l.locked;
 	const edit = (m: (x: Layer) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === id)!), undoable);
 	// tombol kurva (alat / efek): pilih ◆ awal ruas itu, panel Keyframe menampilkan kurvanya
-	const setSeg = (s: Seg) => { setKurvaBuka(true); setKSel({id: s.id, keys: [{p: s.p, f: l.keys[s.p]![s.i].f}]}); };
+	// tombol kurva: kalau ◆ pengaturan itu sudah terpilih, kurvanya untuk semua ◆ terpilih; kalau belum, pilih ◆ awal ruas di playhead
+	const setSeg = (s: Seg) => {
+		if (!(kSel?.id === l.id && kSel.keys.some((r) => r.p === s.p))) setKSel({id: s.id, keys: [{p: s.p, f: l.keys[s.p]![s.i].f}]});
+		setKurva(true);
+	};
+	/** ruas ◆ (indeks ◆ awal) yang berisi playhead */
+	const segAt = (p: AnyProp) => {
+		const k = l.keys[p] ?? [];
+		const i = k.findIndex((kk, j) => k[j + 1] && frame >= kk.f && frame < k[j + 1].f);
+		return i < 0 ? (frame >= k[k.length - 1].f ? k.length - 2 : 0) : i;
+	};
 	const live = (m: (x: Layer) => void) => { edit(m, armed.current); armed.current = false; };
 	const arm = () => { armed.current = true; };
 	const setTool = (t: ToolKey) => { lastTool = t; setToolState(t); };
 	const parents = project.layers.filter((p) => (isNull(p) || p.type === 'grup') && p.id !== l.id && !descendants(project, l.id).includes(p.id));
 	const list = isNull(l) ? [PANELS[0]] : l.type === 'efek' ? [PANELS[3]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
 	const ease = kSel?.id === l.id && kSel.keys.length > 0;
+	if (kurva && !ease) setKurva(false);
 	// ◆ terpilih: hanya pengaturan ◆ itu yang bisa diubah, lainnya abu-abu
 	const aktif = ease ? new Set<string>(kSel!.keys.map((r) => r.p)) : null;
 	const abu = (p: AnyProp) => !!aktif && !aktif.has(p);
@@ -170,6 +172,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 					<button className={'kf' + (on ? ' on' : k.length ? ' has' : '')} title="Tambah/hapus keyframe di frame ini" aria-label={'Keyframe ' + PROPS[p][0]} aria-pressed={on} disabled={lock}
 						onClick={() => edit((x) => toggleKey(x, p, frame))}>{on || k.length ? '◆' : '◇'}</button>
 					{PROPS[p][0]}
+					{k.length > 1 && <button className="kf kc" title="Kurva gerak" aria-label={'Kurva ' + PROPS[p][0]} onClick={() => setSeg({id, p, i: segAt(p)})}><Icon name="curve" /></button>}
 				</div>
 			</div>
 		);
@@ -186,7 +189,14 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	);
 
 	let body: React.ReactNode, title = '';
-	if (l.type === 'audio') {
+	if (kurva && ease) {
+		// satu kurva untuk semua ◆ terpilih (◆ terakhir tidak punya kurva)
+		title = 'Kurva Gerak';
+		const segs = kSel!.keys.map((r) => ({p: r.p, i: l.keys[r.p]?.findIndex((k) => k.f === r.f) ?? -1})).filter((r) => r.i >= 0 && r.i < l.keys[r.p]!.length - 1);
+		body = segs.length
+			? <CurvePanel l={l} seg={{id: l.id, ...segs[0]}} semua={segs.slice(1)} frame={frame} update={update} toast={toast} setSeg={(s) => setKSel({id: l.id, keys: [{p: s.p, f: l.keys[s.p]![s.i].f}]})} />
+			: <p className="note">◆ ini ◆ terakhir, jadi tidak punya kurva. Pilih ◆ sebelumnya.</p>;
+	} else if (l.type === 'audio') {
 		title = 'Audio';
 		body = sound;
 	} else if (open === 'audio') {
@@ -370,7 +380,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		);
 
 	// dari kurva kembali ke panel asalnya: pengaturan efek → Efek, lainnya → Pindah
-	const back = () => setPanel(null);
+	const back = () => (kurva ? setKurva(false) : setPanel(null));
 	return (
 		<aside className="right" aria-label="Pengaturan layer">
 			<div className="lhead">
@@ -397,9 +407,6 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				</div>
 			)}
 			<div className="pbody">
-				{/* ◆ terpilih: kotak kecil di atas, pengaturan layer tetap tampil semua di bawahnya */}
-				{ease && <KeyPanel l={l} refs={kSel!.keys} setRefs={(keys) => setKSel(keys.length ? {id: l.id, keys} : null)} kurvaBuka={kurvaBuka} setKurvaBuka={setKurvaBuka}
-					frame={frame} dur={project.duration} update={update} toast={toast} />}
 				{body}
 			</div>
 		</aside>

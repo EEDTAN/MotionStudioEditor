@@ -335,10 +335,10 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .savedpop span { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes savedpop { 0% { opacity: 0; transform: translateY(4px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .savedpop { animation: none; } }
-/* ◆ terpilih: kotak di atas pengaturan layer */
-.kbox { border: 1px solid #ffd44d55; border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; background: #ffd44d0d; }
-.kkurva > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
-.kkurva[open] > summary { margin-bottom: 8px; }
 /* ◆ terpilih: pengaturan lain abu-abu, tidak bisa diubah */
 .abu { opacity: 0.35; filter: grayscale(1); }
 .plist button:disabled, .tool:disabled { opacity: 0.35; filter: grayscale(1); cursor: not-allowed; }
+/* tombol ikon kurva di samping ◆ */
+.kf.kc { color: var(--acc); opacity: 0.8; }
+.kf.kc:hover { opacity: 1; }
+.kf.kc svg { width: 14px; height: 14px; }
