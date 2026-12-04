@@ -374,7 +374,12 @@ export function App() {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			const t = e.target as HTMLElement;
-			if (e.key === 'Escape') { setMenu(null); setSheet(false); setKSel(null); setCtx(null); return; }
+			// Esc: tutup menu / lepas ◆ terpilih dulu; Esc berikutnya baru melepas layer (baris ◆-nya ikut tertutup)
+			if (e.key === 'Escape') {
+				if (menu || sheet || kSel || ctx) { setMenu(null); setSheet(false); setKSel(null); setCtx(null); }
+				else if (!t.closest('input, textarea, select')) setSelId(null);
+				return;
+			}
 			if ((t as HTMLInputElement).type === 'range' && e.key.startsWith('Arrow')) return;
 			if (t.closest('input:not([type=range]), textarea, select')) return;
 			const k = e.key.toLowerCase();

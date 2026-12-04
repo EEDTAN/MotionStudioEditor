@@ -50,7 +50,7 @@ Satu Null untuk satu gerakan kamera, berantai satu setelah yang lain. Geser Null
 
 Tombol di bawah preview dibagi tiga kelompok: **Potong**, **Keyframe**, dan layer (duplikat, layar penuh). Tambah keyframe (K), hapus keyframe di playhead (Shift+K), salin semua keyframe sebuah layer lalu tempel ke layer lain. Klik kanan sebuah ◆ di timeline untuk menghapus ◆ itu saja. Klik kanan sebuah layer (namanya atau batangnya) untuk **Salin keyframe** dan **Tempel keyframe**: semua ◆ layer itu disalin lengkap dengan kurvanya, lalu bisa ditempel ke layer lain mulai dari playhead. Arahkan mouse ke tombol untuk melihat nama lengkapnya.
 
-Klik sebuah ◆ di timeline untuk memilihnya, dan playhead loncat ke sana. Panel kanan tetap menampilkan menunya (Pindah & Transformasi, Warna & Isi, dan lainnya; untuk Null: Gerakan Kamera), tetapi menu yang tidak berisi pengaturan itu jadi abu-abu. Di dalam menu hanya pengaturan ◆ itu yang bisa diubah, dan kotak nilainya langsung mengubah ◆ tersebut. Setiap pengaturan yang punya ◆ diberi ikon kurva kecil di samping ◆-nya untuk membuka kurva gerak. Kalau banyak ◆ dipilih, kurvanya dipasang ke semuanya. Shift+klik untuk menambah ◆ lain, klik nama baris seperti "◆ Y" untuk memilih semua ◆ di baris itu, dan **Pilih semua ◆** (Ctrl+A) untuk memilih semua ◆ layer itu. Seret salah satu ◆ terpilih untuk menggeser semuanya, dan tekan Delete untuk menghapusnya. Esc melepas pilihan.
+Klik sebuah ◆ di timeline untuk memilihnya, dan playhead loncat ke sana. Panel kanan tetap menampilkan menunya (Pindah & Transformasi, Warna & Isi, dan lainnya; untuk Null: Gerakan Kamera), tetapi menu yang tidak berisi pengaturan itu jadi abu-abu. Di dalam menu hanya pengaturan ◆ itu yang bisa diubah, dan kotak nilainya langsung mengubah ◆ tersebut. Setiap pengaturan yang punya ◆ diberi ikon kurva kecil di samping ◆-nya untuk membuka kurva gerak. Kalau banyak ◆ dipilih, kurvanya dipasang ke semuanya. Shift+klik untuk menambah ◆ lain, klik nama baris seperti "◆ Y" untuk memilih semua ◆ di baris itu, dan **Pilih semua ◆** (Ctrl+A) untuk memilih semua ◆ layer itu. Seret salah satu ◆ terpilih untuk menggeser semuanya, dan tekan Delete untuk menghapusnya. Area klik setiap ◆ sedikit lebih besar dari gambarnya. Klik yang meleset (kena bagian kosong baris ◆ atau timeline) hanya melepas ◆ yang terpilih, sedangkan layernya tetap terpilih dan baris ◆-nya tetap terbuka. Esc melepas pilihan ◆, dan Esc sekali lagi melepas pilihan layer sekaligus menutup baris ◆-nya.
 
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Kelompok tombol Potong, Keyframe, dan layer di atas timeline" width="88%"></p>
 
@@ -227,7 +227,7 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 | Klik ◆ / Shift+klik ◆ | Pilih ◆ / tambahkan ke pilihan |
 | Ctrl+A | Pilih semua ◆ layer |
 | Delete (ada ◆ terpilih) | Hapus ◆ terpilih |
-| Esc | Lepas pilihan ◆ |
+| Esc | Lepas pilihan ◆; tekan lagi untuk melepas pilihan layer |
 | Ctrl+D | Duplikat layer |
 | Delete | Hapus layer |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |

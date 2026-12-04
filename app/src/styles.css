@@ -200,6 +200,8 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .seg.on::before { background: var(--acc); height: 3px; }
 .dia { position: absolute; top: 6px; width: 12px; height: 12px; margin-left: -6px; background: #fff; transform: rotate(45deg); cursor: grab; border: 1px solid #111; z-index: 2; }
 .dia.at { background: var(--acc); }
+/* area klik ◆ lebih besar dari gambarnya (±24 px), supaya klik yang sedikit meleset tetap kena */
+.dia::before { content: ''; position: absolute; inset: -6px; }
 .dia.sel { background: #ffd44d; box-shadow: 0 0 0 3px rgba(255, 212, 77, 0.45); z-index: 3; }
 /* ◆ di luar batang layernya: tetap berlaku, tampil redup */
 .dia.luar:not(.sel) { opacity: 0.45; }

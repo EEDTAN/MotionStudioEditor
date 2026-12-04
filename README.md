@@ -52,7 +52,7 @@ A Null's bar has its own start and end, like any other layer. Its ◆ can sit or
 
 The buttons under the preview sit in three groups: **Potong** (cut), **Keyframe** and layer tools. Add a keyframe (K), delete the keyframes at the playhead (Shift+K), copy all of a layer's keyframes and paste them onto another layer. Right-click a single ◆ in the timeline to delete just that one. Right-click a layer (its name or its bar) for **Salin keyframe** and **Tempel keyframe**: copy all of its ◆ with their curves, then paste them onto another layer from the playhead. Hover a button to see its full name.
 
-Click a ◆ in the timeline to select it. The playhead jumps there. The right panel keeps its usual menu (Pindah & Transformasi, Warna & Isi, ...; for a Null: Gerakan Kamera), but menus that don't hold that setting turn grey. Inside the menu only the selected setting can be changed, and its value box edits that ◆. Every keyframed setting has a small curve icon next to its ◆ that opens the motion curve. With several ◆ selected the curve goes to all of them. Shift+click adds more ◆, clicking a row name such as "◆ Y" selects that whole row, and **Pilih semua ◆** (Ctrl+A) selects every ◆ of the layer. Drag any selected ◆ to move them all, and press Delete to remove them. Esc clears the selection.
+Click a ◆ in the timeline to select it. The playhead jumps there. The right panel keeps its usual menu (Pindah & Transformasi, Warna & Isi, ...; for a Null: Gerakan Kamera), but menus that don't hold that setting turn grey. Inside the menu only the selected setting can be changed, and its value box edits that ◆. Every keyframed setting has a small curve icon next to its ◆ that opens the motion curve. With several ◆ selected the curve goes to all of them. Shift+click adds more ◆, clicking a row name such as "◆ Y" selects that whole row, and **Pilih semua ◆** (Ctrl+A) selects every ◆ of the layer. Drag any selected ◆ to move them all, and press Delete to remove them. Each ◆ has a click area a bit larger than it looks, and a click that misses (an empty spot in a ◆ row or the timeline) only clears the ◆ selection: the layer stays selected and its ◆ rows stay open. Esc clears the ◆ selection; a second Esc deselects the layer and closes its rows.
 
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Cut, Keyframe and Layer button groups above the timeline" width="88%"></p>
 
@@ -156,7 +156,7 @@ On the first export Remotion downloads a browser for rendering (about 100 MB) in
 | Click ◆ / Shift+click ◆ | Select a keyframe / add it to the selection |
 | Ctrl+A | Select all keyframes of the layer |
 | Delete (with ◆ selected) | Delete the selected keyframes |
-| Esc | Clear the keyframe selection |
+| Esc | Clear the keyframe selection; press again to deselect the layer |
 | Ctrl+D | Duplicate layer |
 | Delete | Delete layer |
 | Ctrl+Z / Ctrl+Y | Undo / redo |

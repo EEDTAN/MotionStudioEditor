@@ -334,7 +334,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 			)}
 			<div className="area" ref={areaRef} onScroll={(e) => { const t = e.currentTarget; setView({top: t.scrollTop, h: t.clientHeight}); }}>
 				<div className="lc">{left}</div>
-				<div className={'tv' + (grabbing ? ' grabbing' : '')} ref={tvRef} onPointerDown={(e) => startScrub(e, () => select(null))}>
+				<div className={'tv' + (grabbing ? ' grabbing' : '')} ref={tvRef} onPointerDown={(e) => startScrub(e, () => setKSel(null))}>
 					<div className="tin" style={{width: fx(DUR), transform: `translateX(${c - fx(frame)}px)`}}>
 						{rows}
 						{!list.length && <div className="tlempty">Belum ada layer.</div>}
