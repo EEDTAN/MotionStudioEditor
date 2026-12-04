@@ -124,6 +124,7 @@ export const RightPanel = memo(RightPanelBody, (a, b) => (Object.keys(a) as (key
 function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, setKSel, toast, seek}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
+	const [kurvaBuka, setKurvaBuka] = useState(false); // kurva ◆ terpilih: terbuka kalau dibuka lewat tombol kurva
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
 	const dot = useRef<HTMLDivElement>(null);
 	const l = project.layers.find((x) => x.id === selId);
@@ -136,14 +137,14 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	const id = l.id, lock = l.locked;
 	const edit = (m: (x: Layer) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === id)!), undoable);
 	// tombol kurva (alat / efek): pilih ◆ awal ruas itu, panel Keyframe menampilkan kurvanya
-	const setSeg = (s: Seg) => setKSel({id: s.id, keys: [{p: s.p, f: l.keys[s.p]![s.i].f}]});
+	const setSeg = (s: Seg) => { setKurvaBuka(true); setKSel({id: s.id, keys: [{p: s.p, f: l.keys[s.p]![s.i].f}]}); };
 	const live = (m: (x: Layer) => void) => { edit(m, armed.current); armed.current = false; };
 	const arm = () => { armed.current = true; };
 	const setTool = (t: ToolKey) => { lastTool = t; setToolState(t); };
 	const parents = project.layers.filter((p) => (isNull(p) || p.type === 'grup') && p.id !== l.id && !descendants(project, l.id).includes(p.id));
 	const list = isNull(l) ? [PANELS[0]] : l.type === 'efek' ? [PANELS[3]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
 	const ease = kSel?.id === l.id && kSel.keys.length > 0;
-	const open = ease ? null : panel && list.some(([k]) => k === panel) ? panel : null;
+	const open = panel && list.some(([k]) => k === panel) ? panel : null;
 
 	/** kotak nilai + tombol ◆ untuk satu properti */
 	const valBox = (p: Prop) => {
@@ -172,10 +173,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	);
 
 	let body: React.ReactNode, title = '';
-	if (ease) {
-		title = 'Keyframe';
-		body = <KeyPanel l={l} refs={kSel!.keys} setRefs={(keys) => setKSel(keys.length ? {id: l.id, keys} : null)} frame={frame} dur={project.duration} update={update} toast={toast} />;
-	} else if (l.type === 'audio') {
+	if (l.type === 'audio') {
 		title = 'Audio';
 		body = sound;
 	} else if (open === 'audio') {
@@ -359,7 +357,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		);
 
 	// dari kurva kembali ke panel asalnya: pengaturan efek → Efek, lainnya → Pindah
-	const back = () => { if (ease) { setPanel(kSel!.keys[0].p.includes('.') ? 'fx' : 'move'); setKSel(null); } else setPanel(null); };
+	const back = () => setPanel(null);
 	return (
 		<aside className="right" aria-label="Pengaturan layer">
 			<div className="lhead">
@@ -385,7 +383,12 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 					{title}
 				</div>
 			)}
-			<div className="pbody">{body}</div>
+			<div className="pbody">
+				{/* ◆ terpilih: kotak kecil di atas, pengaturan layer tetap tampil semua di bawahnya */}
+				{ease && <KeyPanel l={l} refs={kSel!.keys} setRefs={(keys) => setKSel(keys.length ? {id: l.id, keys} : null)} kurvaBuka={kurvaBuka} setKurvaBuka={setKurvaBuka}
+					frame={frame} dur={project.duration} update={update} toast={toast} />}
+				{body}
+			</div>
 		</aside>
 	);
 }
