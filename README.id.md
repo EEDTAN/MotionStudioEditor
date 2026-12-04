@@ -50,6 +50,8 @@ Satu Null untuk satu gerakan kamera, berantai satu setelah yang lain. Geser Null
 
 Tombol di bawah preview dibagi tiga kelompok: **Potong**, **Keyframe**, dan layer (duplikat, layar penuh). Tambah keyframe (K), hapus keyframe di playhead (Shift+K), salin semua keyframe sebuah layer lalu tempel ke layer lain. Klik kanan sebuah ◆ di timeline untuk menghapus ◆ itu saja. Arahkan mouse ke tombol untuk melihat nama lengkapnya.
 
+Baris ◆ layer terpilih dikelompokkan per jenis, sama seperti alat di panel Pindah: **Posisi** (X, Y, Z), **Rotasi** (Rotasi, 3D X, 3D Y), **Skala**, **Miring**, **Opasitas**, **Mask**, **Ukuran**, dan satu baris untuk tiap efek. Tiap pengaturan tetap punya ◆ sendiri dengan warnanya sendiri (X merah, Y hijau, Z biru, Rotasi kuning). Keterangan warna ada di bawah timeline. Klik salah satunya untuk memunculkan ◆ pengaturan itu ke depan dan memudarkan yang lain, berguna kalau beberapa ◆ ada di frame yang sama. Klik lagi untuk kembali normal. Shift+klik untuk memilih semua ◆ pengaturan itu.
+
 Klik sebuah ◆ di timeline untuk memilihnya. Kotak **Keyframe** muncul di atas panel kanan, di atas pengaturan layer yang biasa (Pindah & Transformasi, Warna & Isi, dan lainnya). Di kotak itu frame, nilai, dan kurvanya ke ◆ berikutnya bisa diubah. Shift+klik untuk menambah ◆ lain, klik nama baris seperti "◆ Y" untuk memilih semua ◆ di baris itu, dan **Pilih semua ◆** (Ctrl+A) untuk memilih semua ◆ layer itu. Kalau banyak ◆ dipilih, semuanya bisa diseret bersama, digeser sekian frame, ditambah nilai yang sama, diberi satu kurva, atau dihapus dengan Delete.
 
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Kelompok tombol Potong, Keyframe, dan layer di atas timeline" width="88%"></p>

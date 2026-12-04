@@ -50,6 +50,8 @@ One Null per camera move, chained one after another. Move a Null and the whole s
 
 The buttons under the preview sit in three groups: **Potong** (cut), **Keyframe** and layer tools. Add a keyframe (K), delete the keyframes at the playhead (Shift+K), copy all of a layer's keyframes and paste them onto another layer. Right-click a single ◆ in the timeline to delete just that one. Hover a button to see its full name.
 
+The selected layer's ◆ rows are grouped by kind, like the tools in the Move panel: **Posisi** (X, Y, Z), **Rotasi** (rotation, 3D X, 3D Y), **Skala**, **Miring**, **Opasitas**, **Mask**, **Ukuran**, and one row per effect. Every setting keeps its own ◆ in its own color (X red, Y green, Z blue, rotation yellow). The color key under the timeline names each color. Click an entry to bring that setting's ◆ to the front and fade the rest, which helps when ◆ sit on the same frame. Click it again to go back. Shift+click an entry selects all of its ◆.
+
 Click a ◆ in the timeline to select it: a **Keyframe** box appears at the top of the right panel, above the layer's usual settings, where you edit its frame, its value and its curve to the next ◆. Shift+click adds more ◆, clicking a row name such as "◆ Y" selects that whole row, and **Pilih semua ◆** (Ctrl+A) selects every ◆ of the layer. With several ◆ selected you can drag them together, shift them by a number of frames, add the same amount to their values, give them all one curve, or delete them with Delete.
 
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Cut, Keyframe and Layer button groups above the timeline" width="88%"></p>

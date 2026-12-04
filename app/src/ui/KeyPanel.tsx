@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {keyRange, moveKeys, removeKeyRefs, type KeyRef} from '../model/ops';
 import {propLabel, type AnyProp, type Layer, type Project} from '../model/project';
 import {CurvePanel, NumField} from './CurvePanel';
+import {warnaOf} from './Timeline';
 
 type Props = {
 	l: Layer; refs: KeyRef[]; setRefs: (r: KeyRef[]) => void; kurvaBuka: boolean; setKurvaBuka: (b: boolean) => void; frame: number; dur: number;
@@ -42,7 +43,7 @@ export function KeyPanel({l, refs, setRefs, kurvaBuka, setKurvaBuka, frame, dur,
 		const r = ada[0], k = l.keys[r.p]![r.i];
 		return (
 			<div className="kbox">
-				<div style={{marginBottom: 10}}><b>◆ {propLabel(l, r.p)}</b> · ke-{r.i + 1} dari {l.keys[r.p]!.length}</div>
+				<div style={{marginBottom: 10}}><b><span style={{color: warnaOf(l, r.p)}}>◆</span> {propLabel(l, r.p)}</b> · ke-{r.i + 1} dari {l.keys[r.p]!.length}</div>
 				<div className="rowp"><label>Frame</label><NumField label="Frame keyframe" value={k.f} disabled={lock} onCommit={(v) => geser(v - k.f)} /></div>
 				<div className="rowp"><label>Nilai</label><NumField label="Nilai keyframe" value={k.v} disabled={lock} onCommit={(v) => edit((x) => { x.keys[r.p]![r.i].v = v; })} /></div>
 				<button style={{width: '100%', margin: '6px 0 10px'}} disabled={lock} onClick={hapus}>Hapus ◆ ini</button>

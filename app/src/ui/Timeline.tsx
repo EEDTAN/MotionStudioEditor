@@ -46,6 +46,22 @@ const useWidth = <T extends HTMLElement>() => {
 	return [ref, w] as const;
 };
 
+/** Baris ◆ per jenis pengaturan (seperti alat di panel Pindah): satu baris, tiap pengaturan tetap punya ◆ sendiri. */
+const JENIS: [string, string[]][] = [['Posisi', ['x', 'y', 'z']], ['Rotasi', ['rot', 'rx', 'ry']], ['Skala', ['scale']], ['Miring', ['skx', 'sky']], ['Opasitas', ['op']], ['Mask', ['mx', 'my', 'mw', 'mh']], ['Ukuran', ['w', 'h']]];
+/** Warna ◆: sumbu sama di semua baris (X merah, Y hijau, Z biru); pengaturan efek bergiliran. */
+const WARNA: Record<string, string> = {x: '#ff5f5f', y: '#4ade80', z: '#4da3ff', rot: '#ffd44d', rx: '#ff5f5f', ry: '#4ade80', scale: '#b48cff', skx: '#ff5f5f', sky: '#4ade80', op: '#f2f3f8', mx: '#ff5f5f', my: '#4ade80', mw: '#4da3ff', mh: '#ff9f43', w: '#ff5f5f', h: '#4ade80'};
+const WARNA_FX = ['#ff9f43', '#4dd0e1', '#f472b6', '#a3e635', '#c084fc', '#ffd44d'];
+const jenisOf = (l: Layer): {nama: string; props: AnyProp[]}[] => {
+	const ada = keyedProps(l), out = JENIS.map(([nama, ps]) => ({nama, props: ada.filter((p) => ps.includes(p))})).filter((j) => j.props.length);
+	for (const p of ada.filter((q) => q.includes('.'))) {
+		const id = p.split('.')[0], j = out.find((x) => x.props[0].startsWith(id + '.'));
+		if (j) j.props.push(p);
+		else out.push({nama: propLabel(l, p).split(' · ')[0], props: [p]});
+	}
+	return out;
+};
+export const warnaOf = (l: Layer, p: AnyProp) => WARNA[p] ?? WARNA_FX[jenisOf(l).find((j) => j.props.includes(p))!.props.indexOf(p) % WARNA_FX.length];
+
 /** Timeline seperti Alight Motion: playhead tetap di tengah, timeline yang digeser (seret ke kiri = maju). */
 export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, kSel, setKSel, onGrab}: Props) {
 	const ppf = ppfState || 4;
@@ -55,6 +71,8 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	const areaRef = useRef<HTMLDivElement>(null);
 	const [scrollbar, setScrollbar] = useState(0);
 	const [grabbing, setGrabbing] = useState(false);
+	const [fokus, setFokus] = useState<AnyProp | null>(null);
+	useEffect(() => setFokus(null), [selId]); // keterangan warna yang diklik: ◆ pengaturan itu di depan, lainnya pudar
 	const fx = (f: number) => f * ppf;
 	// folder: grup tertutup di awal, Null terbuka; klik dua kali grup = masuk ke dalamnya (root)
 	const [fold, setFold] = useState<Record<string, boolean>>({});
@@ -209,16 +227,16 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	const atF = selL && allKeyFrames(selL).includes(frame) ? frame : -1;
 	const {left, rows, list, path} = useMemo(() => {
 	// daftar baris (layer + baris ◆ layer terpilih), lalu hanya yang terlihat di layar yang digambar
-	type Row = {l: Layer; d: number; p?: AnyProp};
+	type Row = {l: Layer; d: number; j?: {nama: string; props: AnyProp[]}};
 	const all: Row[] = [];
 	const walk = (pid: string | null, d: number) => childrenCached(project, pid).forEach((l) => {
 		all.push({l, d});
-		if (l.id === selId) for (const p of keyedProps(l)) all.push({l, d, p});
+		if (l.id === selId) for (const j of jenisOf(l)) all.push({l, d, j});
 		if (isOpen(l)) walk(l.id, d + 1);
 	});
 	walk(root, 0);
 	const list = all;
-	const H = (r: Row) => (r.p ? 24 : 34);
+	const H = (r: Row) => (r.j ? 24 : 34);
 	let y = 0, i0 = 0, padTop = 0;
 	while (i0 < all.length && y + H(all[i0]) < view.top - 200) { y += H(all[i0]); i0++; }
 	padTop = y;
@@ -228,22 +246,29 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	const left: React.ReactNode[] = [<div key="pt" style={{height: padTop}} />], rows: React.ReactNode[] = [<div key="pt" style={{height: padTop}} />];
 	const path: Layer[] = [];
 	for (let r = byId(root); r; r = byId(r.parent)) path.unshift(r);
-	for (const {l, d, p: sp} of all.slice(i0, i1)) {
-		if (sp) {
-			const p = sp, k = l.keys[p]!, nm = propLabel(l, p);
-			left.push(<div key={l.id + p} className="lsub" title={nm + ' · klik = pilih semua ◆ di baris ini (Shift = tambahkan)'} role="button" style={{cursor: 'pointer'}}
-				onClick={(e) => setKSel({id: l.id, keys: [...(e.shiftKey && kSel?.id === l.id ? kSel.keys.filter((r) => r.p !== p) : []), ...allKeyRefs(l, p)]})}>◆ {nm}</div>);
+	for (const {l, d, j} of all.slice(i0, i1)) {
+		if (j) {
+			const id = l.id + j.nama, semua = j.props.flatMap((p) => allKeyRefs(l, p));
+			left.push(<div key={id} className="lsub" title={j.props.map((p) => propLabel(l, p)).join(', ') + ' · klik = pilih semua ◆ di baris ini (Shift = tambahkan)'} role="button" style={{cursor: 'pointer'}}
+				onClick={(e) => setKSel({id: l.id, keys: [...(e.shiftKey && kSel?.id === l.id ? kSel.keys.filter((r) => !j.props.includes(r.p)) : []), ...semua]})}>◆ {j.nama}</div>);
 			rows.push(
-				<div key={l.id + p} className="srow">
-					{k.slice(0, -1).map((kk, i) => (
-						<div key={i} className={'seg' + (terpilih(l, p, kk.f) ? ' on' : '')} title="Atur kurva gerak (pilih ◆ awalnya)" style={{left: fx(kk.f), width: fx(k[i + 1].f) - fx(kk.f)}}
-							onPointerDown={(e) => startScrub(e, () => setKSel({id: l.id, keys: [{p, f: kk.f}]}))} />
-					))}
-					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
-							onPointerDown={(e) => diaDown(e, l, p, i)}
-							onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setKSel(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
-					))}
+				<div key={id} className="srow">
+					{j.props.flatMap((p, n) => {
+						const k = l.keys[p]!, nm = propLabel(l, p), c = warnaOf(l, p), redup = fokus !== null && fokus !== p;
+						// garis antar-◆ tiap pengaturan sedikit bergeser naik/turun supaya tidak saling menimpa
+						const st = {'--c': c, '--ty': 5 + (n - (j.props.length - 1) / 2) * 3 + 'px', opacity: redup ? 0.25 : 1, pointerEvents: redup ? 'none' : undefined, zIndex: fokus === p ? 4 : undefined} as React.CSSProperties;
+						return [
+							...k.slice(0, -1).map((kk, i) => (
+								<div key={p + 's' + i} className={'seg' + (terpilih(l, p, kk.f) ? ' on' : '')} title={nm + ' · atur kurva gerak (pilih ◆ awalnya)'} style={{...st, left: fx(kk.f), width: fx(k[i + 1].f) - fx(kk.f)}}
+									onPointerDown={(e) => startScrub(e, () => setKSel({id: l.id, keys: [{p, f: kk.f}]}))} />
+							)),
+							...k.map((kk, i) => (
+								<div key={p + 'd' + i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), seret = geser, klik kanan = hapus`} style={{...st, left: fx(kk.f)}}
+									onPointerDown={(e) => diaDown(e, l, p, i)}
+									onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setKSel(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
+							)),
+						];
+					})}
 				</div>,
 			);
 			continue;
@@ -295,7 +320,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	if (!list.length) left.push(<div key="e" className="tlempty">Kosong</div>);
 	return {left, rows, list, path};
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [project, selId, ppf, kSel, fold, root, view, atF]);
+	}, [project, selId, ppf, kSel, fold, root, view, atF, fokus]);
 
 	const sec = String(Math.floor(frame / FPS)).padStart(2, '0'), ff = String(frame % FPS).padStart(2, '0');
 	return (
@@ -336,6 +361,16 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 					<div className="ph" />
 				</div>
 			</div>
+			{selL && keyedProps(selL).length > 0 && (
+				<div className="kleg" role="group" aria-label="Keterangan warna keyframe">
+					{keyedProps(selL).map((p) => (
+						<button key={p} aria-pressed={fokus === p} title="Klik = munculkan ◆ ini ke depan (yang lain pudar), klik lagi = normal. Shift+klik = pilih semua ◆ ini"
+							onClick={(e) => { if (e.shiftKey) setKSel({id: selL.id, keys: allKeyRefs(selL, p)}); else setFokus(fokus === p ? null : p); }}>
+							<i style={{background: warnaOf(selL, p)}} />{propLabel(selL, p)}
+						</button>
+					))}
+				</div>
+			)}
 			{extra}
 		</section>
 	);
