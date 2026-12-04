@@ -70,6 +70,7 @@ export function App() {
 	const [exp, setExp] = useState<ExportJob | null>(null);
 	const skipSave = useRef(true); // perubahan yang datang dari file (buka / diubah dari luar) tidak perlu ditulis balik
 	const [menu, setMenu] = useState<string | null>(null);
+	const [ctx, setCtx] = useState<{x: number; y: number} | null>(null); // menu klik kanan layer
 	const [showAllNull, setShowAllNull] = useState(false);
 	const [toastMsg, setToastMsg] = useState('');
 	const toastTimer = useRef(0);
@@ -373,7 +374,7 @@ export function App() {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			const t = e.target as HTMLElement;
-			if (e.key === 'Escape') { setMenu(null); setSheet(false); setKSel(null); return; }
+			if (e.key === 'Escape') { setMenu(null); setSheet(false); setKSel(null); setCtx(null); return; }
 			if ((t as HTMLInputElement).type === 'range' && e.key.startsWith('Arrow')) return;
 			if (t.closest('input:not([type=range]), textarea, select')) return;
 			const k = e.key.toLowerCase();
@@ -397,6 +398,12 @@ export function App() {
 		window.addEventListener('keydown', onKey);
 		return () => window.removeEventListener('keydown', onKey);
 	});
+	useEffect(() => {
+		if (!ctx) return;
+		const tutup = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.ctxmenu')) setCtx(null); };
+		window.addEventListener('pointerdown', tutup);
+		return () => window.removeEventListener('pointerdown', tutup);
+	}, [ctx]);
 	useEffect(() => {
 		if (!sheet) return;
 		const close = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.addsheet, .fab')) setSheet(false); };
@@ -463,6 +470,7 @@ export function App() {
 				frame={frame}
 				seek={seek}
 				onGrab={setGrab}
+				onLayerMenu={(_, x, y) => setCtx({x, y})}
 				kSel={kSel}
 				setKSel={setKSel}
 				selId={selId}
@@ -483,6 +491,12 @@ export function App() {
 								))}
 							</div>
 						</div>
+						{ctx && (
+							<div className="dropdown open ctxmenu" role="menu" style={{position: 'fixed', left: Math.min(ctx.x, innerWidth - 260), top: Math.min(ctx.y, innerHeight - 96)}}>
+								<button role="menuitem" onClick={() => { setCtx(null); doCopyKeys(); }}>Salin keyframe <small>semua ◆ + kurva</small></button>
+								<button role="menuitem" disabled={!keyClip.current} onClick={() => { setCtx(null); doPasteKeys(); }}>Tempel keyframe <small>mulai playhead</small></button>
+							</div>
+						)}
 					</>
 				}
 				transport={[

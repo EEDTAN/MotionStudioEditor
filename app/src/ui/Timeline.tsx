@@ -10,6 +10,8 @@ const ppfOf = (v: number) => ZMIN * (ZMAX / ZMIN) ** (v / 100);
 type Props = {
 	/** timeline sedang diseret: panel kanan menunggu sampai dilepas */
 	onGrab?: (on: boolean) => void;
+	/** klik kanan layer: menu Salin / Tempel keyframe */
+	onLayerMenu?: (id: string, x: number, y: number) => void;
 	project: Project;
 	frame: number;
 	seek: (f: number) => void;
@@ -47,7 +49,7 @@ const useWidth = <T extends HTMLElement>() => {
 };
 
 /** Timeline seperti Alight Motion: playhead tetap di tengah, timeline yang digeser (seret ke kiri = maju). */
-export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, kSel, setKSel, onGrab}: Props) {
+export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, kSel, setKSel, onGrab, onLayerMenu}: Props) {
 	const ppf = ppfState || 4;
 	const DUR = project.duration, FPS = project.fps;
 	const [tvRef, tvW] = useWidth<HTMLDivElement>();
@@ -139,8 +141,11 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		);
 	};
 
+	const layerMenu = (e: React.MouseEvent, l: Layer) => { e.preventDefault(); select(l.id); onLayerMenu?.(l.id, e.clientX, e.clientY); };
+
 	/** Batang: belum terpilih = geser timeline (klik = pilih). Terpilih = seret untuk pindah waktu, ‹ › untuk trim, ≡ untuk urutan. */
 	const barDown = (e: React.PointerEvent, l: Layer) => {
+		if (e.button === 2) return e.stopPropagation(); // klik kanan = menu layer
 		const target = e.target as HTMLElement;
 		const trim = target.closest<HTMLElement>('[data-trim]'), grip = target.closest('.grip');
 		if (selId !== l.id && !grip) return startScrub(e, () => select(l.id));
@@ -254,7 +259,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		const toggle = (k: 'visible' | 'locked') => update((p) => { const x = p.layers.find((y) => y.id === l.id)!; x[k] = !x[k]; }, k === 'visible');
 		const kids = childrenCached(project, l.id).length, open = isOpen(l);
 		left.push(
-			<div key={l.id} className={'lrow' + (s ? ' sel' : '')} onDoubleClick={() => l.type === 'grup' && kids && setRoot(l.id)}>
+			<div key={l.id} className={'lrow' + (s ? ' sel' : '')} onContextMenu={(e) => layerMenu(e, l)} onDoubleClick={() => l.type === 'grup' && kids && setRoot(l.id)}>
 				{/* rantai Null panjang: indentasi makin rapat supaya nama layer tetap terbaca */}
 				<span className="ind" style={{width: Math.min(d, 3) * 10 + Math.max(0, d - 3) * 3}} />
 				{kids ? (
@@ -278,6 +283,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 					style={{left: fx(a), width: Math.max(12, fx(b) - fx(a)), background: TYPE[l.type].color}}
 					onKeyDown={(e) => { if (e.key === 'Enter') select(l.id); }}
 					onPointerDown={(e) => barDown(e, l)}
+					onContextMenu={(e) => layerMenu(e, l)}
 				>
 					<span className="nm">{l.name}</span>
 					{allKeyFrames(l).map((f) => <div key={f} className="dk" style={{left: fx(f) - fx(a)}} />)}

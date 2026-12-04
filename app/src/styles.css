@@ -342,3 +342,6 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .kf.kc { color: var(--acc); opacity: 0.8; }
 .kf.kc:hover { opacity: 1; }
 .kf.kc svg { width: 14px; height: 14px; }
+/* menu klik kanan layer */
+.ctxmenu { top: auto; z-index: 200; }
+.dropdown button:disabled { opacity: 0.4; cursor: not-allowed; background: none; }

@@ -48,7 +48,7 @@ One Null per camera move, chained one after another. Move a Null and the whole s
 
 ### Keyframe tools in one place
 
-The buttons under the preview sit in three groups: **Potong** (cut), **Keyframe** and layer tools. Add a keyframe (K), delete the keyframes at the playhead (Shift+K), copy all of a layer's keyframes and paste them onto another layer. Right-click a single ◆ in the timeline to delete just that one. Hover a button to see its full name.
+The buttons under the preview sit in three groups: **Potong** (cut), **Keyframe** and layer tools. Add a keyframe (K), delete the keyframes at the playhead (Shift+K), copy all of a layer's keyframes and paste them onto another layer. Right-click a single ◆ in the timeline to delete just that one. Right-click a layer (its name or its bar) for **Salin keyframe** and **Tempel keyframe**: copy all of its ◆ with their curves, then paste them onto another layer from the playhead. Hover a button to see its full name.
 
 Click a ◆ in the timeline to select it. The playhead jumps there. The right panel keeps its usual menu (Pindah & Transformasi, Warna & Isi, ...; for a Null: Gerakan Kamera), but menus that don't hold that setting turn grey. Inside the menu only the selected setting can be changed, and its value box edits that ◆. Every keyframed setting has a small curve icon next to its ◆ that opens the motion curve. With several ◆ selected the curve goes to all of them. Shift+click adds more ◆, clicking a row name such as "◆ Y" selects that whole row, and **Pilih semua ◆** (Ctrl+A) selects every ◆ of the layer. Drag any selected ◆ to move them all, and press Delete to remove them. Esc clears the selection.
 
