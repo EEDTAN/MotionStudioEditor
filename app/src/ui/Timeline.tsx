@@ -159,7 +159,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 				if (grip) { moved = Math.abs(m.clientY - y0) > 6; return; }
 				const d = Math.round((m.clientX - x0) / ppf);
 				if (!moved && d === 0) return;
-				update((p) => dragBar(p, orig, mode, d), !moved);
+				update((p) => dragBar(p, orig, mode, d, m.altKey), !moved);
 				moved = true;
 			},
 			(m) => {
@@ -235,7 +235,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	for (let r = byId(root); r; r = byId(r.parent)) path.unshift(r);
 	for (const {l, d, p: sp} of all.slice(i0, i1)) {
 		if (sp) {
-			const p = sp, k = l.keys[p]!, nm = propLabel(l, p);
+			const p = sp, k = l.keys[p]!, nm = propLabel(l, p), [l0, l1] = spanOf(l);
 			left.push(<div key={l.id + p} className="lsub" title={nm + ' · klik = pilih semua ◆ di baris ini (Shift = tambahkan)'} role="button" style={{cursor: 'pointer'}}
 				onClick={(e) => setKSel({id: l.id, keys: [...(e.shiftKey && kSel?.id === l.id ? kSel.keys.filter((r) => r.p !== p) : []), ...allKeyRefs(l, p)]})}>◆ {nm}</div>);
 			rows.push(
@@ -245,7 +245,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 							onPointerDown={(e) => startScrub(e, () => setKSel({id: l.id, keys: [{p, f: kk.f}]}))} />
 					))}
 					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
+						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '') + (kk.f < l0 || kk.f > l1 ? ' luar' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
 							onPointerDown={(e) => diaDown(e, l, p, i)}
 							onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setKSel(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
 					))}
@@ -286,10 +286,10 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 					onContextMenu={(e) => layerMenu(e, l)}
 				>
 					<span className="nm">{l.name}</span>
-					{allKeyFrames(l).map((f) => <div key={f} className="dk" style={{left: fx(f) - fx(a)}} />)}
+					{allKeyFrames(l).map((f) => <div key={f} className={'dk' + (f < a || f > b ? ' luar' : '')} style={{left: fx(f) - fx(a)}} />)}
 					<button className="grip" tabIndex={-1} title="Seret naik/turun untuk mengubah urutan" aria-label={'Ubah urutan ' + l.name}><Icon name="grip" /></button>
 					{s && !l.locked && (() => {
-						const t = isNull(l) && !empty ? 'Seret untuk meregangkan/memampatkan gerakan' : 'Seret untuk memanjangkan/memendekkan';
+						const t = isNull(l) && !empty ? 'Seret untuk memanjangkan/memendekkan batang (◆ tetap di tempat) · Alt + seret = regangkan/mampatkan gerakan' : 'Seret untuk memanjangkan/memendekkan';
 						return [<div key="l" className="trim l" title={t} data-trim="l">‹</div>, <div key="r" className="trim r" title={t} data-trim="r">›</div>];
 					})()}
 				</div>

@@ -154,6 +154,8 @@ Ada tujuh jenis kurva: Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps, dan
 ### Kamera dengan Null
 Setiap gerakan kamera punya Null sendiri yang berantai. Di timeline, Gerak terakhir ada paling atas dan Gerak 1 tepat di atas layer isinya. Null hanya menggerakkan. Putar 3D, efek, warna, dan opasitas diatur di layer isinya. Kamera yang menoleh dibuat dengan Putar 3D X/Y pada grup dunianya, ditambah geser posisi supaya titik putarnya tetap di mata kamera. Kalau Null dibelah dengan Potong, gerakannya tetap sama persis. Saklar **Jaga gerakan sesudahnya** di panel Gerakan Kamera membuat perubahan nilai satu Null diimbangi di Null berikutnya, supaya gerakan sesudahnya tidak ikut bergeser.
 
+Batang Null punya awal dan akhir sendiri, sama seperti layer lain. ◆-nya boleh dibuat atau digeser ke luar batang dan tetap menggerakkan kamera, hanya tampil redup. Menarik ujung batang hanya memanjangkan atau memendekkan batang. Tahan **Alt** sambil menarik ujung batang untuk meregangkan atau memampatkan seluruh gerakannya.
+
 ### Mask, efek, dan tampilan
 - **Mask** kotak atau bulat, dengan tepi lembut dan pilihan Balik. Posisi dan ukurannya bisa diberi ◆.
 - **Ukuran** Lebar dan Tinggi bisa diberi ◆. Ada saklar **Potong isi yang keluar dari kotak** (nyala sendiri kalau sudutnya membulat, tapi bisa dimatikan).

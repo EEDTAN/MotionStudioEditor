@@ -44,6 +44,8 @@ Cubic Bezier, Bounce, Elastic, Cyclic, Random, Steps and Elastic Steps. Drag the
 
 One Null per camera move, chained one after another. Move a Null and the whole scene follows. Cutting a Null in two keeps the motion exactly the same. With **Jaga gerakan sesudahnya** on (the default), changing a value on one Null no longer drags every later move with it: the next Null that moves the same way gets the opposite change, so everything after it stays where it was. One Ctrl+Z undoes both.
 
+A Null's bar has its own start and end, like any other layer. Its ◆ can sit or be dragged outside the bar and still drive the camera; they just show dimmed. Dragging a bar edge only makes the bar longer or shorter. Hold **Alt** while dragging an edge to stretch or squeeze the whole move instead.
+
 <p align="center"><img src="docs/screenshots/kamera-null.png" alt="Two camera Nulls chained in the timeline" width="88%"></p>
 
 ### Keyframe tools in one place

@@ -47,7 +47,7 @@ export function addLayer(p: Project, type: LayerType, frame: number, extra: {nam
 	let l: Layer;
 	if (type === 'null') {
 		const n = p.layers.filter(isNull).length + 1;
-		l = newLayer(p, {type, name: `Gerak ${n} · Gerakan baru`, parent: end?.id ?? null, start: frame, end: Math.min(p.duration - 1, frame + 30)});
+		l = newLayer(p, {type, name: `Gerak ${n} · Gerakan baru`, parent: end?.id ?? null, start: frame, end: Math.min(p.duration - 1, frame + 30), batang: true});
 		const movers = end ? children(p, end.id) : p.layers.filter((x) => !x.parent && x.type !== 'audio' && !isNull(x));
 		for (const c of movers) c.parent = l.id;
 		p.layers.splice(end ? p.layers.indexOf(end) + 1 : 0, 0, l);
@@ -141,6 +141,7 @@ export function cutLayer(p: Project, id: string, frame: number) {
 		else delete B.keys[prop];
 	}
 	if (isNull(A)) {
+		if (A.batang) { B.start = frame; A.end = frame; }
 		B.base = {};
 		for (const c of children(p, A.id)) c.parent = B.id;
 		B.parent = A.id;
@@ -160,6 +161,7 @@ export function cutLayer(p: Project, id: string, frame: number) {
 export function cutLeft(p: Project, id: string, frame: number) {
 	const l = byId(p, id)!;
 	if (!isNull(l)) { l.offset = (l.offset ?? 0) + frame - l.start; l.start = frame; return; }
+	if (l.batang) l.start = frame;
 	for (const prop of propsOf(l)) {
 		const v = valueAt(l, prop, frame), sp = splitKeys(l.keys[prop]!, frame, v);
 		if (sp.hasAfter) l.keys[prop] = relKeys(prop, v, sp.right);
@@ -171,24 +173,27 @@ export function cutLeft(p: Project, id: string, frame: number) {
 export function cutRight(p: Project, id: string, frame: number) {
 	const l = byId(p, id)!;
 	if (!isNull(l)) { l.end = frame; return; }
+	if (l.batang) l.end = frame;
 	for (const prop of propsOf(l)) l.keys[prop] = splitKeys(l.keys[prop]!, frame, valueAt(l, prop, frame)).left;
 }
 
 /**
  * Seret batang di timeline, dihitung dari keadaan awal seretan (orig) supaya hasilnya tidak menumpuk.
- * mode 'geser' = pindah waktu; 'l'/'r' = trim. Null yang di-trim: semua ◆ diregangkan/dimampatkan proporsional.
+ * mode 'geser' = pindah waktu (◆ ikut); 'l'/'r' = trim batang saja (◆ tetap, boleh di luar batang).
+ * regang (Alt) pada Null: semua ◆ diregangkan/dimampatkan proporsional bersama batangnya.
  */
-export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: number) {
+export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: number, regang = false) {
 	const l = byId(p, orig.id)!, DUR = p.duration;
 	const [a0, b0] = spanOf(orig);
 	if (mode === 'geser') {
-		const dd = Math.max(-a0, Math.min(DUR - 1 - b0, d));
+		const kf = allKeyFrames(orig), lo = Math.min(a0, kf[0] ?? a0), hi = Math.max(b0, kf[kf.length - 1] ?? b0);
+		const dd = Math.max(-lo, Math.min(DUR - 1 - hi, d));
 		for (const [prop, ks] of Object.entries(orig.keys)) l.keys[prop as AnyProp] = ks!.map((kk) => ({...structuredClone(kk), f: kk.f + dd}));
 		l.start = orig.start + dd;
 		l.end = orig.end + dd;
 		return;
 	}
-	if (isNull(orig) && allKeyFrames(orig).length) {
+	if (isNull(orig) && (regang || !orig.batang) && allKeyFrames(orig).length) {
 		const minLen = Math.max(1, allKeyFrames(orig).length - 1);
 		const na = mode === 'l' ? Math.max(0, Math.min(b0 - minLen, a0 + d)) : a0;
 		const nb = mode === 'r' ? Math.min(DUR - 1, Math.max(a0 + minLen, b0 + d)) : b0;
@@ -201,6 +206,7 @@ export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: n
 				return {...structuredClone(kk), f};
 			});
 		}
+		if (orig.batang) { l.start = na; l.end = nb; }
 	} else if (mode === 'l') {
 		// audio/video tidak bisa ditarik lebih awal dari awal file-nya
 		l.start = Math.max(0, orig.src ? orig.start - (orig.offset ?? 0) : 0, Math.min(orig.end - 1, orig.start + d));

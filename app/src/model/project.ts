@@ -42,6 +42,9 @@ export type Layer = {
 	locked: boolean;
 	start: number;
 	end: number;
+	/** Null: batangnya punya awal/akhir sendiri, ◆ boleh di luar batang (tetap berlaku). Tanpa ini (proyek lama/terminal):
+	 *  batang = ◆ pertama..terakhir; normalizeProject mengubahnya jadi batang sendiri sepanjang itu. */
+	batang?: boolean;
 	src?: string;
 	/** gambar & video: file video, bukan gambar diam */
 	video?: boolean;
@@ -312,9 +315,9 @@ export const childrenCached = (p: Project, pid: string | null): readonly Layer[]
 };
 export const allKeyFrames = (l: Layer) => [...new Set(Object.values(l.keys).flat().map((k) => k!.f))].sort((a, b) => a - b);
 
-/** Panjang batang: Null = dari ◆ pertama sampai ◆ terakhir (gerakannya sendiri); layer lain = start..end. */
+/** Panjang batang = start..end; Null lama tanpa `batang` = dari ◆ pertama sampai ◆ terakhir. */
 export const spanOf = (l: Layer): [number, number] => {
-	if (isNull(l)) {
+	if (isNull(l) && !l.batang) {
 		const f = allKeyFrames(l);
 		if (f.length) return [f[0], Math.max(f[f.length - 1], f[0] + 1)];
 	}
@@ -349,6 +352,7 @@ export function normalizeProject(p: Project): Project {
 		base: {...(l as Partial<Layer>).base},
 		effects: structuredClone((l as Partial<Layer>).effects ?? []),
 	}));
+	for (const l of layers) if (isNull(l) && !l.batang) { [l.start, l.end] = spanOf(l); l.batang = true; }
 	const top = Math.max(0, ...layers.map((l) => Number(l.id.replace(/[^0-9]/g, '')) || 0));
 	return {...p, uid: Math.max(p.uid ?? 0, top), layers};
 }

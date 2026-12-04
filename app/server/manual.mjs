@@ -35,7 +35,7 @@ export function pasangManual(P, editan) {
 		const id = ganti.get(e.id) ?? e.id;
 		return P.layers.find((l) => l.id === id && l.name === e.nama) ?? P.layers.find((l) => l.name === e.nama) ?? P.layers.find((l) => l.id === id);
 	};
-	const diubah = [], hilang = [];
+	const diubah = [], hilang = [], asli = new Map();
 	for (const e of [...editan].sort((a, b) => a.waktu - b.waktu)) {
 		if (e.apa === 'layer') {
 			if (cari({...e, nama: e.nilai.name})) continue;
@@ -65,10 +65,19 @@ export function pasangManual(P, editan) {
 		const obj = p ? (l[k] ??= {}) : l, kk = p ?? k;
 		let v = e.nilai;
 		if (k === 'parent' && v) v = ganti.get(v) ?? v;
-		if (sama(obj[kk], v)) continue;
+		// Null lama (batang = ◆ pertama..terakhir) yang diedit pengguna: batangnya dikunci dulu sepanjang ◆ dari pembangun,
+		// supaya ◆ yang digeser pengguna ke luar batang tidak memanjangkan batangnya lagi
+		if (l.type === 'null' && !l.batang) {
+			asli.set(l, {start: l.start, end: l.end});
+			const f = [...new Set(Object.values(l.keys ?? {}).flat().map((x) => x.f))].sort((a, b) => a - b);
+			if (f.length) [l.start, l.end] = [f[0], Math.max(f[f.length - 1], f[0] + 1)];
+			l.batang = true;
+		}
+		// tertimpa = beda dari isi proyek sebelum dipasang (batang yang baru dikunci tidak dihitung)
+		const lama = !p && (k === 'start' || k === 'end') && asli.has(l) ? asli.get(l)[k] : structuredClone(obj[kk]);
 		if (v === null) delete obj[kk];
 		else obj[kk] = structuredClone(v);
-		diubah.push(e);
+		if (!sama(lama, v)) diubah.push(e);
 	}
 	P.uid = Math.max(P.uid ?? 0, ...P.layers.map((l) => +String(l.id).replace(/\D/g, '') || 0));
 	return {diubah, hilang};

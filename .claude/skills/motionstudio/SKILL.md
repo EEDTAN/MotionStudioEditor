@@ -57,7 +57,7 @@ Missing optional layer fields are filled with defaults when the project is loade
 | `type` | `"null"` camera move, `"bentuk"` shape, `"teks"` text, `"gambar"` image or video, `"audio"`, `"grup"` group, `"kode"` code scene (see below), `"efek"` Layer Efek: its effects apply to every layer below it while its bar runs (root level only, keep it at the top) |
 | `name` | label in the timeline. Give every element its own clear name. |
 | `parent` | id of a Null or grup, or `null`. A child follows all of its parent's transforms. |
-| `start`, `end` | visible frame range, inclusive (default `0` to `duration-1`). A Null's range is ignored: it is active from its first to its last keyframe. |
+| `start`, `end` | visible frame range, inclusive (default `0` to `duration-1`). A Null with `"batang": true` has its own bar (its ◆ may lie outside it and still move the camera; the bar never follows the ◆). A Null without `batang` (written from the terminal) shows its bar from its first to its last ◆; the editor turns that into `start`/`end` + `batang: true` when it loads. A Null's values always apply, inside or outside its bar. |
 | `base` | static values per property, used when that property has no keyframes, e.g. `{"x": 0, "y": 330}` |
 | `keys` | keyframes per property, see below |
 | `w`, `h` | box size in px (shape, image). Text boxes always fit their text, so text needs no `w`/`h`. |
