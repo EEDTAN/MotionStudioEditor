@@ -1,7 +1,7 @@
 import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
 import {setValue, toggleKey, type KSel} from '../model/ops';
-import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
+import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop, type AnyProp} from '../model/project';
 import {NumField, type Seg} from './CurvePanel';
 import {KeyPanel} from './KeyPanel';
 import {FontPicker} from './FontPicker';
@@ -115,6 +115,8 @@ const TOOLS: Record<ToolKey, {name: string; props: Prop[]; nullProps?: Prop[]; n
 	scale: {name: 'Skala', props: ['scale'], drag: (dx) => ({scale: dx * 0.5})},
 	skew: {name: 'Miring', props: ['skx', 'sky'], noNull: true, drag: (dx, dy) => ({skx: dx * 0.3, sky: dy * 0.3})},
 };
+/** panel tempat sebuah pengaturan diatur */
+const panelOf = (p: AnyProp): PanelKey => (p.includes('.') ? 'fx' : p === 'op' ? 'blend' : p.startsWith('m') && p.length === 2 ? 'mask' : 'move');
 /** batas wajar nilai (lainnya tanpa batas, boleh minus) */
 const LIMIT: Partial<Record<Prop, [number, number]>> = {op: [0, 100], mw: [0, Infinity], mh: [0, Infinity], w: [0, Infinity], h: [0, Infinity]};
 let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
@@ -128,6 +130,14 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
 	const dot = useRef<HTMLDivElement>(null);
 	const l = project.layers.find((x) => x.id === selId);
+	// ◆ dipilih di timeline: buka panel (dan alat) tempat pengaturannya berada
+	const kp = kSel?.id === selId && kSel.keys.length ? kSel.keys[0].p : null;
+	useEffect(() => {
+		if (!kp) return;
+		const pn = panelOf(kp);
+		setPanel(pn);
+		if (pn === 'move') { const t = (Object.keys(TOOLS) as ToolKey[]).find((k) => TOOLS[k].props.includes(kp as Prop)); if (t) { lastTool = t; setToolState(t); } }
+	}, [kp]);
 	if (!l)
 		return (
 			<aside className="right" aria-label="Pengaturan layer">
@@ -144,13 +154,16 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	const parents = project.layers.filter((p) => (isNull(p) || p.type === 'grup') && p.id !== l.id && !descendants(project, l.id).includes(p.id));
 	const list = isNull(l) ? [PANELS[0]] : l.type === 'efek' ? [PANELS[3]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
 	const ease = kSel?.id === l.id && kSel.keys.length > 0;
+	// ◆ terpilih: hanya pengaturan ◆ itu yang bisa diubah, lainnya abu-abu
+	const aktif = ease ? new Set<string>(kSel!.keys.map((r) => r.p)) : null;
+	const abu = (p: AnyProp) => !!aktif && !aktif.has(p);
 	const open = panel && list.some(([k]) => k === panel) ? panel : null;
 
 	/** kotak nilai + tombol ◆ untuk satu properti */
 	const valBox = (p: Prop) => {
 		const k = l.keys[p] ?? [], on = k.some((kk) => kk.f === frame);
 		return (
-			<div className="vb" key={p}>
+			<div className={'vb' + (abu(p) ? ' abu' : '')} key={p} inert={abu(p)}>
 				<NumField label={PROPS[p][0]} value={valueAt(l, p, frame)} disabled={lock} onCommit={(v) => edit((x) => setValue(x, p, v, frame))} />
 				<Jog label={'Geser ' + PROPS[p][0]} value={valueAt(l, p, frame)} min={LIMIT[p]?.[0]} max={LIMIT[p]?.[1]} disabled={lock} onDrag={(v, first) => edit((x) => setValue(x, p, v, frame), first)} />
 				<div className="lab">
@@ -231,7 +244,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				(m) => {
 					const d = T.drag(m.clientX - lx, m.clientY - ly, n);
 					lx = m.clientX; ly = m.clientY;
-					edit((x) => { for (const [p, dv] of Object.entries(d) as [Prop, number][]) setValue(x, p, round(valueAt(x, p, f) + dv), f); }, first);
+					edit((x) => { for (const [p, dv] of Object.entries(d) as [Prop, number][]) if (!abu(p)) setValue(x, p, round(valueAt(x, p, f) + dv), f); }, first);
 					first = false;
 					dot.current!.style.transform = `translate(${Math.max(-120, Math.min(120, m.clientX - x0))}px,${Math.max(-55, Math.min(55, m.clientY - y0))}px)`;
 				},
@@ -242,16 +255,16 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 			<div>
 				<div className="mt">
 					<div className="side">
-						<button className="tool" title="Keyframe semua nilai alat ini" aria-label="Keyframe semua nilai" disabled={lock} onClick={keyAll}>◆</button>
+						<button className="tool" title="Keyframe semua nilai alat ini" aria-label="Keyframe semua nilai" disabled={lock || !!aktif} onClick={keyAll}>◆</button>
 						<button className="tool" title="Kurva gerak (graph) untuk keyframe di playhead" aria-label="Buka kurva gerak" onClick={openCurve}><Icon name="curve" /></button>
 					</div>
 					<div>
 						<div className="bracket"><i /><i /><i /><i /><div className="vals">{props.map(valBox)}</div></div>
-						<div className="pad" aria-label={'Seret untuk mengubah ' + T.name} onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk mengubah {T.name.toLowerCase()}</span></div>
+						<div className={'pad' + (props.every(abu) ? ' abu' : '')} inert={props.every(abu)} aria-label={'Seret untuk mengubah ' + T.name} onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk mengubah {T.name.toLowerCase()}</span></div>
 					</div>
 					<div className="side">
 						{toolKeys.map((k) => (
-							<button key={k} className="tool" aria-pressed={k === tk} title={TOOLS[k].name} aria-label={'Alat ' + TOOLS[k].name} onClick={() => setTool(k)}><Icon name={k} /></button>
+							<button key={k} className="tool" disabled={!!aktif && (isNull(l) && TOOLS[k].nullProps ? TOOLS[k].nullProps! : TOOLS[k].props).every(abu)} aria-pressed={k === tk} title={TOOLS[k].name} aria-label={'Alat ' + TOOLS[k].name} onClick={() => setTool(k)}><Icon name={k} /></button>
 						))}
 					</div>
 				</div>
@@ -325,7 +338,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		);
 	} else if (open === 'fx') {
 		title = PANELS[3][2];
-		body = <FxPanel l={l} frame={frame} lock={lock} edit={edit} setSeg={setSeg} toast={toast} />;
+		body = <FxPanel l={l} frame={frame} lock={lock} edit={edit} setSeg={setSeg} toast={toast} aktif={aktif} />;
 	} else if (open === 'blend') {
 		title = PANELS[4][2];
 		body = (
@@ -349,7 +362,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		body = (
 			<div className="plist">
 				{list.map(([k, ic, name]) => (
-					<button key={k} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
+					<button key={k} disabled={!!aktif && ![...aktif].some((p) => panelOf(p as AnyProp) === k)} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
 				))}
 				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Efek, warna dan opasitas diatur di layer isinya.</p>}
 				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} />}

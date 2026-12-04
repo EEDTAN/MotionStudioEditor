@@ -7,7 +7,7 @@ import {Jog} from './Jog';
 import {dragWin} from './Timeline';
 
 type Edit = (m: (x: Layer) => void, undoable?: boolean) => void;
-type Props = {l: Layer; frame: number; lock: boolean; edit: Edit; setSeg: (s: Seg) => void; toast: (m: string) => void};
+type Props = {l: Layer; frame: number; lock: boolean; edit: Edit; setSeg: (s: Seg) => void; toast: (m: string) => void; aktif?: Set<string> | null};
 
 const round = (v: number) => Math.round(v * 100) / 100;
 const pid = (e: Effect, k: string) => `${e.id}.${k}` as FxProp;
@@ -65,7 +65,7 @@ function PointPad({l, x, y, disabled, onDrag}: {l: Layer; x: number; y: number; 
 	);
 }
 
-export function FxPanel({l, frame, lock, edit, setSeg, toast}: Props) {
+export function FxPanel({l, frame, lock, edit, setSeg, toast, aktif}: Props) {
 	const [picker, setPicker] = useState(false);
 	const [shut, setShut] = useState<string[]>([]);
 	const at = (x: Layer, e: Effect) => x.effects.find((y) => y.id === e.id)!;
@@ -177,7 +177,11 @@ export function FxPanel({l, frame, lock, edit, setSeg, toast}: Props) {
 						</div>
 						{!closed && (
 							<>
-								{d.params.filter((pr) => !pr.show || pr.show({...Object.fromEntries(d.params.map((q) => [q.k, q.def as string | boolean])), ...e.set})).map((pr) => param(e, pr))}
+								{d.params.filter((pr) => !pr.show || pr.show({...Object.fromEntries(d.params.map((q) => [q.k, q.def as string | boolean])), ...e.set})).map((pr) => {
+									// ◆ terpilih di timeline: pengaturan lain abu-abu
+									const mati = !!aktif && ![...aktif].some((p) => p === pid(e, pr.k) || p === pid(e, pr.k + 'X') || p === pid(e, pr.k + 'Y'));
+									return mati ? <div key={pr.k} className="abu" inert>{param(e, pr)}</div> : param(e, pr);
+								})}
 								{d.note && <p className="note">{d.note}</p>}
 							</>
 						)}
