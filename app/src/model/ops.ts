@@ -300,3 +300,33 @@ export function jagaSesudah(p: Project, lama: Map<string, number[]>): string[] {
 	}
 	return pesan;
 }
+
+/** ◆ terpilih di timeline: pengaturan + frame (frame unik per pengaturan). */
+export type KeyRef = {p: AnyProp; f: number};
+export type KSel = {id: string; keys: KeyRef[]};
+/** Berapa jauh ◆ terpilih boleh digeser bersama [paling kiri, paling kanan]: tidak melewati ◆ lain yang tidak terpilih. */
+export function keyRange(l: Layer, refs: KeyRef[], dur: number): [number, number] {
+	let lo = -Infinity, hi = Infinity;
+	for (const r of refs) {
+		const k = l.keys[r.p] ?? [], sel = new Set(refs.filter((x) => x.p === r.p).map((x) => x.f)), i = k.findIndex((kk) => kk.f === r.f);
+		if (i < 0) continue;
+		let a = i - 1, b = i + 1;
+		while (a >= 0 && sel.has(k[a].f)) a--;
+		while (b < k.length && sel.has(k[b].f)) b++;
+		lo = Math.max(lo, (a >= 0 ? k[a].f + 1 : 0) - r.f);
+		hi = Math.min(hi, (b < k.length ? k[b].f - 1 : dur - 1) - r.f);
+	}
+	return [lo === -Infinity ? 0 : lo, hi === Infinity ? 0 : hi];
+}
+/** Geser ◆ terpilih d frame (d harus di dalam keyRange). */
+export function moveKeys(l: Layer, refs: KeyRef[], d: number) {
+	const ks = refs.map((r) => l.keys[r.p]?.find((kk) => kk.f === r.f)).filter((k): k is Key => !!k);
+	for (const k of ks) k.f += d;
+}
+/** Hapus ◆ terpilih (◆ terakhir sebuah pengaturan: nilainya jadi nilai dasar, seperti klik kanan ◆). */
+export function removeKeyRefs(l: Layer, refs: KeyRef[]) {
+	for (const r of refs) if (l.keys[r.p]?.some((kk) => kk.f === r.f)) toggleKey(l, r.p, r.f);
+}
+/** Semua ◆ sebuah layer (tombol Pilih semua ◆ / Ctrl+A), atau satu pengaturan saja. */
+export const allKeyRefs = (l: Layer, p?: AnyProp): KeyRef[] =>
+	(Object.keys(l.keys) as AnyProp[]).filter((q) => !p || q === p).flatMap((q) => l.keys[q]!.map((k) => ({p: q, f: k.f})));

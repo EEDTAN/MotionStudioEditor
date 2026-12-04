@@ -50,6 +50,8 @@ Satu Null untuk satu gerakan kamera, berantai satu setelah yang lain. Geser Null
 
 Tombol di bawah preview dibagi tiga kelompok: **Potong**, **Keyframe**, dan layer (duplikat, layar penuh). Tambah keyframe (K), hapus keyframe di playhead (Shift+K), salin semua keyframe sebuah layer lalu tempel ke layer lain. Klik kanan sebuah ◆ di timeline untuk menghapus ◆ itu saja. Arahkan mouse ke tombol untuk melihat nama lengkapnya.
 
+Klik sebuah ◆ di timeline untuk memilihnya. Panel **Keyframe** di kanan menampilkan frame, nilai, dan kurvanya ke ◆ berikutnya, dan semuanya bisa diubah. Shift+klik untuk menambah ◆ lain, klik nama baris seperti "◆ Y" untuk memilih semua ◆ di baris itu, dan **Pilih semua ◆** (Ctrl+A) untuk memilih semua ◆ layer itu. Kalau banyak ◆ dipilih, semuanya bisa diseret bersama, digeser sekian frame, ditambah nilai yang sama, diberi satu kurva, atau dihapus dengan Delete.
+
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Kelompok tombol Potong, Keyframe, dan layer di atas timeline" width="88%"></p>
 
 ### Atur ekspor sebelum merender
@@ -220,6 +222,10 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 | K | Tambah keyframe di playhead |
 | Shift+K | Hapus keyframe layer di playhead |
 | Klik kanan ◆ | Hapus ◆ itu saja |
+| Klik ◆ / Shift+klik ◆ | Pilih ◆ / tambahkan ke pilihan |
+| Ctrl+A | Pilih semua ◆ layer |
+| Delete (ada ◆ terpilih) | Hapus ◆ terpilih |
+| Esc | Lepas pilihan ◆ |
 | Ctrl+D | Duplikat layer |
 | Delete | Hapus layer |
 | Ctrl+Z / Ctrl+Y | Undo / Redo |

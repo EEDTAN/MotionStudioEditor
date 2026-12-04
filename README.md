@@ -50,6 +50,8 @@ One Null per camera move, chained one after another. Move a Null and the whole s
 
 The buttons under the preview sit in three groups: **Potong** (cut), **Keyframe** and layer tools. Add a keyframe (K), delete the keyframes at the playhead (Shift+K), copy all of a layer's keyframes and paste them onto another layer. Right-click a single ◆ in the timeline to delete just that one. Hover a button to see its full name.
 
+Click a ◆ in the timeline to select it: the **Keyframe** panel on the right lets you edit its frame, its value and its curve to the next ◆. Shift+click adds more ◆, clicking a row name such as "◆ Y" selects that whole row, and **Pilih semua ◆** (Ctrl+A) selects every ◆ of the layer. With several ◆ selected you can drag them together, shift them by a number of frames, add the same amount to their values, give them all one curve, or delete them with Delete.
+
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Cut, Keyframe and Layer button groups above the timeline" width="88%"></p>
 
 ### Export settings before you render
@@ -149,6 +151,10 @@ On the first export Remotion downloads a browser for rendering (about 100 MB) in
 | K | Add keyframe at the playhead |
 | Shift+K | Delete the layer's keyframes at the playhead |
 | Right-click ◆ | Delete that one keyframe |
+| Click ◆ / Shift+click ◆ | Select a keyframe / add it to the selection |
+| Ctrl+A | Select all keyframes of the layer |
+| Delete (with ◆ selected) | Delete the selected keyframes |
+| Esc | Clear the keyframe selection |
 | Ctrl+D | Duplicate layer |
 | Delete | Delete layer |
 | Ctrl+Z / Ctrl+Y | Undo / redo |

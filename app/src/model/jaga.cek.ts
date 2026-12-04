@@ -20,3 +20,16 @@ lama = nilaiAkhirNull(p); setValue(A, 'scale', 150, 10); jagaSesudah(p, lama);
 cek(Math.abs(valueAt(A, 'scale', 30) * valueAt(B, 'scale', 30) - 200 * 100) < 0.1, 'skala: perbandingan');
 lama = nilaiAkhirNull(p); setValue(C, 'x', 20, 30); cek(jagaSesudah(p, lama).length === 0, 'ujung rantai: tidak ada yang disesuaikan');
 console.log('ok');
+
+// ◆ terpilih: digeser bersama tanpa melewati ◆ yang tidak terpilih, lalu dihapus
+import {allKeyRefs, keyRange, moveKeys, removeKeyRefs} from './ops';
+const D = newLayer(p, {type: 'null', name: 'Uji ◆'});
+D.keys = {x: [k(0, 0), k(10, 5), k(20, 9), k(30, 1)]};
+const pilih = [{p: 'x' as const, f: 10}, {p: 'x' as const, f: 20}];
+const [lo, hi] = keyRange(D, pilih, 100);
+cek(lo === -9 && hi === 9, 'rentang geser ◆ terpilih');
+moveKeys(D, pilih, 5);
+cek(D.keys.x!.map((q) => q.f).join() === '0,15,25,30', 'geser ◆ terpilih');
+removeKeyRefs(D, [{p: 'x', f: 15}]);
+cek(D.keys.x!.length === 3 && allKeyRefs(D).length === 3, 'hapus ◆ terpilih');
+console.log('ok ◆');

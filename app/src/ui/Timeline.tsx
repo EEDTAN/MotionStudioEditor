@@ -1,7 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {dragBar, reorder, toggleKey} from '../model/ops';
+import {allKeyRefs, dragBar, keyRange, moveKeys, reorder, toggleKey, type KeyRef, type KSel} from '../model/ops';
 import {allKeyFrames, childrenCached, isNull, keyedProps, propLabel, spanOf, TYPE, type AnyProp, type Layer, type Project} from '../model/project';
-import type {Seg} from './CurvePanel';
 import {Icon} from './icons';
 
 export const ZMIN = 1.5, ZMAX = 40;
@@ -24,8 +23,8 @@ type Props = {
 	/** tombol + dan lembar Tambah Layer (melayang di pojok timeline) */
 	extra?: React.ReactNode;
 	/** ruas kurva yang sedang dibuka di panel kanan */
-	seg: Seg | null;
-	setSeg: (s: Seg | null) => void;
+	kSel: KSel | null;
+	setKSel: (s: KSel | null) => void;
 };
 
 /** Seret dengan listener di window supaya seretan tetap jalan walau kursor keluar elemen. */
@@ -48,7 +47,7 @@ const useWidth = <T extends HTMLElement>() => {
 };
 
 /** Timeline seperti Alight Motion: playhead tetap di tengah, timeline yang digeser (seret ke kiri = maju). */
-export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, seg, setSeg, onGrab}: Props) {
+export function Timeline({project, frame, seek, selId, select, ppf: ppfState, setPpf, update, transport, extra, kSel, setKSel, onGrab}: Props) {
 	const ppf = ppfState || 4;
 	const DUR = project.duration, FPS = project.fps;
 	const [tvRef, tvW] = useWidth<HTMLDivElement>();
@@ -166,23 +165,35 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		);
 	};
 
-	/** ◆ bisa diseret ke kiri/kanan, tapi tidak melewati ◆ tetangganya. Klik tanpa seret = loncat ke frame itu. */
+	const terpilih = (l: Layer, p: AnyProp, f: number) => kSel?.id === l.id && kSel.keys.some((r) => r.p === p && r.f === f);
+	/**
+	 * Klik ◆ = pilih ◆ itu (panel Keyframe: frame, nilai, kurva) dan loncat ke sana. Shift+klik = tambah/kurangi pilihan.
+	 * Seret = geser waktu semua ◆ terpilih bersama, tidak melewati ◆ lain yang tidak terpilih.
+	 */
 	const diaDown = (e: React.PointerEvent, l: Layer, p: AnyProp, i: number) => {
 		e.stopPropagation();
 		if (e.button === 2) return; // klik kanan = hapus (onContextMenu)
-		const k = l.keys[p]!, f0 = k[i].f;
+		const f0 = l.keys[p]![i].f, ini: KeyRef = {p, f: f0}, cur = kSel?.id === l.id ? kSel.keys : [], sudah = terpilih(l, p, f0);
+		if (e.shiftKey) return setKSel({id: l.id, keys: sudah ? cur.filter((r) => !(r.p === p && r.f === f0)) : [...cur, ini]});
+		const refs = sudah ? cur : [ini];
+		if (!sudah) setKSel({id: l.id, keys: refs});
 		if (l.locked) return seek(f0);
-		const lo = i ? k[i - 1].f + 1 : 0, hi = i < k.length - 1 ? k[i + 1].f - 1 : DUR - 1, x0 = e.clientX;
-		let cur = f0, moved = false;
+		const [lo, hi] = keyRange(l, refs, DUR), asli = structuredClone(l.keys), x0 = e.clientX;
+		let d0 = 0, moved = false;
 		dragWin(
 			(m) => {
-				const nf = Math.max(lo, Math.min(hi, f0 + Math.round((m.clientX - x0) / ppf)));
-				if (nf === cur) return;
-				update((pr) => { pr.layers.find((x) => x.id === l.id)!.keys[p]![i].f = nf; }, !moved);
-				cur = nf;
+				const d = Math.max(lo, Math.min(hi, Math.round((m.clientX - x0) / ppf)));
+				if (d === d0) return;
+				update((pr) => { const x = pr.layers.find((y) => y.id === l.id)!; x.keys = structuredClone(asli); moveKeys(x, refs, d); }, !moved);
+				setKSel({id: l.id, keys: refs.map((r) => ({p: r.p, f: r.f + d}))});
+				d0 = d;
 				moved = true;
 			},
-			() => { if (!moved) seek(f0); },
+			() => {
+				if (moved) return;
+				if (sudah && refs.length > 1) setKSel({id: l.id, keys: [ini]}); // klik biasa pada pilihan banyak = pilih yang ini saja
+				seek(f0);
+			},
 		);
 	};
 
@@ -220,17 +231,18 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	for (const {l, d, p: sp} of all.slice(i0, i1)) {
 		if (sp) {
 			const p = sp, k = l.keys[p]!, nm = propLabel(l, p);
-			left.push(<div key={l.id + p} className="lsub" title={nm}>◆ {nm}</div>);
+			left.push(<div key={l.id + p} className="lsub" title={nm + ' · klik = pilih semua ◆ di baris ini (Shift = tambahkan)'} role="button" style={{cursor: 'pointer'}}
+				onClick={(e) => setKSel({id: l.id, keys: [...(e.shiftKey && kSel?.id === l.id ? kSel.keys.filter((r) => r.p !== p) : []), ...allKeyRefs(l, p)]})}>◆ {nm}</div>);
 			rows.push(
 				<div key={l.id + p} className="srow">
 					{k.slice(0, -1).map((kk, i) => (
-						<div key={i} className={'seg' + (seg?.id === l.id && seg.p === p && seg.i === i ? ' on' : '')} title="Atur kurva gerak" style={{left: fx(kk.f), width: fx(k[i + 1].f) - fx(kk.f)}}
-							onPointerDown={(e) => startScrub(e, () => setSeg({id: l.id, p, i}))} />
+						<div key={i} className={'seg' + (terpilih(l, p, kk.f) ? ' on' : '')} title="Atur kurva gerak (pilih ◆ awalnya)" style={{left: fx(kk.f), width: fx(k[i + 1].f) - fx(kk.f)}}
+							onPointerDown={(e) => startScrub(e, () => setKSel({id: l.id, keys: [{p, f: kk.f}]}))} />
 					))}
 					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = loncat ke sini, seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
+						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
 							onPointerDown={(e) => diaDown(e, l, p, i)}
-							onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setSeg(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
+							onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setKSel(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
 					))}
 				</div>,
 			);
@@ -283,7 +295,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 	if (!list.length) left.push(<div key="e" className="tlempty">Kosong</div>);
 	return {left, rows, list, path};
 	// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [project, selId, ppf, seg, fold, root, view, atF]);
+	}, [project, selId, ppf, kSel, fold, root, view, atF]);
 
 	const sec = String(Math.floor(frame / FPS)).padStart(2, '0'), ff = String(frame % FPS).padStart(2, '0');
 	return (

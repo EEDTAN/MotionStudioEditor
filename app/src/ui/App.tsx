@@ -1,6 +1,6 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip, removeKeysAt, nilaiAkhirNull, jagaSesudah} from '../model/ops';
+import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip, removeKeysAt, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
 import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
@@ -8,7 +8,6 @@ import {useProject} from '../model/store';
 import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
 import {Icon, Logo} from './icons';
 import {kodeLoader} from './kode';
-import type {Seg} from './CurvePanel';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {EksporDialog, type Ekspor} from './EksporDialog';
 import {bedaProyek, type Editan} from '../model/manual';
@@ -75,8 +74,8 @@ export function App() {
 	const [toastMsg, setToastMsg] = useState('');
 	const toastTimer = useRef(0);
 	const [sheet, setSheet] = useState(false);
-	const [seg, setSeg] = useState<Seg | null>(null);
-	useEffect(() => setSeg(null), [selId]);
+	const [kSel, setKSel] = useState<KSel | null>(null); // ◆ terpilih di timeline (panel Keyframe)
+	useEffect(() => setKSel(null), [selId]);
 	const fileImg = useRef<HTMLInputElement>(null);
 	const fileAud = useRef<HTMLInputElement>(null);
 	const DUR = project.duration;
@@ -157,8 +156,24 @@ export function App() {
 		const n = (Object.values(l.keys) as {f: number}[][]).filter((k) => k.some((kk) => kk.f === frame)).length;
 		if (!n) return toast(`Tidak ada ◆ "${l.name}" di frame ${frame}. Klik ◆ di timeline untuk loncat ke sana, atau klik kanan ◆ untuk langsung menghapusnya`);
 		update((p) => { removeKeysAt(byId(p, l.id)!, frame); });
-		setSeg(null);
+		setKSel(null);
 		toast(`${n} ◆ dihapus di frame ${frame} · Ctrl+Z untuk membatalkan`);
+	};
+	/** Pilih semua ◆ layer terpilih (tombol Pilih semua ◆, Ctrl+A): diedit bersama di panel Keyframe. */
+	const doAllKeys = () => {
+		const l = needSel();
+		if (!l) return;
+		const keys = allKeyRefs(l);
+		if (!keys.length) return toast(`"${l.name}" belum punya ◆`);
+		setKSel({id: l.id, keys});
+		toast(`${keys.length} ◆ dipilih · seret salah satunya untuk menggeser semuanya, atau atur di panel kanan`);
+	};
+	const doDelSelKeys = () => {
+		const l = byId(project, kSel!.id);
+		if (!l || l.locked) return;
+		update((p) => removeKeyRefs(byId(p, l.id)!, kSel!.keys));
+		toast(`${kSel!.keys.length} ◆ dihapus · Ctrl+Z untuk membatalkan`);
+		setKSel(null);
 	};
 	const doCopyKeys = () => {
 		const l = needSel();
@@ -358,7 +373,7 @@ export function App() {
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			const t = e.target as HTMLElement;
-			if (e.key === 'Escape') { setMenu(null); setSheet(false); return; }
+			if (e.key === 'Escape') { setMenu(null); setSheet(false); setKSel(null); return; }
 			if ((t as HTMLInputElement).type === 'range' && e.key.startsWith('Arrow')) return;
 			if (t.closest('input:not([type=range]), textarea, select')) return;
 			const k = e.key.toLowerCase();
@@ -370,7 +385,8 @@ export function App() {
 			else if (e.key === 'Home') seek(0);
 			else if (e.key === 'End') seek(DUR - 1);
 			else if (e.ctrlKey && k === 'd') { e.preventDefault(); doDup(); }
-			else if (e.key === 'Delete') doDelete();
+			else if (e.ctrlKey && k === 'a') { e.preventDefault(); doAllKeys(); }
+			else if (e.key === 'Delete') { if (kSel?.keys.length) doDelSelKeys(); else doDelete(); }
 			else if (k === 's' && !e.ctrlKey) doCut('belah');
 			else if (k === 'k' && !e.ctrlKey) { if (e.shiftKey) doDelKey(); else doAddKey(); }
 			else if (e.key === '[') doCut('kiri');
@@ -440,15 +456,15 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={panelFrame.current} update={update} onDelete={doDelete} seg={seg} setSeg={setSeg} toast={toast} seek={seek} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={panelFrame.current} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} />
 
 			<Timeline
 				project={project}
 				frame={frame}
 				seek={seek}
 				onGrab={setGrab}
-				seg={seg}
-				setSeg={setSeg}
+				kSel={kSel}
+				setKSel={setKSel}
 				selId={selId}
 				select={setSelId}
 				ppf={ppf}
@@ -491,6 +507,7 @@ export function App() {
 							<span>Keyframe</span>
 							<button className="tb" title="Tambah ◆ di playhead untuk layer terpilih (semua pengaturan yang sudah ber-◆; kalau belum ada: Posisi X, Y, Z) (K)" aria-label="Tambah keyframe" onClick={doAddKey}><Icon name="kAdd" /></button>
 							<button className="tb" title="Hapus ◆ layer terpilih di playhead (Shift+K). Klik kanan ◆ di timeline = hapus satu ◆ itu" aria-label="Hapus keyframe" onClick={doDelKey}><Icon name="kDel" /></button>
+							<button className="tb" title="Pilih semua ◆ layer terpilih, lalu atur bersama di panel kanan (Ctrl+A). Shift+klik ◆ = pilih beberapa saja" aria-label="Pilih semua keyframe" onClick={doAllKeys}><Icon name="kAll" /></button>
 							<button className="tb" title="Salin semua ◆ layer terpilih, termasuk kurva dan efeknya" aria-label="Salin keyframe" onClick={doCopyKeys}><Icon name="kCopy" /></button>
 							<button className="tb" title="Tempel ◆ yang disalin ke layer terpilih, mulai dari playhead" aria-label="Tempel keyframe" onClick={doPasteKeys}><Icon name="kPaste" /></button>
 						</div>

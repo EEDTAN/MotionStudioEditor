@@ -1,8 +1,9 @@
 import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
-import {setValue, toggleKey} from '../model/ops';
+import {setValue, toggleKey, type KSel} from '../model/ops';
 import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop} from '../model/project';
-import {CurvePanel, NumField, type Seg} from './CurvePanel';
+import {NumField, type Seg} from './CurvePanel';
+import {KeyPanel} from './KeyPanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
 import {IsiAdegan} from './IsiAdegan';
@@ -11,7 +12,7 @@ import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
 type Update = (m: (p: Project) => void, undoable?: boolean) => void;
-type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; seg: Seg | null; setSeg: (s: Seg | null) => void; toast: (m: string) => void; seek: (f: number) => void};
+type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; kSel: KSel | null; setKSel: (s: KSel | null) => void; toast: (m: string) => void; seek: (f: number) => void};
 type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
 type ToolKey = 'move' | 'rotate' | 'scale' | 'skew';
 
@@ -120,7 +121,7 @@ let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
 /** Digambar ulang hanya kalau datanya berubah (fungsi di props diabaikan): playhead yang sama = panel yang sama. */
 export const RightPanel = memo(RightPanelBody, (a, b) => (Object.keys(a) as (keyof Props)[]).every((k) => typeof a[k] === 'function' || a[k] === b[k]));
-function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, setSeg, toast, seek}: Props) {
+function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, setKSel, toast, seek}: Props) {
 	const [panel, setPanel] = useState<PanelKey | null>(null);
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
@@ -134,12 +135,14 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 		);
 	const id = l.id, lock = l.locked;
 	const edit = (m: (x: Layer) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === id)!), undoable);
+	// tombol kurva (alat / efek): pilih ◆ awal ruas itu, panel Keyframe menampilkan kurvanya
+	const setSeg = (s: Seg) => setKSel({id: s.id, keys: [{p: s.p, f: l.keys[s.p]![s.i].f}]});
 	const live = (m: (x: Layer) => void) => { edit(m, armed.current); armed.current = false; };
 	const arm = () => { armed.current = true; };
 	const setTool = (t: ToolKey) => { lastTool = t; setToolState(t); };
 	const parents = project.layers.filter((p) => (isNull(p) || p.type === 'grup') && p.id !== l.id && !descendants(project, l.id).includes(p.id));
 	const list = isNull(l) ? [PANELS[0]] : l.type === 'efek' ? [PANELS[3]] : l.type === 'audio' ? [] : l.type === 'grup' ? PANELS.filter(([k]) => k === 'move' || k === 'fx' || k === 'blend') : PANELS.filter(([k]) => k !== 'audio' || l.video);
-	const ease = seg?.id === l.id;
+	const ease = kSel?.id === l.id && kSel.keys.length > 0;
 	const open = ease ? null : panel && list.some(([k]) => k === panel) ? panel : null;
 
 	/** kotak nilai + tombol ◆ untuk satu properti */
@@ -170,8 +173,8 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 
 	let body: React.ReactNode, title = '';
 	if (ease) {
-		title = 'Kurva Gerak';
-		body = <CurvePanel l={l} seg={seg!} setSeg={setSeg} frame={frame} update={update} toast={toast} />;
+		title = 'Keyframe';
+		body = <KeyPanel l={l} refs={kSel!.keys} setRefs={(keys) => setKSel(keys.length ? {id: l.id, keys} : null)} frame={frame} dur={project.duration} update={update} toast={toast} />;
 	} else if (l.type === 'audio') {
 		title = 'Audio';
 		body = sound;
@@ -356,7 +359,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, seg, set
 		);
 
 	// dari kurva kembali ke panel asalnya: pengaturan efek → Efek, lainnya → Pindah
-	const back = () => { if (ease) { setPanel(seg!.p.includes('.') ? 'fx' : 'move'); setSeg(null); } else setPanel(null); };
+	const back = () => { if (ease) { setPanel(kSel!.keys[0].p.includes('.') ? 'fx' : 'move'); setKSel(null); } else setPanel(null); };
 	return (
 		<aside className="right" aria-label="Pengaturan layer">
 			<div className="lhead">

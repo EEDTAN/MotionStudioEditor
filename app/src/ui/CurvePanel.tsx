@@ -29,10 +29,10 @@ export function NumField({value, min = -1e9, max = 1e9, label, disabled, onCommi
 	);
 }
 
-type Props = {l: Layer; seg: Seg; setSeg: (s: Seg) => void; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; toast: (m: string) => void};
+type Props = {l: Layer; seg: Seg; semua?: {p: AnyProp; i: number}[]; setSeg: (s: Seg) => void; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; toast: (m: string) => void};
 
 /** Panel kurva gerak seperti Alight Motion: grafik + titik seret, 3 kelompok, ‹ › ganti jenis, preset, Balik, menu ⋯. */
-export function CurvePanel({l, seg, setSeg, frame, update, toast}: Props) {
+export function CurvePanel({l, seg, semua = [], setSeg, frame, update, toast}: Props) {
 	const [menu, setMenu] = useState(false);
 	const [, rerender] = useState(0);
 	const k = l.keys[seg.p], a = k?.[seg.i], b = k?.[seg.i + 1];
@@ -40,7 +40,11 @@ export function CurvePanel({l, seg, setSeg, frame, update, toast}: Props) {
 	const e = a.ease;
 	const yLim = (y: number) => (overshoot ? Math.max(-0.6, Math.min(1.6, y)) : Math.max(0, Math.min(1, y)));
 	/** ubah ◆ awal ruas ini di salinan proyek */
-	const setKey = (m: (a: Key) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === l.id)!.keys[seg.p]![seg.i]), undoable);
+	const setKey = (m: (a: Key) => void, undoable = true) => update((p) => {
+		const x = p.layers.find((y) => y.id === l.id)!, a = x.keys[seg.p]![seg.i];
+		m(a);
+		for (const s of semua) { const b = x.keys[s.p]?.[s.i]; if (b) b.ease = structuredClone(a.ease); } // ◆ lain yang ikut terpilih
+	}, undoable);
 	const setEase = (ez: Ease) => { setKey((a) => { a.ease = ez; }); setMenu(false); };
 	const custom = (m: (e: Ease) => void, undoable = true) => setKey((a) => { m(a.ease); a.ease.i = -1; delete a.ease.r; }, undoable);
 
@@ -101,7 +105,7 @@ export function CurvePanel({l, seg, setSeg, frame, update, toast}: Props) {
 	return (
 		<div>
 			<div style={{marginBottom: 8}}><b>{l.name}</b><br /><span style={{color: 'var(--dim)'}}>{propLabel(l, seg.p)} · frame {a.f} → {b.f} · {round(a.v)} → {round(b.v)}</span></div>
-			{tabs.length > 1 && (
+			{tabs.length > 1 && !semua.length && ( // banyak ◆ terpilih: satu kurva untuk semua, tanpa tab per pengaturan
 				<div className="ptabs" role="tablist">
 					{tabs.map((p) => <button key={p} role="tab" aria-selected={p === seg.p} onClick={() => pickProp(p)}>{propLabel(l, p)}</button>)}
 				</div>
