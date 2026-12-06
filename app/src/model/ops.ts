@@ -34,26 +34,28 @@ export const setValue = (l: Layer, prop: AnyProp, v: number, f: number) => {
 		else { k.push(key(f, v)); k.sort((a, b) => a.f - b.f); }
 	} else setBase(l, prop, v);
 };
+/** Nilai yang ditampilkan panel: tepat satu ◆ pengaturan ini terpilih = nilai ◆ itu; selain itu nilai di frame f. */
+export const nilaiDi = (l: Layer, prop: AnyProp, f: number, pilih: KeyRef[] = []) => {
+	const sel = (l.keys[prop] ?? []).filter((kk) => pilih.some((r) => r.p === prop && r.f === kk.f));
+	return sel.length === 1 ? sel[0].v : valueAt(l, prop, f);
+};
 /**
- * Ubah nilai dari editor tanpa membuat ◆ baru: tanpa ◆ = nilai dasar; ada ◆ di frame f = ◆ itu; selain itu ◆ terpilih
- * pengaturan ini (pilih) diubah supaya nilai di playhead jadi v, jadi playhead boleh di frame mana saja untuk melihat preview.
- * false = tidak ada yang diubah (perlu memilih ◆ dulu). ◆ baru hanya lewat tombol ◆.
+ * Ubah nilai dari editor tanpa membuat ◆ baru. Ada ◆ terpilih di pengaturan ini = yang berubah hanya ◆ terpilih (satu ◆ =
+ * jadi v; beberapa = digeser sebesar selisihnya), di mana pun playhead-nya. Tidak ada yang terpilih: ◆ di frame f, atau nilai
+ * dasar kalau pengaturan ini belum punya ◆. false = tidak ada yang diubah (perlu memilih ◆ dulu). ◆ baru hanya lewat tombol ◆.
  */
 export const ubahNilai = (l: Layer, prop: AnyProp, v: number, f: number, pilih: KeyRef[] = []) => {
 	const k = l.keys[prop];
 	if (!k?.length) { setBase(l, prop, v); return true; }
+	const sel = k.filter((kk) => pilih.some((r) => r.p === prop && r.f === kk.f));
+	if (sel.length) {
+		const d = v - nilaiDi(l, prop, f, pilih);
+		for (const kk of sel) kk.v += d;
+		return true;
+	}
 	const at = k.find((kk) => kk.f === f);
 	if (at) { at.v = v; return true; }
-	const sel = k.filter((kk) => pilih.some((r) => r.p === prop && r.f === kk.f));
-	if (!sel.length) return false;
-	// nilai di playhead berubah linear terhadap nilai ◆: ubah ◆ terpilih secukupnya supaya di playhead jadi v (kalau ◆ itu
-	// hampir tidak berpengaruh di sini, cukup geser sebesar selisihnya)
-	const v0 = valueAt(l, prop, f);
-	for (const kk of sel) kk.v += 1;
-	const g = valueAt(l, prop, f) - v0;
-	const t = Math.abs(g) > 0.2 ? (v - v0) / g : v - v0;
-	for (const kk of sel) kk.v += t - 1;
-	return true;
+	return false;
 };
 let pesanTerakhir = 0;
 /** Pesan "pilih ◆ dulu" (paling sering sekali per 3 detik, supaya seretan tidak memenuhi layar). */

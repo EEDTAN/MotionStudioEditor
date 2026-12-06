@@ -1,6 +1,6 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, ubahNilai, perluPilihKey, type CutMode, type KeyClip, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
+import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, ubahNilai, nilaiDi, perluPilihKey, type CutMode, type KeyClip, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
 import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
@@ -223,7 +223,7 @@ export function App() {
 		setSelId(id);
 		const l = byId(project, id);
 		if (!l || l.locked) return;
-		const k = project.width / pw, x0 = e.clientX, y0 = e.clientY, bx = valueAt(l, 'x', frame), by = valueAt(l, 'y', frame), f = frame;
+		const k = project.width / pw, x0 = e.clientX, y0 = e.clientY, ksl = kSel?.id === l.id ? kSel.keys : [], bx = nilaiDi(l, 'x', frame, ksl), by = nilaiDi(l, 'y', frame, ksl), f = frame;
 		let started = false;
 		dragWin((m) => {
 			const dx = (m.clientX - x0) * k, dy = (m.clientY - y0) * k;

@@ -1,6 +1,6 @@
 import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
-import {perluPilihKey, toggleKey, ubahNilai, type KSel} from '../model/ops';
+import {nilaiDi, perluPilihKey, toggleKey, ubahNilai, type KSel} from '../model/ops';
 import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop, type AnyProp} from '../model/project';
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
@@ -143,7 +143,8 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	const id = l.id, lock = l.locked;
 	const edit = (m: (x: Layer) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === id)!), undoable);
 	/** Ubah nilai tanpa ◆ baru: di frame tanpa ◆, yang berubah ◆ terpilih (ops.ubahNilai). */
-	const setValue = (x: Layer, p: AnyProp, v: number, f: number) => { if (!ubahNilai(x, p, v, f, kSel?.id === x.id ? kSel.keys : [])) perluPilihKey(toast); };
+	const ks = kSel?.id === id ? kSel.keys : [];
+	const setValue = (x: Layer, p: AnyProp, v: number, f: number) => { if (!ubahNilai(x, p, v, f, ks)) perluPilihKey(toast); };
 	// tombol kurva (alat / efek): pilih ◆ awal ruas itu, panel Keyframe menampilkan kurvanya
 	// tombol kurva: kalau ◆ pengaturan itu sudah terpilih, kurvanya untuk semua ◆ terpilih; kalau belum, pilih ◆ awal ruas di playhead
 	const setSeg = (s: Seg) => {
@@ -173,8 +174,8 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		const k = l.keys[p] ?? [], on = k.some((kk) => kk.f === frame);
 		return (
 			<div className={'vb' + (abu(p) ? ' abu' : '')} key={p} inert={abu(p)}>
-				<NumField label={PROPS[p][0]} value={valueAt(l, p, frame)} disabled={lock} onCommit={(v) => edit((x) => setValue(x, p, v, frame))} />
-				<Jog label={'Geser ' + PROPS[p][0]} value={valueAt(l, p, frame)} min={LIMIT[p]?.[0]} max={LIMIT[p]?.[1]} disabled={lock} onDrag={(v, first) => edit((x) => setValue(x, p, v, frame), first)} />
+				<NumField label={PROPS[p][0]} value={nilaiDi(l, p, frame, ks)} disabled={lock} onCommit={(v) => edit((x) => setValue(x, p, v, frame))} />
+				<Jog label={'Geser ' + PROPS[p][0]} value={nilaiDi(l, p, frame, ks)} min={LIMIT[p]?.[0]} max={LIMIT[p]?.[1]} disabled={lock} onDrag={(v, first) => edit((x) => setValue(x, p, v, frame), first)} />
 				<div className="lab">
 					<button className={'kf' + (on ? ' on' : k.length ? ' has' : '')} title="Tambah/hapus keyframe di frame ini" aria-label={'Keyframe ' + PROPS[p][0]} aria-pressed={on} disabled={lock}
 						onClick={() => edit((x) => toggleKey(x, p, frame))}>{on || k.length ? '◆' : '◇'}</button>
@@ -261,7 +262,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				(m) => {
 					const d = T.drag(m.clientX - lx, m.clientY - ly, n);
 					lx = m.clientX; ly = m.clientY;
-					edit((x) => { for (const [p, dv] of Object.entries(d) as [Prop, number][]) if (!abu(p)) setValue(x, p, round(valueAt(x, p, f) + dv), f); }, first);
+					edit((x) => { for (const [p, dv] of Object.entries(d) as [Prop, number][]) if (!abu(p)) setValue(x, p, round(nilaiDi(x, p, f, ks) + dv), f); }, first);
 					first = false;
 					dot.current!.style.transform = `translate(${Math.max(-120, Math.min(120, m.clientX - x0))}px,${Math.max(-55, Math.min(55, m.clientY - y0))}px)`;
 				},
