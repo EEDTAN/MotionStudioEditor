@@ -314,6 +314,17 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isifolder.kini > summary { color: var(--acc); }
 .isi .letak button { font-size: 11px; padding: 2px 7px; border-radius: 6px; color: var(--dim); background: #202233; }
 .isi .letak button:hover { color: var(--text); border-color: var(--acc); }
+/* baris yang diklik di preview: kotak hijau tebal, beda dari "sedang tampil" */
+.isi .isirow.pilih { border: 2px solid var(--acc); background: var(--acc-soft); padding: 5px; }
+.isitab { display: flex; gap: 4px; margin-bottom: 10px; }
+.isitab button { flex: 1; background: transparent; }
+.isitab button[aria-selected=true] { background: var(--panel2); border-color: var(--acc); color: var(--acc); }
+.isi .keel { font-size: 12px; padding: 0 4px; border: 0; background: none; color: var(--dim); text-decoration: underline dotted; }
+.isi .keel:hover { color: var(--acc); }
+.isi .elnama { text-align: left; background: none; border: 0; padding: 2px 0; }
+.isi .elnama small { color: var(--acc); }
+.isi .gerak { display: grid; gap: 8px; margin: 4px 0; }
+.isi .gerak .pad { margin-top: 0; height: 120px; }
 
 /* jendela Ekspor (seperti Render di Remotion Studio) */
 .dlg.ekspor { width: 640px; }

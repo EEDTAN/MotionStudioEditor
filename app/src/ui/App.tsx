@@ -11,6 +11,7 @@ import {kodeLoader} from './kode';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {EksporDialog, type Ekspor} from './EksporDialog';
 import {KurvaTab} from './KurvaTab';
+import type {Fokus} from './IsiAdegan';
 import {bedaProyek, type Editan} from '../model/manual';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
@@ -219,8 +220,23 @@ export function App() {
 		toast(`Menyalin ${f.name} ke folder proyek…`);
 		uploadMedia(slug, f).then(({src}) => doAdd(type, {name: f.name, src, video: f.type.startsWith('video/')}), (err) => toast('Gagal menyalin file: ' + err.message));
 	};
-	/** Tekan elemen di preview: pilih layer, lalu seret untuk memindahkan (X, Y). */
+	/** Klik elemen bernama di dalam adegan kode: buka isiannya (teks / foto) atau elemennya di panel Isi Adegan. */
+	const [fokus, setFokus] = useState<Fokus | null>(null);
+	const fokusDari = (e: React.PointerEvent): Fokus | null => {
+		const t = e.target as Element, el = t.closest?.('[data-nama]');
+		if (!el) return null;
+		const tempat = (el.getAttribute('data-dunia') ?? '') + '/' + el.getAttribute('data-nama');
+		// teks milik elemen yang persis diklik (node teks langsungnya, bukan teks anak-anaknya): klik di bagian kosong = elemennya
+		const teks = [...t.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(' ').trim() || null;
+		// foto di bawah kursor walau tertutup lapisan tembus pandang (teks di atas foto) dari elemen yang sama
+		const img = teks ? null : document.elementsFromPoint(e.clientX, e.clientY).find((x): x is HTMLImageElement => x instanceof HTMLImageElement && el.contains(x));
+		const foto = img ? decodeURIComponent(new URL(img.src, location.href).pathname) : null;
+		return {tempat, teks, foto, n: Date.now()};
+	};
+	/** Tekan elemen di preview: pilih layer, lalu seret untuk memindahkan (X, Y). Di adegan kode: elemennya (Alt = layernya). */
 	const pickNow = (id: string | null, e: React.PointerEvent) => {
+		const fk = !e.altKey && byId(project, id)?.type === 'kode' ? fokusDari(e) : null;
+		if (fk) { setSelId(null); setFokus(fk); return; }
 		setSelId(id);
 		const l = byId(project, id);
 		if (!l || l.locked) return;
@@ -471,7 +487,7 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={panelFrame.current} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={panelFrame.current} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} fokus={fokus} />
 
 			<Timeline
 				project={project}
