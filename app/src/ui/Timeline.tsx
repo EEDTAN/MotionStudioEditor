@@ -289,7 +289,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 					{allKeyFrames(l).map((f) => <div key={f} className={'dk' + (f < a || f > b ? ' luar' : '')} style={{left: fx(f) - fx(a)}} />)}
 					<button className="grip" tabIndex={-1} title="Seret naik/turun untuk mengubah urutan" aria-label={'Ubah urutan ' + l.name}><Icon name="grip" /></button>
 					{s && !l.locked && (() => {
-						const t = isNull(l) && !empty ? 'Seret untuk memanjangkan/memendekkan batang (◆ tetap di tempat) · Alt + seret = regangkan/mampatkan gerakan' : 'Seret untuk memanjangkan/memendekkan';
+						const t = isNull(l) && !empty ? 'Seret untuk memanjangkan/memendekkan batang, ◆ ikut diregangkan/dimampatkan · Alt + seret = batang saja (◆ tetap di tempat)' : 'Seret untuk memanjangkan/memendekkan';
 						return [<div key="l" className="trim l" title={t} data-trim="l">‹</div>, <div key="r" className="trim r" title={t} data-trim="r">›</div>];
 					})()}
 				</div>
@@ -333,8 +333,8 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 				</div>
 			)}
 			<div className="area" ref={areaRef} onScroll={(e) => { const t = e.currentTarget; setView({top: t.scrollTop, h: t.clientHeight}); }}>
-				<div className="lc">{left}</div>
-				<div className={'tv' + (grabbing ? ' grabbing' : '')} ref={tvRef} onPointerDown={(e) => startScrub(e, () => setKSel(null))}>
+				<div className="lc" onPointerDown={(e) => { if (e.target === e.currentTarget) select(null); }}>{left}</div>
+				<div className={'tv' + (grabbing ? ' grabbing' : '')} ref={tvRef} onPointerDown={(e) => startScrub(e, () => { setKSel(null); select(null); }) /* bar, ◆ dan kurva menghentikan event sendiri: yang sampai sini = klik di ruang kosong */}>
 					<div className="tin" style={{width: fx(DUR), transform: `translateX(${c - fx(frame)}px)`}}>
 						{rows}
 						{!list.length && <div className="tlempty">Belum ada layer.</div>}

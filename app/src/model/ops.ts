@@ -179,10 +179,10 @@ export function cutRight(p: Project, id: string, frame: number) {
 
 /**
  * Seret batang di timeline, dihitung dari keadaan awal seretan (orig) supaya hasilnya tidak menumpuk.
- * mode 'geser' = pindah waktu (◆ ikut); 'l'/'r' = trim batang saja (◆ tetap, boleh di luar batang).
- * regang (Alt) pada Null: semua ◆ diregangkan/dimampatkan proporsional bersama batangnya.
+ * mode 'geser' = pindah waktu (◆ ikut); 'l'/'r' = trim. Null: semua ◆ ikut diregangkan/dimampatkan proporsional bersama
+ * batangnya; alt (Alt) = batang saja (◆ tetap, boleh di luar batang). Layer lain: trim batang saja.
  */
-export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: number, regang = false) {
+export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: number, alt = false) {
 	const l = byId(p, orig.id)!, DUR = p.duration;
 	const [a0, b0] = spanOf(orig);
 	if (mode === 'geser') {
@@ -193,7 +193,7 @@ export function dragBar(p: Project, orig: Layer, mode: 'geser' | 'l' | 'r', d: n
 		l.end = orig.end + dd;
 		return;
 	}
-	if (isNull(orig) && (regang || !orig.batang) && allKeyFrames(orig).length) {
+	if (isNull(orig) && (!alt || !orig.batang) && allKeyFrames(orig).length) {
 		const minLen = Math.max(1, allKeyFrames(orig).length - 1);
 		const na = mode === 'l' ? Math.max(0, Math.min(b0 - minLen, a0 + d)) : a0;
 		const nb = mode === 'r' ? Math.min(DUR - 1, Math.max(a0 + minLen, b0 + d)) : b0;

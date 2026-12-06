@@ -34,7 +34,7 @@ removeKeyRefs(D, [{p: 'x', f: 15}]);
 cek(D.keys.x!.length === 3 && allKeyRefs(D).length === 3, 'hapus ◆ terpilih');
 console.log('ok ◆');
 
-// Null dengan batang sendiri: ◆ boleh di luar batang, batang tidak ikut memanjang; trim = batang saja, Alt = regangkan
+// Null dengan batang sendiri: ◆ boleh di luar batang, batang tidak ikut memanjang; trim = ◆ ikut diregangkan, Alt = batang saja
 import {dragBar} from './ops';
 import {normalizeProject, spanOf} from './project';
 const q = normalizeProject({...p, layers: [{...newLayer(p, {type: 'null', name: 'Lama'}), keys: {x: [k(10, 0), k(40, 9)]}}]} as Project);
@@ -43,8 +43,8 @@ if (!N.batang || spanOf(N).join() !== '10,40') throw new Error('migrasi batang N
 moveKeys(N, [{p: 'x', f: 40}], 30);
 if (spanOf(N).join() !== '10,40') throw new Error('batang ikut memanjang');
 const o = structuredClone(N);
-dragBar(q, o, 'r', -10);
-if (spanOf(N).join() !== '10,30' || N.keys.x![1].f !== 70) throw new Error('trim mengubah ◆');
 dragBar(q, o, 'r', -10, true);
-if (spanOf(N).join() !== '10,30' || N.keys.x!.map((x) => x.f).join() !== '10,50') throw new Error('Alt regang salah: ' + N.keys.x!.map((x) => x.f));
+if (spanOf(N).join() !== '10,30' || N.keys.x![1].f !== 70) throw new Error('Alt trim mengubah ◆');
+dragBar(q, o, 'r', -10);
+if (spanOf(N).join() !== '10,30' || N.keys.x!.map((x) => x.f).join() !== '10,50') throw new Error('trim regang salah: ' + N.keys.x!.map((x) => x.f));
 console.log('ok batang');
