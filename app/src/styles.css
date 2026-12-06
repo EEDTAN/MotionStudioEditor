@@ -350,3 +350,32 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 /* menu klik kanan layer */
 .ctxmenu { top: auto; z-index: 200; }
 .dropdown button:disabled { opacity: 0.4; cursor: not-allowed; background: none; }
+
+/* Tab Kurva (KurvaTab.tsx) */
+.menu-tab { background: transparent; border-color: transparent; margin-left: 2px; }
+.menu-tab:hover, .menu-tab[aria-pressed=true] { background: var(--panel2); }
+.dlg.kurvatab { width: 780px; }
+.kt-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.kt-head h2 { margin: 0; }
+.kt-body { display: grid; grid-template-columns: 330px 1fr; gap: 18px; }
+.kt-graf { width: 100%; background: #1d1f2e; border: 1px solid var(--line); border-radius: 10px; touch-action: none; }
+.kt-kotak { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
+.kt-diag { stroke: var(--line); }
+.kt-tangan { stroke: var(--dim); stroke-width: 1.5; }
+.kt-kurva { fill: none; stroke: var(--acc); stroke-width: 3; }
+.kt-titik { fill: var(--acc); }
+.kt-pegangan { fill: #fff; stroke: var(--bg); stroke-width: 2; cursor: grab; }
+.kt-pegangan:active { cursor: grabbing; }
+.kt-preset { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.kt-preset button { font-size: 12px; }
+.kt-angka { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.kt-angka label { display: grid; gap: 3px; color: var(--dim); font-size: 12px; }
+.kt-pratinjau { display: grid; gap: 6px; margin-top: 12px; padding: 10px; background: #1d1f2e; border: 1px solid var(--line); border-radius: 10px; }
+.kt-jalur { position: relative; height: 34px; border-bottom: 1px dashed var(--line); }
+.kt-jalur span { position: absolute; left: 0; top: 9px; color: var(--dim); font-size: 12px; }
+.kt-jalur i { position: absolute; top: 4px; width: 26px; height: 26px; border-radius: 7px; background: var(--acc); }
+.kt-jalur.teks { overflow: hidden; height: 40px; }
+.kt-jalur.teks b { position: absolute; right: 10px; top: 4px; font-size: 22px; font-weight: 800; }
+.kt-salin { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+.kt-salin code { flex: 1; background: #1d1f2e; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 12px; user-select: text; }
+.kt-salin .btn-acc { margin-left: 0; }

@@ -10,6 +10,7 @@ import {Icon, Logo} from './icons';
 import {kodeLoader} from './kode';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {EksporDialog, type Ekspor} from './EksporDialog';
+import {KurvaTab} from './KurvaTab';
 import {bedaProyek, type Editan} from '../model/manual';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
@@ -47,7 +48,7 @@ export function App() {
 	const center = useRef<HTMLElement>(null);
 	const [frame, setFrame] = useState(0);
 	const [playing, setPlaying] = useState(false);
-	const [selId, setSelId] = useState<string | null>(project.layers[0]?.id ?? null);
+	const [selId, setSelId] = useState<string | null>(null); // tidak ada layer terpilih saat editor dibuka
 	const [ppf, setPpfRaw] = useState(0);
 	const [box, setBox] = useState({w: 440, h: 440});
 	const [slug, setSlug] = useState<string | null>(null);
@@ -240,7 +241,7 @@ export function App() {
 		load(p);
 		setSlug(s);
 		localStorage.setItem('msp-proyek', s);
-		setSelId(p.layers[0]?.id ?? null);
+		setSelId(null);
 		setPpfRaw(0);
 		player.current?.seekTo(0);
 		setFrame(0);
@@ -345,6 +346,7 @@ export function App() {
 	// ---------------- ekspor MP4 (Langkah 7)
 	// tombol Ekspor membuka jendela pengaturan dulu; ekspor mulai dari jendela itu
 	const [ekspor, setEkspor] = useState(false);
+	const [kurvaTab, setKurvaTab] = useState(false);
 	const doExport = () => { if (slug && exp?.state !== 'jalan') setEkspor(true); };
 	const mulaiEkspor = async (o: Ekspor) => {
 		if (!slug) return;
@@ -443,11 +445,12 @@ export function App() {
 				<Menu name="Tambah Layer" open={menu === 'Tambah Layer'} setOpen={setMenu} items={SHEET.map(([t, n]): MenuItem => [n, '', () => doAdd(t)])} />
 				<Menu name="Tampilan" open={menu === 'Tampilan'} setOpen={setMenu}
 					items={[['Bingkai semua Null', showAllNull ? 'nyala' : 'mati', () => setShowAllNull((v) => !v)], ['Preview layar penuh', '', () => player.current?.requestFullscreen()]]} />
+				<button className="menu-tab" aria-pressed={kurvaTab} title="Coba kurva gerak, lihat pratinjaunya, lalu salin untuk dikirim" onClick={() => setKurvaTab((v) => !v)}>Kurva</button>
 				<div className="projname">Proyek: <b>{project.name}</b> · {project.width}×{project.height} · {project.fps} fps · {Math.round((DUR / project.fps) * 10) / 10} detik<span className="saved" role="status">{saved ? 'Tersimpan' : 'Menyimpan…'}</span></div>
 				<button className="btn-acc" onClick={doExport} disabled={exp?.state === 'jalan'}>{exp?.state === 'jalan' ? 'Mengekspor…' : 'Ekspor…'}</button>
 			</header>
 
-			<section className="center" ref={center} aria-label="Preview">
+			<section className="center" ref={center} aria-label="Preview" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.preview-player, .savedpop')) setSelId(null); }}>
 				<div className="viewlabel">Preview Remotion · klik elemen untuk memilih layer</div>
 				{pop && <div key={pop.k} className="savedpop" role="status" aria-live="polite"><b>✓ Tersimpan</b><span>{pop.t}</span></div>}
 				<Player
@@ -540,6 +543,7 @@ export function App() {
 			<input ref={fileImg} type="file" accept="image/*,video/*" hidden onChange={onFile('gambar')} />
 			<input ref={fileAud} type="file" accept="audio/*" hidden onChange={onFile('audio')} />
 			{dlg && <ProjectDialog mode={dlg} project={project} slug={slug} onClose={() => setDlg(null)} onSubmit={(st) => submitDlg(st).catch((e) => toast('Gagal: ' + e.message))} onOpen={(s) => openSlug(s).catch((e) => toast('Gagal membuka: ' + e.message))} />}
+			{kurvaTab && <KurvaTab fps={project.fps} onClose={() => setKurvaTab(false)} toast={toast} />}
 			{ekspor && slug && <EksporDialog project={project} slug={slug} frame={frame} onClose={() => setEkspor(false)} onStart={mulaiEkspor} />}
 			{exp && exp.state !== 'idle' && (
 				<div className="exportbox" role="status" aria-live="polite">

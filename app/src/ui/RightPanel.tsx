@@ -132,7 +132,12 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	if (!l)
 		return (
 			<aside className="right" aria-label="Pengaturan layer">
-				<div className="empty">Belum ada layer yang dipilih.<br />Klik batang layer di timeline atau klik elemennya di preview.</div>
+				<div className="pbody">
+					<div className="plist">
+						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
+						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} />
+					</div>
+				</div>
 			</aside>
 		);
 	const id = l.id, lock = l.locked;
