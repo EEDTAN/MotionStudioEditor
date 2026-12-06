@@ -172,7 +172,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 
 	const terpilih = (l: Layer, p: AnyProp, f: number) => kSel?.id === l.id && kSel.keys.some((r) => r.p === p && r.f === f);
 	/**
-	 * Klik ◆ = pilih ◆ itu (panel Keyframe: frame, nilai, kurva) dan loncat ke sana. Shift+klik = tambah/kurangi pilihan.
+	 * Klik ◆ = pilih ◆ itu (panel Keyframe: frame, nilai, kurva); playhead tidak pindah (klik dua kali = loncat ke sana). Shift+klik = tambah/kurangi pilihan.
 	 * Seret = geser waktu semua ◆ terpilih bersama, tidak melewati ◆ lain yang tidak terpilih.
 	 */
 	const diaDown = (e: React.PointerEvent, l: Layer, p: AnyProp, i: number) => {
@@ -182,7 +182,7 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 		if (e.shiftKey) return setKSel({id: l.id, keys: sudah ? cur.filter((r) => !(r.p === p && r.f === f0)) : [...cur, ini]});
 		const refs = sudah ? cur : [ini];
 		if (!sudah) setKSel({id: l.id, keys: refs});
-		if (l.locked) return seek(f0);
+		if (l.locked) return;
 		const [lo, hi] = keyRange(l, refs, DUR), asli = structuredClone(l.keys), x0 = e.clientX;
 		let d0 = 0, moved = false;
 		dragWin(
@@ -197,7 +197,6 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 			() => {
 				if (moved) return;
 				if (sudah && refs.length > 1) setKSel({id: l.id, keys: [ini]}); // klik biasa pada pilihan banyak = pilih yang ini saja
-				seek(f0);
 			},
 		);
 	};
@@ -245,8 +244,9 @@ export function Timeline({project, frame, seek, selId, select, ppf: ppfState, se
 							onPointerDown={(e) => startScrub(e, () => setKSel({id: l.id, keys: [{p, f: kk.f}]}))} />
 					))}
 					{k.map((kk, i) => (
-						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '') + (kk.f < l0 || kk.f > l1 ? ' luar' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
+						<div key={i} className={'dia' + (kk.f === atF ? ' at' : '') + (terpilih(l, p, kk.f) ? ' sel' : '') + (kk.f < l0 || kk.f > l1 ? ' luar' : '')} title={`${nm} · frame ${kk.f} · ${Math.round(kk.v * 100) / 100} · klik = pilih (Shift = tambah), klik dua kali = loncat ke sini, seret = geser, klik kanan = hapus`} style={{left: fx(kk.f)}}
 							onPointerDown={(e) => diaDown(e, l, p, i)}
+							onDoubleClick={(e) => { e.stopPropagation(); seek(kk.f); }}
 							onContextMenu={(e) => { e.preventDefault(); if (l.locked) return; setKSel(null); update((pr) => toggleKey(pr.layers.find((x) => x.id === l.id)!, p, kk.f)); }} />
 					))}
 				</div>,
