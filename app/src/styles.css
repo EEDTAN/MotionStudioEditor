@@ -325,6 +325,8 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isi .elnama small { color: var(--acc); }
 .isi .gerak { display: grid; gap: 8px; margin: 4px 0; }
 .isi .gerak .pad { margin-top: 0; height: 120px; }
+/* garis hijau di preview untuk isian / elemen yang dipilih di panel (hanya editor) */
+.tandapv { position: fixed; border: 2px solid var(--acc); border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.55); pointer-events: none; z-index: 50; }
 
 /* jendela Ekspor (seperti Render di Remotion Studio) */
 .dlg.ekspor { width: 640px; }
