@@ -316,7 +316,8 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isi .letak button:hover { color: var(--text); border-color: var(--acc); }
 /* baris yang diklik di preview: kotak hijau tebal, beda dari "sedang tampil" */
 .isi .isirow.pilih { border: 2px solid var(--acc); background: var(--acc-soft); padding: 5px; }
-.isitab { display: flex; gap: 4px; margin-bottom: 10px; }
+/* tab menempel di atas panel (.pbody yang digulir, padding 12px); isinya tergulir di bawahnya */
+.isitab { display: flex; gap: 4px; margin: -12px -12px 10px; padding: 12px 12px 8px; position: sticky; top: -12px; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); }
 .isitab button { flex: 1; background: transparent; }
 .isitab button[aria-selected=true] { background: var(--panel2); border-color: var(--acc); color: var(--acc); }
 .isi .keel { font-size: 12px; padding: 0 4px; border: 0; background: none; color: var(--dim); text-decoration: underline dotted; }
