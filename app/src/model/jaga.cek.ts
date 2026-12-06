@@ -48,3 +48,13 @@ if (spanOf(N).join() !== '10,30' || N.keys.x![1].f !== 70) throw new Error('Alt 
 dragBar(q, o, 'r', -10);
 if (spanOf(N).join() !== '10,30' || N.keys.x!.map((x) => x.f).join() !== '10,50') throw new Error('trim regang salah: ' + N.keys.x!.map((x) => x.f));
 console.log('ok batang');
+
+// ubah nilai dari editor: tidak pernah membuat ◆ baru
+import {ubahNilai} from './ops';
+const U = newLayer(p, {type: 'bentuk', name: 'Uji ubah'});
+U.keys = {x: [k(0, 0), k(20, 100)]};
+cek(!ubahNilai(U, 'x', 70, 10) && U.keys.x!.length === 2 && U.keys.x![0].v === 0 && U.keys.x![1].v === 100, 'tanpa ◆ terpilih: tidak berubah');
+cek(ubahNilai(U, 'x', 60, 10, [{p: 'x', f: 20}]) && U.keys.x!.length === 2 && Math.abs(U.keys.x![1].v - 120) < 1e-3 && Math.abs(valueAt(U, 'x', 10) - 60) < 1e-3, '◆ terpilih diubah supaya nilai di playhead = yang diketik');
+cek(ubahNilai(U, 'x', 5, 0) && U.keys.x![0].v === 5 && U.keys.x!.length === 2, '◆ di playhead diubah langsung');
+cek(ubahNilai(U, 'y', 7, 10) && U.base.y === 7 && !U.keys.y, 'tanpa ◆: nilai dasar');
+console.log('ok ubah nilai');

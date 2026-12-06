@@ -1,6 +1,6 @@
 import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
-import {setValue, toggleKey, type KSel} from '../model/ops';
+import {perluPilihKey, toggleKey, ubahNilai, type KSel} from '../model/ops';
 import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop, type AnyProp} from '../model/project';
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
@@ -142,6 +142,8 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		);
 	const id = l.id, lock = l.locked;
 	const edit = (m: (x: Layer) => void, undoable = true) => update((p) => m(p.layers.find((x) => x.id === id)!), undoable);
+	/** Ubah nilai tanpa ◆ baru: di frame tanpa ◆, yang berubah ◆ terpilih (ops.ubahNilai). */
+	const setValue = (x: Layer, p: AnyProp, v: number, f: number) => { if (!ubahNilai(x, p, v, f, kSel?.id === x.id ? kSel.keys : [])) perluPilihKey(toast); };
 	// tombol kurva (alat / efek): pilih ◆ awal ruas itu, panel Keyframe menampilkan kurvanya
 	// tombol kurva: kalau ◆ pengaturan itu sudah terpilih, kurvanya untuk semua ◆ terpilih; kalau belum, pilih ◆ awal ruas di playhead
 	const setSeg = (s: Seg) => {
@@ -353,7 +355,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		);
 	} else if (open === 'fx') {
 		title = PANELS[3][2];
-		body = <FxPanel l={l} frame={frame} lock={lock} edit={edit} setSeg={setSeg} toast={toast} aktif={aktif} />;
+		body = <FxPanel l={l} frame={frame} lock={lock} edit={edit} setSeg={setSeg} toast={toast} aktif={aktif} pilih={kSel?.id === l.id ? kSel.keys : []} />;
 	} else if (open === 'blend') {
 		title = PANELS[4][2];
 		body = (
@@ -420,7 +422,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 
 /** Saklar "Jaga gerakan sesudahnya" (berlaku untuk semua Null, diingat di browser ini). Logikanya: jagaSesudah di ops.ts. */
 function JagaSesudah() {
-	const [on, setOn] = useState(() => localStorage.getItem('jagaSesudah') !== '0');
+	const [on, setOn] = useState(() => localStorage.getItem('jagaSesudah') === '1');
 	return (
 		<label className="switch" style={{marginTop: 12}} title="Mengubah nilai Null ini tidak menggeser Null sesudahnya: Null berikutnya diberi kebalikannya">
 			<input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); localStorage.setItem('jagaSesudah', e.target.checked ? '1' : '0'); }} />

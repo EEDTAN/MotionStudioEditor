@@ -34,6 +34,34 @@ export const setValue = (l: Layer, prop: AnyProp, v: number, f: number) => {
 		else { k.push(key(f, v)); k.sort((a, b) => a.f - b.f); }
 	} else setBase(l, prop, v);
 };
+/**
+ * Ubah nilai dari editor tanpa membuat ◆ baru: tanpa ◆ = nilai dasar; ada ◆ di frame f = ◆ itu; selain itu ◆ terpilih
+ * pengaturan ini (pilih) diubah supaya nilai di playhead jadi v, jadi playhead boleh di frame mana saja untuk melihat preview.
+ * false = tidak ada yang diubah (perlu memilih ◆ dulu). ◆ baru hanya lewat tombol ◆.
+ */
+export const ubahNilai = (l: Layer, prop: AnyProp, v: number, f: number, pilih: KeyRef[] = []) => {
+	const k = l.keys[prop];
+	if (!k?.length) { setBase(l, prop, v); return true; }
+	const at = k.find((kk) => kk.f === f);
+	if (at) { at.v = v; return true; }
+	const sel = k.filter((kk) => pilih.some((r) => r.p === prop && r.f === kk.f));
+	if (!sel.length) return false;
+	// nilai di playhead berubah linear terhadap nilai ◆: ubah ◆ terpilih secukupnya supaya di playhead jadi v (kalau ◆ itu
+	// hampir tidak berpengaruh di sini, cukup geser sebesar selisihnya)
+	const v0 = valueAt(l, prop, f);
+	for (const kk of sel) kk.v += 1;
+	const g = valueAt(l, prop, f) - v0;
+	const t = Math.abs(g) > 0.2 ? (v - v0) / g : v - v0;
+	for (const kk of sel) kk.v += t - 1;
+	return true;
+};
+let pesanTerakhir = 0;
+/** Pesan "pilih ◆ dulu" (paling sering sekali per 3 detik, supaya seretan tidak memenuhi layar). */
+export const perluPilihKey = (toast: (m: string) => void) => {
+	if (Date.now() - pesanTerakhir < 3000) return;
+	pesanTerakhir = Date.now();
+	toast('Di frame ini belum ada ◆. Klik ◆ yang mau diubah dulu (playhead boleh tetap di sini), atau pasang ◆ baru dengan tombol ◆.');
+};
 /** Nilai tanpa ◆. Lebar/Tinggi disimpan di l.w / l.h (dipakai juga oleh panel Ukuran). */
 const setBase = (l: Layer, prop: AnyProp, v: number) => {
 	if (prop === 'w' || prop === 'h') { l[prop] = v; delete l.base[prop]; } else l.base[prop] = v;

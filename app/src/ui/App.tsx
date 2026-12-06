@@ -1,6 +1,6 @@
 import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, setValue, type CutMode, type KeyClip, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
+import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, ubahNilai, perluPilihKey, type CutMode, type KeyClip, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
 import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
@@ -91,7 +91,7 @@ export function App() {
 	// Jaga gerakan sesudahnya (saklar di panel Null): nilai akhir Null berubah → Null berikutnya diberi kebalikannya.
 	// Tidak dipakai saat layer bertambah/berkurang/berpindah urutan (potong, duplikat, hapus), karena itu bukan ubah nilai.
 	const update = useCallback((m: (p: Project) => void, undoable = true) => ubah((p) => {
-		const ids = p.layers.map((l) => l.id).join(), lama = localStorage.getItem('jagaSesudah') !== '0' ? nilaiAkhirNull(p) : null;
+		const ids = p.layers.map((l) => l.id).join(), lama = localStorage.getItem('jagaSesudah') === '1' ? nilaiAkhirNull(p) : null;
 		m(p);
 		if (!lama || p.layers.map((l) => l.id).join() !== ids) return;
 		const pesan = jagaSesudah(p, lama);
@@ -228,7 +228,7 @@ export function App() {
 		dragWin((m) => {
 			const dx = (m.clientX - x0) * k, dy = (m.clientY - y0) * k;
 			if (!started && Math.hypot(dx, dy) < 4) return;
-			update((p) => { const x = byId(p, l.id)!; setValue(x, 'x', round(bx + dx), f); setValue(x, 'y', round(by + dy), f); }, !started);
+			update((p) => { const x = byId(p, l.id)!, ks = kSel?.id === l.id ? kSel.keys : []; const okX = ubahNilai(x, 'x', round(bx + dx), f, ks), okY = ubahNilai(x, 'y', round(by + dy), f, ks); if (!okX || !okY) perluPilihKey(toast); }, !started);
 			started = true;
 		});
 	};

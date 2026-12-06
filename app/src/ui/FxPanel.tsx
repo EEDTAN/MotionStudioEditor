@@ -1,13 +1,13 @@
 import {useState} from 'react';
-import {setValue, toggleKey} from '../model/ops';
-import {FX, fxGet, newEffect, type Effect, type FxParam, type FxProp, type Layer} from '../model/project';
+import {perluPilihKey, toggleKey, ubahNilai, type KeyRef} from '../model/ops';
+import {FX, fxGet, newEffect, type Effect, type FxParam, type FxProp, type Layer, type AnyProp} from '../model/project';
 import {NumField, type Seg} from './CurvePanel';
 import {Icon} from './icons';
 import {Jog} from './Jog';
 import {dragWin} from './Timeline';
 
 type Edit = (m: (x: Layer) => void, undoable?: boolean) => void;
-type Props = {l: Layer; frame: number; lock: boolean; edit: Edit; setSeg: (s: Seg) => void; toast: (m: string) => void; aktif?: Set<string> | null};
+type Props = {l: Layer; frame: number; lock: boolean; edit: Edit; setSeg: (s: Seg) => void; toast: (m: string) => void; aktif?: Set<string> | null; pilih?: KeyRef[]};
 
 const round = (v: number) => Math.round(v * 100) / 100;
 const pid = (e: Effect, k: string) => `${e.id}.${k}` as FxProp;
@@ -65,7 +65,9 @@ function PointPad({l, x, y, disabled, onDrag}: {l: Layer; x: number; y: number; 
 	);
 }
 
-export function FxPanel({l, frame, lock, edit, setSeg, toast, aktif}: Props) {
+export function FxPanel({l, frame, lock, edit, setSeg, toast, aktif, pilih = []}: Props) {
+	/** Ubah nilai tanpa ◆ baru: di frame tanpa ◆, yang berubah ◆ terpilih (ops.ubahNilai). */
+	const setValue = (x: Layer, p: AnyProp, v: number, f: number) => { if (!ubahNilai(x, p, v, f, pilih)) perluPilihKey(toast); };
 	const [picker, setPicker] = useState(false);
 	const [shut, setShut] = useState<string[]>([]);
 	const at = (x: Layer, e: Effect) => x.effects.find((y) => y.id === e.id)!;
