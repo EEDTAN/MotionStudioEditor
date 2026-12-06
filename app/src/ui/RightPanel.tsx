@@ -422,7 +422,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 
 /** Saklar "Jaga gerakan sesudahnya" (berlaku untuk semua Null, diingat di browser ini). Logikanya: jagaSesudah di ops.ts. */
 function JagaSesudah() {
-	const [on, setOn] = useState(() => localStorage.getItem('jagaSesudah') === '1');
+	const [on, setOn] = useState(() => localStorage.getItem('jagaSesudah') !== '0');
 	return (
 		<label className="switch" style={{marginTop: 12}} title="Mengubah nilai Null ini tidak menggeser Null sesudahnya: Null berikutnya diberi kebalikannya">
 			<input type="checkbox" checked={on} onChange={(e) => { setOn(e.target.checked); localStorage.setItem('jagaSesudah', e.target.checked ? '1' : '0'); }} />

@@ -91,7 +91,7 @@ export function App() {
 	// Jaga gerakan sesudahnya (saklar di panel Null): nilai akhir Null berubah → Null berikutnya diberi kebalikannya.
 	// Tidak dipakai saat layer bertambah/berkurang/berpindah urutan (potong, duplikat, hapus), karena itu bukan ubah nilai.
 	const update = useCallback((m: (p: Project) => void, undoable = true) => ubah((p) => {
-		const ids = p.layers.map((l) => l.id).join(), lama = localStorage.getItem('jagaSesudah') === '1' ? nilaiAkhirNull(p) : null;
+		const ids = p.layers.map((l) => l.id).join(), lama = localStorage.getItem('jagaSesudah') !== '0' ? nilaiAkhirNull(p) : null;
 		m(p);
 		if (!lama || p.layers.map((l) => l.id).join() !== ids) return;
 		const pesan = jagaSesudah(p, lama);
