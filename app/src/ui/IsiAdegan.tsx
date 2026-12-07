@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {Fragment, useEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {mediaBase, uploadMedia} from '../model/files';
 import {NumField} from './CurvePanel';
@@ -21,7 +21,7 @@ export type IsiFile = {
 	teks: {kunci: string; nama: string; asli: string; tempat: string; elemen: string; di: Di}[];
 	lirik: {baris: number; tempat: string; elemen: string; kata: string[]; potongan: {a: number; b: number; di: Di}[]; di: Di}[];
 	foto: {file: string; di: Di}[];
-	elemen?: {tempat: string; nama: string; di: Di}[]; // semua elemen bernama yang kelihatan (tab Elemen)
+	elemen?: {tempat: string; nama: string; di: Di; induk?: string}[]; // semua elemen bernama yang kelihatan (tab Elemen)
 };
 /** Teks satu tempat (props teksDi, sama dengan TeksTempat di bantu/film proyek). */
 type Tempat = {lirik?: Record<string, string>; cerita?: Record<string, string>; rentang?: Record<string, [number, number][]>};
@@ -108,12 +108,12 @@ function Letaknya({letak, fps, seek}: {letak: Di[string]['letak']; fps: number; 
 export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tandai}: {l?: Layer; slug: string | null; project: Project; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void}) {
 	const [isi, setIsi] = useState<IsiFile | null>(null);
 	const [sibuk, setSibuk] = useState<string | null>(null);
-	const [tab, setTab] = useState<'isi' | 'elemen'>('isi');
 	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen yang penggeraknya terbuka
 	const [sorotK, setSorotK] = useState<string | null>(null); // baris yang diklik di preview (kotak hijau tebal)
 	const dot = useRef<HTMLDivElement>(null);
 	// pilihan pengguna per folder (true = dibuka sendiri, false = ditutup sendiri); tanpa pilihan = terbuka selama playhead di sana
 	const [buka, setBuka] = useState<Record<string, boolean>>({});
+	const [bukaGrup, setBukaGrup] = useState<Record<string, boolean>>({}); // grup elemen yang dibuka di tab Elemen
 	const box = useRef<HTMLDivElement>(null);
 	useEffect(() => { if (slug) muat(slug).then(setIsi); }, [slug]);
 	const kini = (isi?.folder ?? []).filter((x) => frame >= x.a && frame <= x.b).map((x) => x.nama);
@@ -163,18 +163,12 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		}, undoable);
 	const ketik = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
 	const fps = project.fps;
+	/** Preview pindah ke saat isi ini tampil (kalau playhead belum di sana). */
+	const ke = (tampil: [number, number][]) => { if (!tampilDi(tampil, frame)) seek(tampil[0][0]); };
 	/** Klik baris: pilih (garis hijau di preview); klik lagi di luar kolom isian = lepas. */
 	const pilihBaris = (k: string, e: React.MouseEvent) => {
 		const diKolom = (e.target as Element).closest('input, button, label, a');
 		setSorotK((s) => (s === k && !diKolom ? null : k));
-	};
-	/** Buka elemen di tab Elemen (penggeraknya terbuka, barisnya disorot). */
-	const keElemen = (tempat: string) => {
-		setTab('elemen');
-		setPilihEl(tempat);
-		setSorotK('e' + tempat);
-		const n = kini.find((x) => isi.elemen?.some((e) => e.tempat === tempat && e.di[x]));
-		if (n) setBuka((b) => ({...b, [n]: true}));
 	};
 	/** Penggerak satu elemen: X, Y, Z (px) dan Skala (%), seperti Pindah & Transformasi; berlaku sepanjang film. */
 	const penggerak = (tempat: string) => {
@@ -225,7 +219,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 
 	const folder = (fo: Folder, fi: number) => {
 		const n = fo.nama;
-		// isi folder ini, urut saat pertama tampil di Dunia ini
+		const els = (isi.elemen ?? []).filter((e) => e.di[n]);
+		// isi folder ini, urut saat pertama tampil di Dunia ini; own = elemen pemiliknya (kelompoknya)
 		const baris = [
 			// setiap tempat = isian sendiri: mengubah satu tempat tidak mengubah tempat lain
 			...isi.teks.filter((t) => t.di[n]).map((t, ti) => {
@@ -233,11 +228,11 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				const id = `isi-${fi}-t${ti}`;
 				return {f: t.di[n].tampil[0][0], d: t.di[n], tanda: {jenis: 'teks', tempat: t.tempat, teks: bersih(v0)} as Tanda, el: (
 					<>
-						<label htmlFor={id}><i>Teks</i>{t.nama} <small>· <button className="keel" title="Geser / skala elemen ini" onClick={(e) => { e.stopPropagation(); keElemen(t.tempat); }}>{t.elemen}</button></small></label>
+						<label htmlFor={id}><i className="jt">Teks</i>{t.nama}</label>
 						<input id={id} type="text" defaultValue={v0} key={v0} onKeyDown={ketik}
 							onBlur={(e) => { const v = e.target.value; if (v !== v0) tulisTempat(t.tempat, (x) => ({...x, cerita: {...x.cerita, [t.kunci]: v}})); }} />
 					</>
-				), k: 't' + t.kunci + '@' + t.tempat, cls: ''};
+				), k: 't' + t.kunci + '@' + t.tempat, cls: '', own: t.tempat as string | undefined};
 			}),
 			// lirik per tempat, dan di tempat itu per potongan (pindah baris / tempat / waktu): "Baris 4.1 · Lirik baris 4a"
 			...isi.lirik.flatMap((x, xi) => {
@@ -250,7 +245,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					const id = `isi-${fi}-l${xi}-${k}`;
 					return [{f: awalBaris + x.baris * 1e-2 + xi * 1e-4 + k * 1e-6, d, tanda: {jenis: 'teks', tempat: x.tempat, teks: bersih(v0)} as Tanda, el: (
 						<>
-							<label htmlFor={id}><i>Lirik</i>Baris {x.baris + 1}{banyak ? '.' + (k + 1) : ''} <small>· <button className="keel" title="Geser / skala elemen ini" onClick={(e) => { e.stopPropagation(); keElemen(x.tempat); }}>{x.elemen}</button></small></label>
+							<label htmlFor={id}><i className="jl">Lirik</i>Baris {x.baris + 1}{banyak ? '.' + (k + 1) : ''}</label>
 							<input id={id} type="text" defaultValue={v0} key={v0 + ':' + r.join()} onKeyDown={ketik}
 								onBlur={(e) => {
 									if (e.target.value.trim() === v0) return;
@@ -258,14 +253,14 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 									tulisTempat(x.tempat, (t) => ({...t, lirik: {...t.lirik, [x.baris]: h.teks}, rentang: {...t.rentang, [x.baris]: h.rentang}}));
 								}} />
 						</>
-					), k: 'l' + x.baris + '@' + x.tempat + '.' + k, cls: ''}];
+					), k: 'l' + x.baris + '@' + x.tempat + '.' + k, cls: '', own: x.tempat as string | undefined}];
 				});
 			}),
 			...isi.foto.filter((t) => t.di[n]).map((t) => ({f: t.di[n].tampil[0][0], d: t.di[n], tanda: {jenis: 'foto', file: ganti[t.file] ?? t.file} as Tanda, el: (
 				<>
 					<img src={mediaBase(slug) + (ganti[t.file] ?? t.file)} alt={'Foto ' + t.file} />
 					<div>
-						<i>Foto</i><b>{(ganti[t.file] ?? t.file).split('/').pop()}</b>{ganti[t.file] ? <small> (pengganti {t.file.split('/').pop()})</small> : null}
+						<i className="jf">Foto</i><b>{(ganti[t.file] ?? t.file).split('/').pop()}</b>{ganti[t.file] ? <small> (pengganti {t.file.split('/').pop()})</small> : null}
 						<div className="fotobtn">
 							<label className="btnlike">{sibuk === t.file ? 'Menyalin…' : 'Ganti foto…'}
 								<input type="file" accept="image/*" hidden disabled={!!sibuk} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) ganti1(t.file, f); }} />
@@ -274,64 +269,72 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 						</div>
 					</div>
 				</>
-			), k: 'f' + t.file, cls: ' foto'})),
+			), k: 'f' + t.file, cls: ' foto', own: els.find((e) => e.nama === t.di[n].letak[0]?.elemen)?.tempat})),
 		].sort((a, b) => a.f - b.f);
-		return (
-			<details key={n} className={'isifolder' + (kini.includes(n) ? ' kini' : '')} open={terbuka(n)} onToggle={(e) => { const o = e.currentTarget.open; if (o !== terbuka(n)) setBuka((b) => ({...b, [n]: o})); }}>
-				<summary>{n} <small>({baris.length})</small></summary>
-				{baris.map((b) => (
-					<div key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
-						ref={() => { peta.current[b.k] = b.tanda; }} onClick={(e) => pilihBaris(b.k, e)}>
-						{b.el}
-						<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
-					</div>
-				))}
-			</details>
+		// kelompok = elemen tingkat atas di Dunia ini (urut saat pertama tampil); elemen di dalam grup = kelompok di dalamnya
+		const awalEl = (e: (typeof els)[number]) => e.di[n].tampil[0][0];
+		const anakDari = (t: string) => els.filter((x) => x.induk === t).sort((a, b) => awalEl(a) - awalEl(b));
+		const milik = (t: string) => baris.filter((b) => b.own === t);
+		const jumlah = (t: string): number => milik(t).length + anakDari(t).reduce((s, c) => s + 1 + jumlah(c.tempat), 0);
+		const atas = els.filter((e) => !e.induk || !els.some((x) => x.tempat === e.induk)).sort((a, b) => awalEl(a) - awalEl(b));
+		const lain = baris.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
+		const barisIsi = (b: (typeof baris)[number]) => (
+			<div key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
+				ref={() => { peta.current[b.k] = b.tanda; }} onClick={(e) => { if (b.k !== sorotK) ke(b.d.tampil); pilihBaris(b.k, e); }}>
+				{b.el}
+				<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
+			</div>
 		);
-	};
-
-	/** Folder Elemen: semua elemen bernama di Dunia ini (urut saat pertama tampil); klik = buka penggeraknya. */
-	const folderEl = (fo: Folder) => {
-		const n = fo.nama;
-		const baris = (isi.elemen ?? []).filter((e) => e.di[n]).sort((a, b) => a.di[n].tampil[0][0] - b.di[n].tampil[0][0]);
-		if (!baris.length) return null;
+		/** Folder satu kelompok: nama, tombol buka di bawahnya, lalu penggerak + teks / lirik / foto + elemen di dalamnya. */
+		const kelompok = (e: (typeof els)[number], indukNama?: string): React.ReactNode => {
+			const t = e.tempat, k = 'e' + t, bukaK = !!bukaGrup[t], gerak = pilihEl === t, anak = anakDari(t);
+			peta.current[k] = {jenis: 'elemen', tempat: t};
+			// di dalam grup, awalan nama grup tidak diulang ("Pemutar ungu 2 · Garis lagu" → "Garis lagu")
+			const nm = indukNama && e.nama.startsWith(indukNama + ' · ') ? e.nama.slice(indukNama.length + 3) : e.nama;
+			return (
+				<div key={k} className={'kelompok' + (indukNama ? ' anak' : '') + (kini.includes(n) && tampilDi(e.di[n].tampil, frame) ? ' kini' : '') + (gerak ? ' pilih' : '')}>
+					{/* klik folder = pilih seluruh isinya (penggerak + garis hijau di preview); tombol di bawahnya = buka isi */}
+					<button className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
+						onClick={() => { setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
+						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
+					</button>
+					{jumlah(t) ? (
+						<button className="kbuka" aria-expanded={bukaK} onClick={() => setBukaGrup((g) => ({...g, [t]: !bukaK}))}>
+							{bukaK ? '▾ Tutup isi' : '▸ Buka isi'} <small>{jumlah(t)}</small>
+						</button>
+					) : null}
+					{gerak ? <div className="kgerak">{penggerak(t)}<Letaknya letak={e.di[n].letak} fps={fps} seek={seek} /></div> : null}
+					{bukaK && jumlah(t) ? (
+						<div className="kisi">
+							{milik(t).map(barisIsi)}
+							{anak.map((c) => kelompok(c, e.nama))}
+						</div>
+					) : null}
+				</div>
+			);
+		};
+		const kLain = 'lain:' + n, bukaLain = !!bukaGrup[kLain];
 		return (
 			<details key={n} className={'isifolder' + (kini.includes(n) ? ' kini' : '')} open={terbuka(n)} onToggle={(e) => { const o = e.currentTarget.open; if (o !== terbuka(n)) setBuka((b) => ({...b, [n]: o})); }}>
-				<summary>{n} <small>({baris.length})</small></summary>
-				{baris.map((e) => {
-					const k = 'e' + e.tempat, buka1 = pilihEl === e.tempat, a = aturDi[e.tempat];
-					peta.current[k] = {jenis: 'elemen', tempat: e.tempat};
-					return (
-						<div key={k} className={'isirow' + (kini.includes(n) && tampilDi(e.di[n].tampil, frame) ? ' kini' : '') + (k === sorotK ? ' pilih' : '')}>
-							<button className="elnama" aria-expanded={buka1} onClick={() => { setPilihEl(buka1 ? null : e.tempat); setSorotK(buka1 ? null : k); }}>
-								<i>Elemen</i>{e.nama}{a ? <small> · digeser</small> : null}
-							</button>
-							{buka1 ? penggerak(e.tempat) : null}
-							<Letaknya letak={e.di[n].letak} fps={fps} seek={seek} />
-						</div>
-					);
-				})}
+				<summary>{n} <small>({atas.length + (lain.length ? 1 : 0)} kelompok)</small></summary>
+				{atas.map((e) => kelompok(e))}
+				{lain.length ? (
+					<div className="kelompok">
+						<div className="kjudul"><i>Lainnya</i><b>Di luar elemen</b></div>
+						<button className="kbuka" aria-expanded={bukaLain} onClick={() => setBukaGrup((g) => ({...g, [kLain]: !bukaLain}))}>
+							{bukaLain ? '▾ Tutup isi' : '▸ Buka isi'} <small>{lain.length}</small>
+						</button>
+						{bukaLain ? <div className="kisi">{lain.map(barisIsi)}</div> : null}
+					</div>
+				) : null}
 			</details>
 		);
 	};
 
 	return (
 		<div className="isi" ref={box}>
-			<div className="isitab" role="tablist" aria-label="Isi film">
-				<button role="tab" aria-selected={tab === 'isi'} onClick={() => setTab('isi')}>Teks & Foto</button>
-				<button role="tab" aria-selected={tab === 'elemen'} onClick={() => setTab('elemen')}>Elemen</button>
-			</div>
-			{tab === 'isi' ? (
-				<>
-					<div className="sect"><h3>Isi film per Dunia</h3>{isi.folder.map(folder)}</div>
-					<p className="note">Folder Dunia di playhead terbuka sendiri, dan isi yang sedang tampil disorot. Setiap tempat punya isiannya sendiri: mengubah satu tempat tidak mengubah tempat lain. Klik sebuah isian untuk menandainya dengan garis hijau di preview (klik lagi untuk melepas). Klik letaknya untuk melompat ke saat isi itu tampil, atau nama elemennya untuk menggeser elemen itu.</p>
-				</>
-			) : (
-				<>
-					<div className="sect"><h3>Elemen per Dunia</h3>{isi.folder.map(folderEl)}</div>
-					<p className="note">Geseran dan skala sebuah elemen berlaku sepanjang film, di atas gerakannya sendiri, dan hanya di tempat itu. Z = maju (+) atau mundur (−). Elemen yang menempel di layar (tidak ikut kamera) tidak memakai Z. Elemen yang dibuka digaris hijau di preview.</p>
-				</>
-			)}
+			<div className="sect"><h3>Isi film per Dunia</h3>{isi.folder.map(folder)}</div>
+			<p className="note">Setiap Dunia berisi kelompok elemen (misalnya Aplikasi Cuaca). Tombol di bawah nama kelompok membuka isinya: geser / skala kelompok itu, teks, lirik, dan fotonya, lalu elemen di dalamnya. Menggeser grup menggerakkan semua isinya. Geseran berlaku sepanjang film, di atas gerakan elemen itu sendiri; Z = maju (+) atau mundur (−). Setiap tempat punya isiannya sendiri: mengubah satu tempat tidak mengubah tempat lain. Klik sebuah isian untuk menandainya dengan garis hijau di preview, dan klik letaknya untuk melompat ke saat itu.</p>
 		</div>
 	);
 }

@@ -17,6 +17,14 @@ type ToolKey = 'move' | 'rotate' | 'scale' | 'skew';
 
 const descendants = (p: Project, id: string): string[] => p.layers.filter((l) => l.parent === id).flatMap((c) => [c.id, ...descendants(p, c.id)]);
 const round = (v: number) => Math.round(v * 100) / 100;
+/** grup terluar yang memuat layer ini (null kalau layer tidak berada di dalam grup) */
+const grupTerluar = (p: Project, l: Layer): Layer | null => {
+	let hasil: Layer | null = null;
+	let c = l;
+	let par = p.layers.find((x) => x.id === c.parent);
+	while (par) { if (par.type === 'grup') hasil = par; c = par; par = p.layers.find((x) => x.id === c.parent); }
+	return hasil;
+};
 
 const PANELS: [PanelKey, IconName, string][] = [
 	['move', 'move', 'Pindah & Transformasi'],
@@ -128,7 +136,11 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	const [kurva, setKurva] = useState(false); // layar kurva untuk ◆ terpilih (tombol ikon kurva)
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
 	const dot = useRef<HTMLDivElement>(null);
-	const l = project.layers.find((x) => x.id === selId);
+	// pilihan "Elemen ini" / "Seluruh grup": kalau Seluruh grup, panel mengatur grup induknya
+	const [ubahGrup, setUbahGrup] = useState(false);
+	const elemen = project.layers.find((x) => x.id === selId);
+	const grupInduk = elemen ? grupTerluar(project, elemen) : null;
+	const l = elemen && ubahGrup && grupInduk ? grupInduk : elemen;
 	if (!l)
 		return (
 			<aside className="right" aria-label="Pengaturan layer">
@@ -392,6 +404,12 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	return (
 		<aside className="right" aria-label="Pengaturan layer">
 			<div className="lhead">
+				{elemen && grupInduk && (
+					<div className="choice" role="group" aria-label="Ubah elemen atau grup">
+						<button aria-pressed={!ubahGrup} onClick={() => setUbahGrup(false)}>Elemen ini</button>
+						<button aria-pressed={ubahGrup} onClick={() => setUbahGrup(true)}>Seluruh grup</button>
+					</div>
+				)}
 				<div className="row1">
 					<span className="chip" style={{background: TYPE[l.type].color}} />
 					<input type="text" defaultValue={l.name} key={l.id + l.name} aria-label="Nama layer"

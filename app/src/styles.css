@@ -320,10 +320,34 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isitab { display: flex; gap: 4px; margin: -12px -12px 10px; padding: 12px 12px 8px; position: sticky; top: -12px; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); }
 .isitab button { flex: 1; background: transparent; }
 .isitab button[aria-selected=true] { background: var(--panel2); border-color: var(--acc); color: var(--acc); }
-.isi .keel { font-size: 12px; padding: 0 4px; border: 0; background: none; color: var(--dim); text-decoration: underline dotted; }
-.isi .keel:hover { color: var(--acc); }
 .isi .elnama { text-align: left; background: none; border: 0; padding: 2px 0; }
 .isi .elnama small { color: var(--acc); }
+/* kelompok: kartu; klik nama = pilih seluruh isi, tombol kecil di bawahnya = buka isi */
+.isi .kelompok { margin: 6px 0; padding: 10px 12px; background: #202233; border: 1px solid var(--line); border-radius: var(--r); display: grid; gap: 8px; }
+.isi .kelompok.anak { background: var(--panel); margin: 0 0 6px; }
+.isi .kelompok.kini { border-color: #4b5a6e; }
+.isi .kelompok.pilih { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+.isi .kjudul { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 2px 0; font-size: 13.5px; }
+.isi .kjudul b { font-weight: 600; }
+.isi .kjudul:hover b { color: var(--acc); }
+.isi .kelompok.kini > .kjudul::after { content: ""; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--acc); flex: none; }
+.isi .kbuka { justify-self: start; font-size: 12px; padding: 4px 12px; border-radius: 999px; background: var(--panel2); }
+.isi .kbuka small { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: #1d1f2e; color: var(--dim); font-size: 11px; }
+.isi .kbuka[aria-expanded=true] { border-color: var(--acc); color: var(--acc); }
+.isi .kgerak { display: grid; gap: 6px; }
+.isi .kisi { display: grid; gap: 6px; margin-left: 2px; padding-left: 12px; border-left: 2px solid var(--line); }
+.isi .kisi > .isirow { margin: 0; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+.isi .kisi > .isirow.kini { border-color: #4b5a6e; }
+.isi .kisi > .isirow.pilih { border-color: var(--acc); }
+.isi .kisi > .isirow > label { color: var(--text); font-size: 12.5px; }
+/* label jenis: warna beda per jenis supaya cepat dikenali */
+.isi i.jg, .isi i.je, .isi i.jt, .isi i.jl, .isi i.jf { font-style: normal; font-size: 10px; font-weight: 600; letter-spacing: .02em; border-radius: 5px; padding: 2px 6px; margin-right: 6px; flex: none; }
+.isi i.jg { background: #3b2f63; color: #cdb8ff; }
+.isi i.je { background: #2b3047; color: #b8bfdc; }
+.isi i.jt { background: #1f3a52; color: #9fd2ff; }
+.isi i.jl { background: #4a2540; color: #ffb3dc; }
+.isi i.jf { background: #4a3a1c; color: #ffd68a; }
+.isifolder > summary { background: var(--panel2); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px; margin: 10px 0 4px; font-size: 14px; }
 .isi .gerak { display: grid; gap: 8px; margin: 4px 0; }
 .isi .gerak .pad { margin-top: 0; height: 120px; }
 /* garis hijau di preview untuk isian / elemen yang dipilih di panel (hanya editor) */
