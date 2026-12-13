@@ -308,6 +308,14 @@ export function pasteKeys(l: Layer, c: KeyClip, f: number) {
 const KAMERA: Prop[] = ['x', 'y', 'z', 'scale', 'rot', 'rx', 'ry'];
 const AKHIR = 1e9;
 export const nilaiAkhirNull = (p: Project) => new Map(p.layers.filter(isNull).map((l) => [l.id, KAMERA.map((q) => valueAt(l, q, AKHIR))]));
+/** Semua Null satu rantai kamera dengan l (naik lewat induk, turun lewat anak Null). */
+const rantai = (p: Project, l: Layer) => {
+	let atas = l;
+	for (let x = byId(p, l.parent); x && isNull(x); x = byId(p, x.parent)) atas = x;
+	const r: Layer[] = [];
+	for (let x: Layer | undefined = atas; x; x = children(p, x.id).find(isNull)) r.push(x);
+	return r;
+};
 export function jagaSesudah(p: Project, lama: Map<string, number[]>): string[] {
 	const ubah: [Layer, Prop, number, number][] = [];
 	for (const l of p.layers) {
@@ -317,10 +325,11 @@ export function jagaSesudah(p: Project, lama: Map<string, number[]>): string[] {
 	const pesan: string[] = [];
 	for (const [l, q, a, b] of ubah) {
 		if (q === 'scale' && (!a || !b)) continue;
-		const n = children(p, l.id).find(isNull);
-		let g = n;
-		while (g && (g.keys[q]?.length ?? 0) < 2) g = children(p, g.id).find(isNull);
-		g ??= n;
+		// gerakan SESUDAHNYA menurut waktu di rantai yang sama (urutan anak-induk rantai bisa terbalik dari urutan waktu):
+		// yang selesai paling cepat sesudah Null ini selesai; utamakan yang sudah bergerak di arah q
+		const akhirL = Math.max(...allKeyFrames(l)), sesudah = rantai(p, l).filter((x) => x !== l && allKeyFrames(x).length >= 2 && Math.max(...allKeyFrames(x)) > akhirL);
+		const urut = (xs: Layer[]) => xs.sort((x, y) => Math.max(...allKeyFrames(x)) - Math.max(...allKeyFrames(y)))[0];
+		const g = urut(sesudah.filter((x) => (x.keys[q]?.length ?? 0) >= 2)) ?? urut(sesudah);
 		if (!g) continue;
 		let k = g.keys[q];
 		if (!k || k.length < 2) {

@@ -59,3 +59,16 @@ cek(ubahNilai(U, 'x', 30, 0, [{p: 'x', f: 20}]) && U.keys.x![0].v === 0 && U.key
 cek(ubahNilai(U, 'x', 5, 0) && U.keys.x![0].v === 5 && U.keys.x!.length === 2, '◆ di playhead diubah langsung');
 cek(ubahNilai(U, 'y', 7, 10) && U.base.y === 7 && !U.keys.y, 'tanpa ◆: nilai dasar');
 console.log('ok ubah nilai');
+
+// rantai terbalik (Gerak 2 di luar, Gerak 1 di dalam): ubah akhir Gerak 1 = Gerak 2 yang menyesuaikan, bukan sebaliknya
+{
+	const q2 = {name: 't', width: 100, height: 100, fps: 30, duration: 100, uid: 50, layers: []} as unknown as Project;
+	const G2 = newLayer(q2, {type: 'null', name: 'Gerak 2'}), G1 = newLayer(q2, {type: 'null', name: 'Gerak 1', parent: G2.id});
+	q2.layers.push(G2, G1);
+	G1.keys = {z: [k(0, 0), k(10, 900)]};
+	G2.keys = {z: [k(10, 0), k(20, 300)]};
+	let lama2 = nilaiAkhirNull(q2); setValue(G1, 'z', 0, 10); jagaSesudah(q2, lama2);
+	cek(G1.keys.z![0].v === 0 && G1.keys.z![1].v === 0 && G2.keys.z![0].v === 0 && G2.keys.z![1].v === 1200, 'rantai terbalik: yang sesudahnya menurut waktu disesuaikan');
+	lama2 = nilaiAkhirNull(q2); setValue(G2, 'z', 500, 20); cek(jagaSesudah(q2, lama2).length === 0 && G1.keys.z![1].v === 0, 'gerakan terakhir: tidak ada yang disesuaikan');
+	console.log('ok rantai terbalik');
+}
