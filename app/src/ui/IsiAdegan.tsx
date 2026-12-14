@@ -115,7 +115,23 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	const [buka, setBuka] = useState<Record<string, boolean>>({});
 	const [bukaGrup, setBukaGrup] = useState<Record<string, boolean>>({}); // grup elemen yang dibuka di tab Elemen
 	const box = useRef<HTMLDivElement>(null);
-	useEffect(() => { if (slug) muat(slug).then(setIsi); }, [slug]);
+	useEffect(() => {
+		if (!slug) return;
+		muat(slug).then(setIsi);
+		// isi.json is rewritten by the scan tools while the editor is open: check it every 3 s so the panel never keeps old
+		// fields (ponytail: polling; switch to a server file-watch event if the file gets large)
+		let teks = '';
+		const id = setInterval(() => {
+			fetch(mediaBase(slug) + 'kode/isi.json', {cache: 'no-store'}).then((r) => (r.ok ? r.text() : '')).then((t) => {
+				if (!t || t === teks) return;
+				teks = t;
+				const baru = JSON.parse(t) as IsiFile;
+				cache.set(slug, Promise.resolve(baru));
+				setIsi(baru);
+			}, () => {});
+		}, 3000);
+		return () => clearInterval(id);
+	}, [slug]);
 	const kini = (isi?.folder ?? []).filter((x) => frame >= x.a && frame <= x.b).map((x) => x.nama);
 	const kiniKey = kini.join('|');
 	const terbuka = (n: string) => buka[n] ?? kini.includes(n);
