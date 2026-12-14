@@ -100,7 +100,7 @@ const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrat
  * Render proyek dengan Remotion ke D:\MotionStudioEditor\ekspor\<nama>.<ext>. Pengaturan `o` (jendela Ekspor, semua boleh kosong):
  * jenis video | gambar | audio · codec h264 | h265 | vp9 | prores | gif · nama · dari, sampai (frame) · kualitas crf | bitrate,
  * crf, bitrate ('8M') · skala · bisu · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
- * formatAudio mp3 | wav | aac · bersamaan · formatFrame jpeg | png · jpegKualitas · pixel.
+ * formatAudio mp3 | wav | aac · bersamaan · formatFrame jpeg | png · jpegKualitas · pixel · fps (video selain GIF; kosong = fps proyek).
  */
 export async function exportProject(slug, onProgress = () => {}, o = {}) {
 	const {bundle} = await import('@remotion/bundler');
@@ -148,6 +148,10 @@ export async function exportProject(slug, onProgress = () => {}, o = {}) {
 		...(CRF.has(codec) && o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {}),
 		...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
 		...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
+		// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
+		...(video && !gif && o.fps > 0 && o.fps !== composition.fps
+			? {ffmpegOverride: ({args}) => (args.includes('copy') ? args : [...args.slice(0, -1), '-r', String(o.fps), args.at(-1)])} // langkah yang meng-encode video (bukan yang menyalin)
+			: {}),
 		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
 	});
 	return out;

@@ -23,6 +23,7 @@ export type Ekspor = {
 	formatFrame: 'jpeg' | 'png';
 	jpegKualitas: number;
 	pixel: string;
+	fps: number | null; // null = fps proyek
 };
 
 const CODEC: [Ekspor['codec'], string, string][] = [['h264', 'MP4 · H.264', 'mp4'], ['h265', 'MP4 · H.265 (file lebih kecil)', 'mp4'], ['vp9', 'WebM · VP9', 'webm'], ['prores', 'MOV · ProRes (untuk diedit lagi)', 'mov'], ['gif', 'GIF', 'gif']];
@@ -34,7 +35,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p',
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null,
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio: jenis di atas, bagian pengaturan di kiri, isinya di kanan. */
@@ -100,6 +101,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 						</div>
 					</>
 				)}
+				{video && !gif && angka('ek-fps', 'FPS', o.fps, (n) => set({fps: n}), 1, 240, {kosong: `sama dengan proyek (${fps})`, ket: o.fps && o.fps !== fps ? `diambil ulang dari ${fps} fps, kecepatan video tetap` : 'kosong = sama dengan proyek'})}
 				{gif && (
 					<>
 						{angka('ek-tiap', 'Ambil tiap n frame', o.tiapN, (n) => set({tiapN: n ?? 1}), 1, 60, {ket: `GIF jadi ${Math.round((fps / o.tiapN) * 10) / 10} fps`})}
