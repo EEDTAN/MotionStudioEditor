@@ -93,6 +93,7 @@ const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d)
 
 // ---------------------------------------------------------------- ekspor MP4 (Langkah 7)
 let job = {state: 'idle'};
+let batalJob = {}; // diisi exportProject: cancel() menghentikan ekspor yang berjalan
 const EXT = {h264: 'mp4', h265: 'mp4', vp9: 'webm', prores: 'mov', gif: 'gif', mp3: 'mp3', wav: 'wav', aac: 'aac', png: 'png', jpeg: 'jpg'};
 const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrate
 
@@ -102,9 +103,13 @@ const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrat
  * crf, bitrate ('8M') · skala · bisu · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
  * formatAudio mp3 | wav | aac · bersamaan · formatFrame jpeg | png · jpegKualitas · pixel · fps (video selain GIF; kosong = fps proyek).
  */
-export async function exportProject(slug, onProgress = () => {}, o = {}) {
+export async function exportProject(slug, onProgress = () => {}, o = {}, batal = {}) {
 	const {bundle} = await import('@remotion/bundler');
-	const {renderMedia, renderStill, selectComposition, ensureBrowser} = await import('@remotion/renderer');
+	const {renderMedia, renderStill, selectComposition, ensureBrowser, makeCancelSignal} = await import('@remotion/renderer');
+	// batal.cancel() (tombol Batalkan): menghentikan render; sebelum render mulai, dicek lewat batal.sudah
+	const {cancelSignal, cancel} = makeCancelSignal();
+	batal.cancel = () => { batal.sudah = true; cancel(); };
+	const cekBatal = () => { if (batal.sudah) throw new Error('Ekspor dibatalkan'); };
 	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
 	onProgress('Menyiapkan browser render', 0);
 	await ensureBrowser();
@@ -124,6 +129,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}) {
 	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur)
 	const chromiumOptions = {gl: 'angle'};
 	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions});
+	cekBatal();
 	const jenis = o.jenis ?? 'video';
 	const codec = jenis === 'gambar' ? (o.formatDiam ?? 'png') : jenis === 'audio' ? (o.formatAudio ?? 'mp3') : (o.codec ?? 'h264');
 	const nama = path.basename(String(o.nama ?? '')).replace(/[<>:"|?*]/g, '_').trim() || slug;
@@ -131,7 +137,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}) {
 	const skala = o.skala > 0 ? o.skala : 1;
 	if (jenis === 'gambar') {
 		onProgress('Merender gambar', 0.5);
-		await renderStill({composition, serveUrl, inputProps, chromiumOptions, frame: o.frameDiam ?? 0, output: out, overwrite: true,
+		await renderStill({composition, serveUrl, inputProps, chromiumOptions, frame: o.frameDiam ?? 0, output: out, overwrite: true, cancelSignal,
 			imageFormat: codec, scale: skala, ...(codec === 'jpeg' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {})});
 		return out;
 	}
@@ -139,7 +145,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}) {
 	const akhir = composition.durationInFrames - 1, dari = Math.max(0, o.dari ?? 0), sampai = Math.min(akhir, o.sampai ?? akhir);
 	await renderMedia({
 		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
-		composition, serveUrl, inputProps, chromiumOptions, concurrency: o.bersamaan ?? 4, codec, outputLocation: out, overwrite: true,
+		composition, serveUrl, inputProps, chromiumOptions, concurrency: o.bersamaan ?? 4, codec, outputLocation: out, overwrite: true, cancelSignal,
 		...(dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {}),
 		...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
 		...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
@@ -236,15 +242,21 @@ export function proyekPlugin() {
 							if (job.state === 'jalan') return json({error: 'Masih ada ekspor yang berjalan'}, 409);
 							const opsi = JSON.parse((await body(req)).toString('utf8') || '{}');
 							job = {state: 'jalan', slug, stage: 'Mulai', progress: 0};
-							exportProject(slug, (stage, progress) => Object.assign(job, {stage, progress}), opsi)
+							batalJob = {};
+							const b = batalJob;
+							exportProject(slug, (stage, progress) => Object.assign(job, {stage, progress}), opsi, b)
 								.then((out) => { job = {state: 'selesai', slug, out, progress: 1}; })
-								.catch((e) => { job = {state: 'gagal', slug, error: String(e?.message ?? e)}; });
+								.catch((e) => { job = b.sudah ? {state: 'batal', slug} : {state: 'gagal', slug, error: String(e?.message ?? e)}; });
 							return json(job);
 						}
 						// editan manual dari editor (lihat manual.mjs): dicatat, dan dicek setelah proyek diubah dari terminal
 						case 'POST /api/proyek/manual': return json({jumlah: await catatManual(dirOf(slug), JSON.parse((await body(req)).toString('utf8')))});
 						case 'GET /api/proyek/manual/cek': return json(cekManual(JSON.parse(await fs.readFile(fileOf(slug), 'utf8')), await bacaManual(dirOf(slug))));
 						case 'GET /api/ekspor': return json(job);
+						case 'POST /api/ekspor/batal': {
+							if (job.state === 'jalan') { batalJob.cancel?.(); batalJob.sudah = true; job.stage = 'Membatalkan'; }
+							return json(job);
+						}
 						case 'GET /api/font': return json(await fonts());
 						case 'GET /api/kode': return json(await kodeFiles(slug));
 						case 'POST /api/buka-folder': {

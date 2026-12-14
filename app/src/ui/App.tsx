@@ -2,7 +2,7 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, ubahNilai, nilaiDi, perluPilihKey, type CutMode, type KeyClip, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
-import {createProject, exportStatus, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
+import {createProject, exportStatus, cancelExport, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
 import {useProject} from '../model/store';
 import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
@@ -548,10 +548,11 @@ export function App() {
 			{exp && exp.state !== 'idle' && (
 				<div className="exportbox" role="status" aria-live="polite">
 					<div className="top">
-						<b>{exp.state === 'jalan' ? 'Mengekspor…' : exp.state === 'selesai' ? 'Ekspor selesai' : 'Ekspor gagal'}</b>
+						<b>{exp.state === 'jalan' ? 'Mengekspor…' : exp.state === 'selesai' ? 'Ekspor selesai' : exp.state === 'batal' ? 'Ekspor dibatalkan' : 'Ekspor gagal'}</b>
 						{exp.state !== 'jalan' && <button aria-label="Tutup" onClick={() => setExp(null)}>✕</button>}
 					</div>
-					{exp.state === 'jalan' && <><div className="bar2"><i style={{width: `${Math.round((exp.progress ?? 0) * 100)}%`}} /></div><p>{exp.stage} · {Math.round((exp.progress ?? 0) * 100)}%</p></>}
+					{exp.state === 'jalan' && <><div className="bar2"><i style={{width: `${Math.round((exp.progress ?? 0) * 100)}%`}} /></div><p>{exp.stage} · {Math.round((exp.progress ?? 0) * 100)}%</p>
+						<button style={{marginTop: 8}} disabled={exp.stage === 'Membatalkan'} onClick={() => cancelExport().then(setExp, () => {})}>Batalkan ekspor</button></>}
 					{exp.state === 'selesai' && <><p>{exp.out}</p><button style={{marginTop: 8}} onClick={() => openExportFolder()}>Tampilkan di folder</button></>}
 					{exp.state === 'gagal' && <p className="err">{exp.error}</p>}
 				</div>

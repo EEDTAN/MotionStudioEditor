@@ -3,7 +3,7 @@ import {normalizeProject, type Project} from './project';
 
 /** Panggilan ke server proyek (server/proyek.mjs). Semua file tersimpan di D:\MotionStudioEditor\proyek\. */
 export type ProjectInfo = {slug: string; name: string; width: number; height: number; fps: number; duration: number; mtime: number};
-export type ExportJob = {state: 'idle' | 'jalan' | 'selesai' | 'gagal'; slug?: string; stage?: string; progress?: number; out?: string; error?: string};
+export type ExportJob = {state: 'idle' | 'jalan' | 'selesai' | 'gagal' | 'batal'; slug?: string; stage?: string; progress?: number; out?: string; error?: string};
 
 const call = async <T>(url: string, init?: RequestInit): Promise<T> => {
 	const r = await fetch(url, init);
@@ -21,6 +21,7 @@ export const createProject = (p: Project) => call<{slug: string}>('/api/proyek/b
 export const uploadMedia = (slug: string, f: File) => call<{src: string}>(`/api/media${q(slug)}&nama=${encodeURIComponent(f.name)}`, {method: 'POST', body: f});
 export const startExport = (slug: string, opsi: object = {}) => call<ExportJob>('/api/ekspor' + q(slug), {method: 'POST', body: JSON.stringify(opsi)});
 export const exportStatus = () => call<ExportJob>('/api/ekspor');
+export const cancelExport = () => call<ExportJob>('/api/ekspor/batal', {method: 'POST'});
 /** Catat editan manual (server/manual.mjs) dan cek mana yang tertimpa setelah proyek diubah dari terminal. */
 export const catatManual = (slug: string, e: Editan[]) => call<{jumlah: number}>('/api/proyek/manual' + q(slug), {method: 'POST', body: JSON.stringify(e)});
 export const cekManual = (slug: string) => call<{jumlah: number; tertimpa: Editan[]; hilang: Editan[]}>('/api/proyek/manual/cek' + q(slug));
