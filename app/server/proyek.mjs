@@ -356,7 +356,7 @@ export function proyekPlugin() {
 						}
 						case 'POST /api/kode/pulihkan': {
 							const data = JSON.parse((await body(req)).toString('utf8') || '{}');
-							const rel = String(data.backup ?? '').replace(/\\\\/g, '/');
+							const rel = String(data.backup ?? '').replace(/\\/g, '/');
 							if (!rel.startsWith('kode/cadangan/') || rel.split('/').includes('..') || !KODE_FILE.test(rel)) return json({error: 'Path cadangan tidak valid'}, 400);
 							const source = path.resolve(dirOf(slug), ...rel.split('/'));
 						const root = path.resolve(dirOf(slug), 'kode', 'cadangan') + path.sep;
