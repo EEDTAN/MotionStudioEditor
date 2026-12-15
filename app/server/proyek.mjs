@@ -216,7 +216,11 @@ export function proyekPlugin() {
 				const dir = path.join(dirOf(slug), 'kode', 'cadangan', nama);
 				await fs.mkdir(dir, {recursive: true});
 				const existing = await fs.readdir(dir).catch(() => []);
-				const nums = existing.map((x) => new RegExp('^' + nama.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\		configureServer(server) {
+				const nums = existing.map((x) => {
+					if (!x.startsWith(nama + '-v') || !x.endsWith(ext)) return 0;
+					const n = Number(x.slice((nama + '-v').length, -ext.length));
+					return Number.isInteger(n) ? n : 0;
+				})
 			server.watcher.add(ROOT);') + '-v(\\\\d+)' + ext.replace('.', '\\\\.').replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\		configureServer(server) {
 			server.watcher.add(ROOT);') + '
 			const onFile = async (f) => {
