@@ -22,7 +22,6 @@ export type Ekspor = {
 	bersamaan: number;
 	formatFrame: 'jpeg' | 'png';
 	jpegKualitas: number;
-	deband: boolean;
 	pixel: string;
 	fps: number | null; // null = fps proyek
 };
@@ -36,7 +35,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, deband: true,
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null,
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio: jenis di atas, bagian pengaturan di kiri, isinya di kanan. */
@@ -126,7 +125,6 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				)}
 				{video && o.codec === 'prores' && pilih('ek-pr', 'Profil ProRes', o.proRes, [['proxy', 'Proxy'], ['light', 'LT'], ['standard', 'Standard'], ['hq', 'HQ'], ['4444', '4444'], ['4444-xq', '4444 XQ']], (proRes) => set({proRes}))}
 				{video && !gif && pilih('ek-px', 'Pixel format', o.pixel, PIXEL.map((x) => [x, x]), (pixel) => set({pixel}))}
-				{video && !gif && <><label className="rowc"><input type="checkbox" checked={o.deband} onChange={(e) => set({deband: e.target.checked})} />Kurangi color banding (deband)</label><p className="note">Filter deband halus membantu mengurangi garis bertingkat pada gradasi warna. Hasilnya bergantung pada sumber dan codec.</p></>}
 				{o.jenis === 'audio' && <p className="note">Audio saja tidak punya pengaturan gambar.</p>}
 			</>
 		),
