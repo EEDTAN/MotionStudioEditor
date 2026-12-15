@@ -365,7 +365,9 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .ekisi .rowp { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ekisi .rowp label small { display: block; color: var(--dim); font-size: 11px; }
 .ekisi .rowp input, .ekisi .rowp select { width: 100%; }
-.ekisi .rowc { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.ekisi .rowc { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+.ekisi .rowc span { display: grid; gap: 2px; }
+.ekisi .rowc small { display: block; color: var(--dim); font-size: 11px; line-height: 1.4; }
 .ekname { display: flex; align-items: center; gap: 4px; }
 .ekname span { color: var(--dim); }
 .ekbtn { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px 180px; }
