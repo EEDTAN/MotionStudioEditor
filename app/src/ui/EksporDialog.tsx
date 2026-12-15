@@ -18,7 +18,7 @@ export type Ekspor = {
 	frameDiam: number;
 	formatDiam: 'png' | 'jpeg';
 	formatAudio: 'mp3' | 'wav' | 'aac';
-	bersamaan: number | null;
+	bersamaan: number | string | null;
 	formatFrame: 'jpeg' | 'png';
 	jpegKualitas: number;
 	pixel: string;
@@ -180,7 +180,17 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 			: <p className="note">{gif ? 'GIF tidak mendukung suara.' : o.jenis === 'gambar' ? 'Gambar diam tidak memiliki suara.' : 'Audio dari timeline ikut diekspor.'}</p>,
 		lanjutan: o.jenis === 'gambar' ? <p className="note">Gambar diam tidak memiliki pengaturan lanjutan.</p> : (
 			<>
-				{angka('ek-ber', 'Render bersamaan', o.bersamaan, (n) => set({bersamaan: n}), 1, 16, {kosong: 'Otomatis (4)', bolehKosong: true, ket: 'Jumlah proses render paralel, BUKAN jumlah frame. 4 disarankan; 1–2 untuk RAM terbatas. Batas 16 menjaga pemakaian RAM.'})}
+				<div className="rowp">
+					<label htmlFor="ek-ber">Render bersamaan<small>Jumlah tab browser yang merender frame secara paralel, bukan jumlah frame video.</small></label>
+					<input id="ek-ber" type="text" inputMode="text" value={o.bersamaan == null ? '' : String(o.bersamaan)} placeholder="Otomatis (Remotion)"
+						onChange={(e) => {
+							const t = e.currentTarget.value.trim();
+						if (t === '') set({bersamaan: null});
+						else if (/^\\d+$/.test(t)) set({bersamaan: Number(t)});
+						else set({bersamaan: t});
+					}} />
+				</div>
+				<p className="note">Kosong = otomatis. Isi angka seperti 4 atau 12 untuk menentukan jumlah proses, atau persentase seperti 50% / 100%. Angka maksimum mengikuti jumlah thread CPU yang tersedia di komputermu, bukan dibatasi 16. Semakin tinggi nilainya, semakin besar pemakaian RAM dan CPU.</p>
 				{video && pilih('ek-ff', 'Format gambar sementara', o.formatFrame, [['jpeg', 'JPEG (lebih cepat, tidak transparan)'], ['png', 'PNG (lebih berat, dukung transparansi)']], (formatFrame) => set({formatFrame}), 'Format frame perantara sebelum video disusun. JPEG biasanya lebih cepat untuk MP4 biasa.')}
 			</>
 		),
@@ -193,7 +203,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 	const mulai = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!valid) return;
-		const final = {...o, bersamaan: o.bersamaan ?? 4};
+		const final = {...o};
 		localStorage.setItem(kunci(slug), JSON.stringify(final));
 		onStart(final);
 	};
