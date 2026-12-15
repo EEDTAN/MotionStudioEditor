@@ -135,7 +135,7 @@ npm install
 npm run dev
 ```
 
-Then open **http://localhost:3010**. On Windows you can double-click `Buka MotionStudioEditor.bat` instead. It runs `npm install` if needed and opens the editor.
+Then open **http://localhost:3010**. On Windows you can double-click `Buka MotionStudioEditor.bat` instead. It runs `npm install` on each launch to keep dependencies in sync, including newly added packages, then opens the editor.
 
 On the first export Remotion downloads a browser for rendering (about 100 MB) into the `app` folder. Later exports start right away.
 
