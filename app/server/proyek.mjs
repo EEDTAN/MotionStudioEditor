@@ -167,9 +167,18 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
 		...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
 		// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
-		...(video && !gif && o.fps > 0 && o.fps !== composition.fps
-			? {ffmpegOverride: ({args}) => (args.includes('copy') ? args : [...args.slice(0, -1), '-r', String(o.fps), args.at(-1)])} // langkah yang meng-encode video (bukan yang menyalin)
-			: {}),
+		...(video && !gif && ((o.fps > 0 && o.fps !== composition.fps) || o.deband)
+			? {ffmpegOverride: ({args}) => {
+				if (args.includes('copy')) return args;
+				const a = [...args];
+				if (o.deband) {
+					const at = a.findIndex((v) => v === '-vf' || v === '-filter:v');
+					if (at >= 0 && a[at + 1]) a[at + 1] += ',gradfun=strength=1.2:radius=16';
+					else a.splice(Math.max(0, a.length - 1), 0, '-vf', 'gradfun=strength=1.2:radius=16');
+				}
+				if (o.fps > 0 && o.fps !== composition.fps) a.splice(Math.max(0, a.length - 1), 0, '-r', String(o.fps));
+				return a;
+			}} : {}),
 		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
 	});
 	return out;
