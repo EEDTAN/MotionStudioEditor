@@ -320,7 +320,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					pilihBaris(b.k, e);
 					// Klik area baris membuka menu tindakan. Kontrol di dalam baris (input/tombol)
 					// tetap bekerja normal tanpa memunculkan menu yang menutupinya.
-					if ((e.target as HTMLElement).closest('input, button, label, a')) return;
+					if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) return;
 					setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil});
 				}}>
 				{b.el}
