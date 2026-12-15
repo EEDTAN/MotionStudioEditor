@@ -198,7 +198,7 @@ npm install
 npm run dev
 ```
 
-Lalu buka **http://localhost:3010**. Di Windows cukup klik dua kali `Buka MotionStudioEditor.bat`, yang menjalankan `npm install` (kalau belum) lalu membuka editor.
+Lalu buka **http://localhost:3010**. Di Windows cukup klik dua kali `Buka MotionStudioEditor.bat`, yang menjalankan `npm install` setiap kali dibuka agar dependensi baru ikut terpasang, lalu membuka editor.
 
 Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) ke dalam folder `app`. Ekspor berikutnya langsung jalan.
 
