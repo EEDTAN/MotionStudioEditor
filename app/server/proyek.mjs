@@ -127,7 +127,18 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	if (frameTarget > akhirProyekLama) {
 		project.duration = frameTarget + 1;
 		for (const layer of project.layers ?? []) {
-			if (layer.end === akhirProyekLama) layer.end = frameTarget;
+			// Null versi lama mengambil rentang dari keyframe, bukan dari layer.end.
+			if (layer.type === 'null' && !layer.batang) {
+				const frames = Object.values(layer.keys ?? {}).flatMap((keys) => Array.isArray(keys) ? keys.map((key) => key.f) : []).filter(Number.isSafeInteger);
+				if (frames.length) {
+					const mulai = Math.min(...frames), akhirNull = Math.max(Math.max(...frames), mulai + 1);
+					if (akhirNull === akhirProyekLama) {
+						layer.start = mulai;
+						layer.end = frameTarget;
+						layer.batang = true;
+					}
+				}
+			} else if (layer.end === akhirProyekLama) layer.end = frameTarget;
 		}
 	}
 	onProgress('Menyiapkan browser render', 0);
