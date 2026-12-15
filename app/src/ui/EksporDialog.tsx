@@ -186,7 +186,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 						onChange={(e) => {
 							const t = e.currentTarget.value.trim();
 						if (t === '') set({bersamaan: null});
-						else if (/^\\d+$/.test(t)) set({bersamaan: Number(t)});
+						else if (/^\d+$/.test(t)) set({bersamaan: Number(t)});
 						else set({bersamaan: t});
 					}} />
 				</div>
@@ -199,7 +199,12 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 	const rentangValid = o.jenis === 'gambar'
 		? Number.isSafeInteger(o.frameDiam) && o.frameDiam >= 0 && o.frameDiam <= FRAME_MAX
 		: Number.isSafeInteger(o.dari) && Number.isSafeInteger(o.sampai) && o.dari >= 0 && o.dari <= o.sampai && o.sampai <= FRAME_MAX;
-	const valid = o.nama.trim() !== '' && rentangValid && (o.kualitas !== 'bitrate' || /^\d+(\.\d+)?[KkMm]?$/.test(o.bitrate));
+	const concurrencyValid = o.bersamaan === null
+		? true
+		: typeof o.bersamaan === 'number'
+			? Number.isSafeInteger(o.bersamaan) && o.bersamaan >= 1
+			: /^(?:\d+|(?:100|[1-9]?\d))%$/.test(o.bersamaan) && Number(o.bersamaan.replace('%', '')) >= 1;
+	const valid = o.nama.trim() !== '' && rentangValid && concurrencyValid && (o.kualitas !== 'bitrate' || /^\d+(\.\d+)?[KkMm]?$/.test(o.bitrate));
 	const mulai = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!valid) return;
