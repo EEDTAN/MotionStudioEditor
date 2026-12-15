@@ -1,7 +1,7 @@
 import {lazy, type ComponentType} from 'react';
 
 type Mod = {default: ComponentType<Record<string, unknown>>};
-// File lama di root kode/ tetap didukung; file baru dapat dipisah per adegan/final/komponen bersama.
+// File lama di root kode/ tetap didukung. Cadangan tidak pernah dimuat sebagai layer aktif.
 const files = import.meta.glob<Mod>([
 	'../../../proyek/*/kode/*.{tsx,ts,jsx,js}',
 	'../../../proyek/*/kode/**/*.{tsx,ts,jsx,js}',
