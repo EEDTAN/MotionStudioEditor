@@ -203,7 +203,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		? true
 		: typeof o.bersamaan === 'number'
 			? Number.isSafeInteger(o.bersamaan) && o.bersamaan >= 1
-			: /^(?:\d+|(?:100|[1-9]?\d))%$/.test(o.bersamaan) && Number(o.bersamaan.replace('%', '')) >= 1;
+			: /^(?:100|[1-9]?\d)%$/.test(o.bersamaan) && Number(o.bersamaan.replace('%', '')) >= 1;
 	const valid = o.nama.trim() !== '' && rentangValid && concurrencyValid && (o.kualitas !== 'bitrate' || /^\d+(\.\d+)?[KkMm]?$/.test(o.bitrate));
 	const mulai = (e: React.FormEvent) => {
 		e.preventDefault();
