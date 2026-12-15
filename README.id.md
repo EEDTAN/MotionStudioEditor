@@ -67,7 +67,7 @@ Pilih gambar diam, video, atau audio saja. Lalu atur format (MP4 H.264/H.265, We
 | **FPS hasil** | Banyaknya frame keluaran per detik. | Kosongkan agar sama dengan FPS proyek. Biasanya tidak perlu diubah. |
 | **Skala resolusi** | Mengalikan lebar dan tinggi hasil. | **1×** untuk kualitas asli; 0,5× untuk file lebih ringan; di atas 1× hanya jika memang membutuhkan resolusi lebih besar. |
 | **CRF / Bitrate** | Cara mengatur kualitas dan ukuran video. CRF mengutamakan kualitas; bitrate mengatur laju data. | Gunakan **CRF bawaan** terlebih dahulu. Untuk H.264, nilai sekitar 18–23 biasanya merupakan titik awal yang baik. Angka CRF lebih kecil berarti kualitas lebih tinggi dan file lebih besar. |
-| **Render bersamaan** | Jumlah proses render paralel, bukan jumlah frame atau durasi video. | **4** adalah pilihan seimbang. Turunkan ke 1–2 bila RAM terbatas. Batas 16 sengaja dipertahankan untuk mencegah pemakaian RAM berlebihan. |
+| **Render bersamaan** | Jumlah proses render paralel, bukan jumlah frame atau durasi video. | **4** adalah pilihan awal yang seimbang. Kamu juga bisa mengosongkan kolom agar Remotion memilih otomatis, memasukkan jumlah tab secara manual, atau memakai persentase CPU seperti 50% / 100%. Jumlah manual maksimum mengikuti jumlah thread CPU yang tersedia di komputer, bukan angka tetap 16. Menaikkan jumlah proses dapat mempercepat render, tetapi juga meningkatkan pemakaian RAM dan CPU. |
 | **Tanpa suara** | Mematikan audio pada hasil video. | Biarkan nonaktif agar audio timeline ikut masuk. |
 | **Format gambar sementara** | Format frame perantara sebelum video disusun. | JPEG lebih cepat untuk video biasa. PNG dipilih saat perlu mempertahankan transparansi. |
 
