@@ -22,6 +22,7 @@ export type Ekspor = {
 	bersamaan: number;
 	formatFrame: 'jpeg' | 'png';
 	jpegKualitas: number;
+	deband: boolean;
 	pixel: string;
 	fps: number | null; // null = fps proyek
 };
@@ -35,7 +36,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null,
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, deband: true,
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio: jenis di atas, bagian pengaturan di kiri, isinya di kanan. */
@@ -113,6 +114,9 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		),
 		gambar: (
 			<>
+				<div className="rowp"><label>Resolusi cepat</label><div className="ekbtn">
+					{([['720p', 1280], ['1080p', 1920], ['1440p', 2560], ['4K', 3840]] as const).map(([nama, sisi]) => <button type="button" key={nama} onClick={() => set({skala: sisi / Math.max(project.width, project.height)})}>{nama}</button>)}
+				</div></div>
 				{angka('ek-skala', 'Skala', o.skala, (n) => set({skala: n ?? 1}), 0.1, 4, {desimal: true, ket: `${Math.round(project.width * o.skala)} × ${Math.round(project.height * o.skala)} px`})}
 				{(o.jenis === 'gambar' ? o.formatDiam === 'jpeg' : o.formatFrame === 'jpeg') && angka('ek-jq', 'Kualitas JPEG', o.jpegKualitas, (n) => set({jpegKualitas: n ?? 80}), 0, 100, {ket: '0–100'})}
 				{video && crf && (
@@ -125,6 +129,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				)}
 				{video && o.codec === 'prores' && pilih('ek-pr', 'Profil ProRes', o.proRes, [['proxy', 'Proxy'], ['light', 'LT'], ['standard', 'Standard'], ['hq', 'HQ'], ['4444', '4444'], ['4444-xq', '4444 XQ']], (proRes) => set({proRes}))}
 				{video && !gif && pilih('ek-px', 'Pixel format', o.pixel, PIXEL.map((x) => [x, x]), (pixel) => set({pixel}))}
+				{video && !gif && <><label className="rowc"><input type="checkbox" checked={o.deband} onChange={(e) => set({deband: e.target.checked})} />Kurangi color banding (deband)</label><p className="note">Filter deband halus membantu mengurangi garis bertingkat pada gradasi warna. Hasilnya bergantung pada sumber dan codec.</p></>}
 				{o.jenis === 'audio' && <p className="note">Audio saja tidak punya pengaturan gambar.</p>}
 			</>
 		),
