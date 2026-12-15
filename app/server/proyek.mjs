@@ -166,18 +166,20 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		...(CRF.has(codec) && o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {}),
 		...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
 		...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
-		// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
+		// FPS mengikuti cara lama: hanya menambahkan -r pada langkah encoding, bukan render atau remux.
+		// Deband tetap opsional dan masuk ke filter video pada langkah encoding yang sama (tanpa render kedua).
 		...(video && !gif && ((o.fps > 0 && o.fps !== composition.fps) || o.deband)
 			? {ffmpegOverride: ({args}) => {
 				if (args.includes('copy')) return args;
-				const a = [...args];
+				let a = args;
 				if (o.deband) {
 					const at = a.findIndex((v) => v === '-vf' || v === '-filter:v');
-					if (at >= 0 && a[at + 1]) a[at + 1] += ',gradfun=strength=1.2:radius=16';
-					else a.splice(Math.max(0, a.length - 1), 0, '-vf', 'gradfun=strength=1.2:radius=16');
+					if (at >= 0 && a[at + 1]) a = [...a.slice(0, at + 1), a[at + 1] + ',gradfun=strength=1.2:radius=16', ...a.slice(at + 2)];
+					else a = [...a.slice(0, -1), '-vf', 'gradfun=strength=1.2:radius=16', a.at(-1)];
 				}
-				if (o.fps > 0 && o.fps !== composition.fps) a.splice(Math.max(0, a.length - 1), 0, '-r', String(o.fps));
-				return a;
+				return o.fps > 0 && o.fps !== composition.fps
+					? [...a.slice(0, -1), '-r', String(o.fps), a.at(-1)]
+					: a;
 			}} : {}),
 		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
 	});
