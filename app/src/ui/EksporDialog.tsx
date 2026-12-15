@@ -36,7 +36,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'png', jpegKualitas: 80, pixel: 'yuv420p', fps: null, deband: true,
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, deband: true,
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio: jenis di atas, bagian pengaturan di kiri, isinya di kanan. */
@@ -114,13 +114,6 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		),
 		gambar: (
 			<>
-				<div className="rowp"><label>Resolusi cepat</label><div className="ekbtn ek-res-presets">
-					{([['720p', 1280], ['1080p', 1920], ['1440p', 2560], ['4K', 3840]] as const).map(([nama, sisi]) => {
-						const skala = sisi / Math.max(project.width, project.height);
-						const lebar = Math.round(project.width * skala), tinggi = Math.round(project.height * skala);
-						return <button type="button" key={nama} title={`${lebar} × ${tinggi} px`} onClick={() => set({skala})}>{nama}<small>{lebar}×{tinggi}</small></button>;
-					})}
-				</div></div>
 				{angka('ek-skala', 'Skala', o.skala, (n) => set({skala: n ?? 1}), 0.1, 4, {desimal: true, ket: `${Math.round(project.width * o.skala)} × ${Math.round(project.height * o.skala)} px`})}
 				{(o.jenis === 'gambar' ? o.formatDiam === 'jpeg' : o.formatFrame === 'jpeg') && angka('ek-jq', 'Kualitas JPEG', o.jpegKualitas, (n) => set({jpegKualitas: n ?? 80}), 0, 100, {ket: '0–100'})}
 				{video && crf && (
