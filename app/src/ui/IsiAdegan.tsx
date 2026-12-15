@@ -108,6 +108,8 @@ function Letaknya({letak, fps, seek}: {letak: Di[string]['letak']; fps: number; 
 export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tandai}: {l?: Layer; slug: string | null; project: Project; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void}) {
 	const [isi, setIsi] = useState<IsiFile | null>(null);
 	const [sibuk, setSibuk] = useState<string | null>(null);
+	const [cariIsi, setCariIsi] = useState('');
+	const [filterIsi, setFilterIsi] = useState<'semua' | 'teks' | 'lirik' | 'foto'>('semua');
 	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen yang penggeraknya terbuka
 	const [sorotK, setSorotK] = useState<string | null>(null); // baris yang diklik di preview (kotak hijau tebal)
 	const dot = useRef<HTMLDivElement>(null);
@@ -235,7 +237,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 
 	const folder = (fo: Folder, fi: number) => {
 		const n = fo.nama;
-		const els = (isi.elemen ?? []).filter((e) => e.di[n]);
+		if (frame < fo.a || frame > fo.b) return null;
+		const els = (isi.elemen ?? []).filter((e) => e.di[n] && tampilDi(e.di[n].tampil, frame));
 		// isi folder ini, urut saat pertama tampil di Dunia ini; own = elemen pemiliknya (kelompoknya)
 		const baris = [
 			// setiap tempat = isian sendiri: mengubah satu tempat tidak mengubah tempat lain
@@ -248,7 +251,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 						<input id={id} type="text" defaultValue={v0} key={v0} onKeyDown={ketik}
 							onBlur={(e) => { const v = e.target.value; if (v !== v0) tulisTempat(t.tempat, (x) => ({...x, cerita: {...x.cerita, [t.kunci]: v}})); }} />
 					</>
-				), k: 't' + t.kunci + '@' + t.tempat, cls: '', own: t.tempat as string | undefined};
+				), k: 't' + t.kunci + '@' + t.tempat, cls: '', own: t.tempat as string | undefined, jenis: 'teks', cari: `${t.nama} ${v0}`};
 			}),
 			// lirik per tempat, dan di tempat itu per potongan (pindah baris / tempat / waktu): "Baris 4.1 · Lirik baris 4a"
 			...isi.lirik.flatMap((x, xi) => {
@@ -269,7 +272,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 									tulisTempat(x.tempat, (t) => ({...t, lirik: {...t.lirik, [x.baris]: h.teks}, rentang: {...t.rentang, [x.baris]: h.rentang}}));
 								}} />
 						</>
-					), k: 'l' + x.baris + '@' + x.tempat + '.' + k, cls: '', own: x.tempat as string | undefined}];
+					), k: 'l' + x.baris + '@' + x.tempat + '.' + k, cls: '', own: x.tempat as string | undefined, jenis: 'lirik', cari: `lirik baris ${x.baris + 1} ${v0}`}];
 				});
 			}),
 			...isi.foto.filter((t) => t.di[n]).map((t) => ({f: t.di[n].tampil[0][0], d: t.di[n], tanda: {jenis: 'foto', file: ganti[t.file] ?? t.file} as Tanda, el: (
@@ -285,15 +288,16 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 						</div>
 					</div>
 				</>
-			), k: 'f' + t.file, cls: ' foto', own: els.find((e) => e.nama === t.di[n].letak[0]?.elemen)?.tempat})),
+			), k: 'f' + t.file, cls: ' foto', own: els.find((e) => e.nama === t.di[n].letak[0]?.elemen)?.tempat, jenis: 'foto', cari: t.file})), 
 		].sort((a, b) => a.f - b.f);
+		const barisAktif = baris.filter((b) => tampilDi(b.d.tampil, frame) && (filterIsi === 'semua' || b.jenis === filterIsi) && (!cariIsi.trim() || b.cari.toLowerCase().includes(cariIsi.trim().toLowerCase())));
 		// kelompok = elemen tingkat atas di Dunia ini (urut saat pertama tampil); elemen di dalam grup = kelompok di dalamnya
 		const awalEl = (e: (typeof els)[number]) => e.di[n].tampil[0][0];
 		const anakDari = (t: string) => els.filter((x) => x.induk === t).sort((a, b) => awalEl(a) - awalEl(b));
-		const milik = (t: string) => baris.filter((b) => b.own === t);
+		const milik = (t: string) => barisAktif.filter((b) => b.own === t);
 		const jumlah = (t: string): number => milik(t).length + anakDari(t).reduce((s, c) => s + 1 + jumlah(c.tempat), 0);
 		const atas = els.filter((e) => !e.induk || !els.some((x) => x.tempat === e.induk)).sort((a, b) => awalEl(a) - awalEl(b));
-		const lain = baris.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
+		const lain = barisAktif.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
 		const barisIsi = (b: (typeof baris)[number]) => (
 			<div key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
 				ref={() => { peta.current[b.k] = b.tanda; }} onClick={(e) => { if (b.k !== sorotK) ke(b.d.tampil); pilihBaris(b.k, e); }}>
@@ -349,7 +353,17 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 
 	return (
 		<div className="isi" ref={box}>
-			<div className="sect"><h3>Isi film per Dunia</h3>{isi.folder.map(folder)}</div>
+			<div className="sect">
+				<h3>Isi film pada preview</h3>
+				<div className="isi-tools">
+					<input className="isi-search" type="search" placeholder="Cari teks, lirik, atau nama foto…" value={cariIsi} onChange={(e) => setCariIsi(e.target.value)} />
+					<select className="isi-filter" value={filterIsi} onChange={(e) => setFilterIsi(e.target.value as typeof filterIsi)} aria-label="Filter jenis isi">
+						<option value="semua">Semua</option><option value="teks">Teks</option><option value="lirik">Lirik</option><option value="foto">Foto</option>
+					</select>
+				</div>
+				{isi.folder.map(folder)}
+				{!isi.folder.some((fo) => frame >= fo.a && frame <= fo.b) ? <p className="isi-empty">Tidak ada isi adegan pada posisi preview ini.</p> : null}
+			</div>
 			<p className="note">Setiap Dunia berisi kelompok elemen (misalnya Aplikasi Cuaca). Tombol di bawah nama kelompok membuka isinya: geser / skala kelompok itu, teks, lirik, dan fotonya, lalu elemen di dalamnya. Menggeser grup menggerakkan semua isinya. Geseran berlaku sepanjang film, di atas gerakan elemen itu sendiri; Z = maju (+) atau mundur (−). Setiap tempat punya isiannya sendiri: mengubah satu tempat tidak mengubah tempat lain. Klik sebuah isian untuk menandainya dengan garis hijau di preview, dan klik letaknya untuk melompat ke saat itu.</p>
 		</div>
 	);
