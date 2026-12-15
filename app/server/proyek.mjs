@@ -116,7 +116,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	// Remotion accepts an integer up to the available CPU thread count, a percentage, or null for automatic.
 	const cpuThreads = Math.max(1, os.cpus().length);
 	let renderConcurrency = o.bersamaan === undefined ? 4 : o.bersamaan;
-	if (typeof renderConcurrency === 'string' && /^\\d+$/.test(renderConcurrency)) renderConcurrency = Number(renderConcurrency);
+	if (typeof renderConcurrency === 'string' && /^\d+$/.test(renderConcurrency)) renderConcurrency = Number(renderConcurrency);
 	if (renderConcurrency !== null) {
 		if (typeof renderConcurrency === 'string' && renderConcurrency.endsWith('%')) {
 			const percent = Number(renderConcurrency.slice(0, -1));
