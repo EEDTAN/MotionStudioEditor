@@ -340,7 +340,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					{/* klik folder = pilih seluruh isinya (penggerak + garis hijau di preview); tombol di bawahnya = buka isi */}
 					<button className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
 						onContextMenu={(ev) => { ev.preventDefault(); setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}
-						onClick={() => { setAturBarisK(null); setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
+						onClick={(ev) => { setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}>
 						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
 					</button>
 					{jumlah(t) ? (
@@ -391,7 +391,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				{menuItem && (
 					<div className="dropdown open ctxmenu isi-ctxmenu" role="menu" style={{position: 'fixed', left: Math.min(menuItem.x, innerWidth - 250), top: Math.min(menuItem.y, innerHeight - 220), zIndex: 150}} onPointerDown={(e) => e.stopPropagation()}>
 						<button role="menuitem" onClick={() => { ke(menuItem.tampil); setSorotK(menuItem.k); setMenuItem(null); }}>Pilih / lihat di preview</button>
-						{menuItem.own && <button role="menuitem" onClick={() => { setPilihEl(null); setAturBarisK(menuItem.k); setSorotK(menuItem.k); ke(menuItem.tampil); setMenuItem(null); }}>Pindahkan / atur posisi elemen</button>}
+						{menuItem.own && <button role="menuitem" onClick={() => { if (menuItem.jenis === 'elemen' && menuItem.own) { setPilihEl(menuItem.own); setAturBarisK(null); } else { setPilihEl(null); setAturBarisK(menuItem.k); } setSorotK(menuItem.k); ke(menuItem.tampil); setMenuItem(null); }}>Pindahkan / atur posisi elemen</button>}
 						{bukaEfek && <button role="menuitem" onClick={() => { bukaEfek(); setMenuItem(null); }}>Buka pengaturan efek</button>}
 						{menuItem.jenis === 'foto' && <button role="menuitem" onClick={() => { const row = box.current?.querySelector(`[data-isi-key="${menuItem.k}"]`); (row?.querySelector('input[type=file]') as HTMLInputElement | null)?.click(); setMenuItem(null); }}>Ganti foto</button>}
 						{(menuItem.jenis === 'teks' || menuItem.jenis === 'lirik') && <button role="menuitem" onClick={() => { const row = box.current?.querySelector(`[data-isi-key="${menuItem.k}"]`); (row?.querySelector('input[type=text]') as HTMLInputElement | null)?.focus(); setMenuItem(null); }}>Edit teks / lirik</button>}
