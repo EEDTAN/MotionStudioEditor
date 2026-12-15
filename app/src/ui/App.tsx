@@ -56,10 +56,6 @@ export function App() {
 	const [saved, setSaved] = useState(true);
 	const [dlg, setDlg] = useState<DialogMode | null>(null);
 	const [grab, setGrab] = useState(false);
-	const panelFrame = useRef(0);
-	// panel kanan ikut playhead; selama timeline diseret cukup ~15 kali/detik supaya geser tetap ringan
-	const panelAt = useRef(0);
-	if (!grab || performance.now() - panelAt.current > 66) { panelFrame.current = frame; panelAt.current = performance.now(); }
 	// lebar panel kanan dan tinggi timeline: diseret dari garis pembatasnya, diingat untuk dibuka lagi
 	const [tata, setTata] = useState<{kanan: number; bawah: number}>(() => ({kanan: 460, bawah: 260, ...JSON.parse(localStorage.getItem('tata') ?? '{}')}));
 	useEffect(() => localStorage.setItem('tata', JSON.stringify(tata)), [tata]);
@@ -471,7 +467,7 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={panelFrame.current} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} tandai={setTanda} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} tandai={setTanda} />
 
 			<Timeline
 				project={project}
