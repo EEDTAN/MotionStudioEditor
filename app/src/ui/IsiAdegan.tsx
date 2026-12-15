@@ -310,7 +310,16 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		const lain = barisAktif.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
 		const barisIsi = (b: (typeof baris)[number]) => (
 			<div key={b.k} data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
-				ref={() => { peta.current[b.k] = b.tanda; }} onContextMenu={(e) => { e.preventDefault(); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }} onClick={(e) => { if (b.k !== sorotK) ke(b.d.tampil); pilihBaris(b.k, e); }}>
+				ref={() => { peta.current[b.k] = b.tanda; }}
+				onContextMenu={(e) => { e.preventDefault(); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
+				onClick={(e) => {
+					if (b.k !== sorotK) ke(b.d.tampil);
+					pilihBaris(b.k, e);
+					// Klik area baris membuka menu tindakan. Kontrol di dalam baris (input/tombol)
+					// tetap bekerja normal tanpa memunculkan menu yang menutupinya.
+					if ((e.target as HTMLElement).closest('input, button, label, a')) return;
+					setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil});
+				}}>
 				{b.el}
 				<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
 			</div>
