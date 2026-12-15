@@ -123,6 +123,36 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	batal.cancel = () => { batal.sudah = true; cancel(); };
 	const cekBatal = () => { if (batal.sudah) throw new Error('Ekspor dibatalkan'); };
 	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
+	const jenis = o.jenis ?? 'video';
+	// Frame ekspor boleh melewati durasi proyek. Komposisi render diperpanjang sementara,
+	// tanpa menyimpan perubahan ke proyek asli. Layer yang semula mencapai frame terakhir
+	// proyek ikut diperpanjang agar gambar terakhir tetap terlihat pada frame tambahan.
+	const frameTarget = jenis === 'gambar' ? (o.frameDiam ?? 0) : (o.sampai ?? project.duration - 1);
+	const frameAwal = o.dari ?? 0;
+	if (!Number.isSafeInteger(frameTarget) || frameTarget < 0 || frameTarget >= Number.MAX_SAFE_INTEGER) {
+		throw new Error('Nomor frame akhir harus berupa bilangan bulat positif yang aman.');
+	}
+	if (jenis !== 'gambar' && (!Number.isSafeInteger(frameAwal) || frameAwal < 0 || frameAwal > frameTarget)) {
+		throw new Error('Rentang frame tidak valid. Pastikan frame awal tidak melewati frame akhir.');
+	}
+	const akhirProyekLama = project.duration - 1;
+	if (frameTarget > akhirProyekLama) {
+		project.duration = frameTarget + 1;
+		for (const layer of project.layers ?? []) {
+			// Null versi lama mengambil rentang dari keyframe, bukan dari layer.end.
+			if (layer.type === 'null' && !layer.batang) {
+				const frames = Object.values(layer.keys ?? {}).flatMap((keys) => Array.isArray(keys) ? keys.map((key) => key.f) : []).filter(Number.isSafeInteger);
+				if (frames.length) {
+					const mulai = Math.min(...frames), akhirNull = Math.max(Math.max(...frames), mulai + 1);
+					if (akhirNull === akhirProyekLama) {
+						layer.start = mulai;
+						layer.end = frameTarget;
+						layer.batang = true;
+					}
+				}
+			} else if (layer.end === akhirProyekLama) layer.end = frameTarget;
+		}
+	}
 	onProgress('Menyiapkan browser render', 0);
 	await ensureBrowser();
 	onProgress('Menyiapkan adegan', 0.02);
@@ -142,7 +172,6 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const chromiumOptions = {gl: 'angle'};
 	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions});
 	cekBatal();
-	const jenis = o.jenis ?? 'video';
 	const codec = jenis === 'gambar' ? (o.formatDiam ?? 'png') : jenis === 'audio' ? (o.formatAudio ?? 'mp3') : (o.codec ?? 'h264');
 	const nama = path.basename(String(o.nama ?? '')).replace(/[<>:"|?*]/g, '_').trim() || slug;
 	const out = path.join(EKSPOR, nama + '.' + EXT[codec]);

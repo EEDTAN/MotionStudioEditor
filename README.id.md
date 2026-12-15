@@ -58,6 +58,21 @@ Klik sebuah ◆ di timeline untuk memilihnya, dan playhead loncat ke sana. Panel
 
 Pilih gambar diam, video, atau audio saja. Lalu atur format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), rentang frame, kualitas, skala, dan lainnya, seperti Render di Remotion Studio. Pengaturan terakhir diingat per proyek.
 
+#### Panduan cepat memilih pengaturan ekspor
+
+| Pengaturan | Artinya | Rekomendasi praktis |
+|---|---|---|
+| **Format video** | Jenis codec dan wadah file. | **MP4 · H.264** untuk hasil yang paling mudah diputar dan dibagikan. H.265 lebih kecil, ProRes untuk editing lanjutan, GIF untuk animasi pendek tanpa suara. |
+| **Dari / Sampai frame** | Bagian timeline yang dirender. Frame dimulai dari 0 dan frame akhir ikut dihitung. | Gunakan seluruh video, atau isi sendiri. Rentang boleh melewati durasi proyek; ekspor akan memperpanjang komposisi sementara tanpa mengubah file proyek. Layer yang mencapai akhir proyek akan tetap tampil, sedangkan layer yang memang berakhir lebih awal tetap berakhir pada waktunya. |
+| **FPS hasil** | Banyaknya frame keluaran per detik. | Kosongkan agar sama dengan FPS proyek. Biasanya tidak perlu diubah. |
+| **Skala resolusi** | Mengalikan lebar dan tinggi hasil. | **1×** untuk kualitas asli; 0,5× untuk file lebih ringan; di atas 1× hanya jika memang membutuhkan resolusi lebih besar. |
+| **CRF / Bitrate** | Cara mengatur kualitas dan ukuran video. CRF mengutamakan kualitas; bitrate mengatur laju data. | Gunakan **CRF bawaan** terlebih dahulu. Untuk H.264, nilai sekitar 18–23 biasanya merupakan titik awal yang baik. Angka CRF lebih kecil berarti kualitas lebih tinggi dan file lebih besar. |
+| **Render bersamaan** | Jumlah proses render paralel, bukan jumlah frame atau durasi video. | **4** adalah pilihan seimbang. Turunkan ke 1–2 bila RAM terbatas. Batas 16 sengaja dipertahankan untuk mencegah pemakaian RAM berlebihan. |
+| **Tanpa suara** | Mematikan audio pada hasil video. | Biarkan nonaktif agar audio timeline ikut masuk. |
+| **Format gambar sementara** | Format frame perantara sebelum video disusun. | JPEG lebih cepat untuk video biasa. PNG dipilih saat perlu mempertahankan transparansi. |
+
+Opsi **Gambar & kualitas** berisi skala, kualitas JPEG, profil ProRes, dan format warna. Untuk penggunaan biasa, biarkan pilihan format warna pada **YUV 4:2:0 · 8-bit** karena paling kompatibel. Opsi 10-bit, 4:4:4, dan transparansi lebih cocok untuk alur kerja khusus.
+
 <p align="center"><img src="docs/screenshots/ekspor.png" alt="Jendela Ekspor berisi format, nama file, dan rentang frame" width="88%"></p>
 
 ### Setiap editan tersimpan dan tetap ikut setelah edit dari terminal
