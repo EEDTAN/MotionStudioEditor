@@ -150,6 +150,14 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		if (j !== dikirim.current) { dikirim.current = j; tandai?.(t); }
 	});
 	useEffect(() => () => tandai?.(null), [tandai]);
+	useEffect(() => {
+		if (!menuItem) return;
+		const tutup = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.isi-ctxmenu')) setMenuItem(null); };
+		const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuItem(null); };
+		window.addEventListener('pointerdown', tutup);
+		window.addEventListener('keydown', esc);
+		return () => { window.removeEventListener('pointerdown', tutup); window.removeEventListener('keydown', esc); };
+	}, [menuItem]);
 	// tanpa layer terpilih: isi dibaca dari layer kode film yang pertama (isinya sama di semua layer kode film)
 	const l = dipilih ?? project.layers.find((x) => x.type === 'kode' && isi?.pakai.includes(x.src ?? ''));
 	if (!slug || !isi || !l || !isi.pakai.includes(l.src ?? '')) return null;
@@ -317,6 +325,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				<div key={k} className={'kelompok' + (indukNama ? ' anak' : '') + (kini.includes(n) && tampilDi(e.di[n].tampil, frame) ? ' kini' : '') + (gerak ? ' pilih' : '')}>
 					{/* klik folder = pilih seluruh isinya (penggerak + garis hijau di preview); tombol di bawahnya = buka isi */}
 					<button className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
+						onContextMenu={(ev) => { ev.preventDefault(); setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}
 						onClick={() => { setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
 						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
 					</button>
