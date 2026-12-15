@@ -110,7 +110,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	const [sibuk, setSibuk] = useState<string | null>(null);
 	const [cariIsi, setCariIsi] = useState('');
 	const [filterIsi, setFilterIsi] = useState<'semua' | 'teks' | 'lirik' | 'foto'>('semua');
-	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen yang penggeraknya terbuka
+	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen/grup yang penggeraknya terbuka
+	const [aturBarisK, setAturBarisK] = useState<string | null>(null); // penggerak item tertentu, ditampilkan tepat di bawah item
 	const [sorotK, setSorotK] = useState<string | null>(null); // baris yang diklik di preview (kotak hijau tebal)
 	const [menuItem, setMenuItem] = useState<{x: number; y: number; k: string; jenis: string; own?: string; tampil: [number, number][]} | null>(null);
 	const dot = useRef<HTMLDivElement>(null);
@@ -309,7 +310,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		const atas = els.filter((e) => !e.induk || !els.some((x) => x.tempat === e.induk)).sort((a, b) => awalEl(a) - awalEl(b));
 		const lain = barisAktif.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
 		const barisIsi = (b: (typeof baris)[number]) => (
-			<div key={b.k} data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
+			<Fragment key={b.k}>
+			<div data-isi-key={b.k} data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
 				ref={() => { peta.current[b.k] = b.tanda; }}
 				onContextMenu={(e) => { e.preventDefault(); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
 				onClick={(e) => {
@@ -323,6 +325,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				{b.el}
 				<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
 			</div>
+			{aturBarisK === b.k && b.own ? <div className="kgerak isi-item-gerak">{penggerak(b.own)}</div> : null}
+			</Fragment>
 		);
 		/** Folder satu kelompok: nama, tombol buka di bawahnya, lalu penggerak + teks / lirik / foto + elemen di dalamnya. */
 		const kelompok = (e: (typeof els)[number], indukNama?: string): React.ReactNode => {
@@ -335,7 +339,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					{/* klik folder = pilih seluruh isinya (penggerak + garis hijau di preview); tombol di bawahnya = buka isi */}
 					<button className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
 						onContextMenu={(ev) => { ev.preventDefault(); setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}
-						onClick={() => { setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
+						onClick={() => { setAturBarisK(null); setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
 						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
 					</button>
 					{jumlah(t) ? (
@@ -386,7 +390,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				{menuItem && (
 					<div className="dropdown open ctxmenu isi-ctxmenu" role="menu" style={{position: 'fixed', left: Math.min(menuItem.x, innerWidth - 250), top: Math.min(menuItem.y, innerHeight - 220), zIndex: 150}} onPointerDown={(e) => e.stopPropagation()}>
 						<button role="menuitem" onClick={() => { ke(menuItem.tampil); setSorotK(menuItem.k); setMenuItem(null); }}>Pilih / lihat di preview</button>
-						{menuItem.own && <button role="menuitem" onClick={() => { setPilihEl(menuItem.own!); setSorotK('e' + menuItem.own); ke(menuItem.tampil); setMenuItem(null); }}>Pindahkan / atur posisi elemen</button>}
+						{menuItem.own && <button role="menuitem" onClick={() => { setPilihEl(null); setAturBarisK(menuItem.k); setSorotK(menuItem.k); ke(menuItem.tampil); setMenuItem(null); }}>Pindahkan / atur posisi elemen</button>}
 						{bukaEfek && <button role="menuitem" onClick={() => { bukaEfek(); setMenuItem(null); }}>Buka pengaturan efek</button>}
 						{menuItem.jenis === 'foto' && <button role="menuitem" onClick={() => { const row = box.current?.querySelector(`[data-isi-key="${menuItem.k}"]`); (row?.querySelector('input[type=file]') as HTMLInputElement | null)?.click(); setMenuItem(null); }}>Ganti foto</button>}
 						{(menuItem.jenis === 'teks' || menuItem.jenis === 'lirik') && <button role="menuitem" onClick={() => { const row = box.current?.querySelector(`[data-isi-key="${menuItem.k}"]`); (row?.querySelector('input[type=text]') as HTMLInputElement | null)?.focus(); setMenuItem(null); }}>Edit teks / lirik</button>}
