@@ -220,9 +220,23 @@ export function proyekPlugin() {
 					if (!x.startsWith(nama + '-v') || !x.endsWith(ext)) return 0;
 					const n = Number(x.slice((nama + '-v').length, -ext.length));
 					return Number.isInteger(n) ? n : 0;
-				})
-			server.watcher.add(ROOT);') + '-v(\\\\d+)' + ext.replace('.', '\\\\.').replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\		configureServer(server) {
-			server.watcher.add(ROOT);') + '
+				});
+				const next = Math.max(0, ...nums) + 1;
+				const backup = path.join(dir, nama + '-v' + String(next).padStart(3, '0') + ext);
+				await fs.writeFile(backup, isiLama);
+				return backup;
+			};
+			const onKodeChange = async (f) => {
+				const abs = path.resolve(f);
+				if (!abs.startsWith(path.join(ROOT, path.sep)) || !abs.includes(path.join('kode', 'adegan') + path.sep) || !KODE_FILE.test(abs)) return;
+				const isiBaru = await fs.readFile(abs, 'utf8').catch(() => null);
+				if (isiBaru == null) return;
+				const lama = kodeSnapshot.get(abs);
+				if (lama !== undefined && lama !== isiBaru) await cadangkanVersi(abs, lama);
+				kodeSnapshot.set(abs, isiBaru);
+			};
+			server.watcher.on('change', onKodeChange);
+			server.watcher.on('add', onKodeChange);
 			const onFile = async (f) => {
 				if (path.basename(f) !== 'proyek.json' || path.dirname(path.dirname(f)) !== ROOT) return;
 				const slug = path.basename(path.dirname(f));
