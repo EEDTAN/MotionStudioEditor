@@ -6,6 +6,7 @@
 import {createReadStream, existsSync, mkdirSync} from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import {execFile, spawn} from 'node:child_process';
 import {bacaManual, catatManual, cekManual} from './manual.mjs';
 import {fileURLToPath} from 'node:url';
@@ -124,6 +125,18 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const cekBatal = () => { if (batal.sudah) throw new Error('Ekspor dibatalkan'); };
 	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
 	const jenis = o.jenis ?? 'video';
+	// Remotion accepts an integer up to the available CPU thread count, a percentage, or null for automatic.
+	const cpuThreads = Math.max(1, os.cpus().length);
+	let renderConcurrency = o.bersamaan === undefined ? 4 : o.bersamaan;
+	if (typeof renderConcurrency === 'string' && /^\d+$/.test(renderConcurrency)) renderConcurrency = Number(renderConcurrency);
+	if (renderConcurrency !== null) {
+		if (typeof renderConcurrency === 'string' && renderConcurrency.endsWith('%')) {
+			const percent = Number(renderConcurrency.slice(0, -1));
+			if (!Number.isInteger(percent) || percent < 1 || percent > 100) throw new Error('Persentase Render Bersamaan harus antara 1% dan 100%.');
+		} else if (!Number.isSafeInteger(renderConcurrency) || renderConcurrency < 1 || renderConcurrency > cpuThreads) {
+			throw new Error('Render Bersamaan harus antara 1 dan ' + cpuThreads + ' thread CPU pada komputer ini, atau gunakan persentase 1%–100%.');
+		}
+	}
 	// Frame ekspor boleh melewati durasi proyek. Komposisi render diperpanjang sementara,
 	// tanpa menyimpan perubahan ke proyek asli. Layer yang semula mencapai frame terakhir
 	// proyek ikut diperpanjang agar gambar terakhir tetap terlihat pada frame tambahan.
@@ -186,7 +199,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const akhir = composition.durationInFrames - 1, dari = Math.max(0, o.dari ?? 0), sampai = Math.min(akhir, o.sampai ?? akhir);
 	await renderMedia({
 		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
-		composition, serveUrl, inputProps, chromiumOptions, concurrency: o.bersamaan ?? 4, codec, outputLocation: out, overwrite: true, cancelSignal,
+		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, codec, outputLocation: out, overwrite: true, cancelSignal,
 		...(dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {}),
 		...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
 		...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
