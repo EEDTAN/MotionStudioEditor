@@ -8,25 +8,32 @@ Nama-Proyek/
 ├── editan-manual.json
 ├── media/
 ├── kode/
-│   ├── adegan/       # Komponen React per scene
-│   ├── final/        # Komponen final siap pakai
-│   ├── bersama/      # Komponen/helper lintas adegan
-│   ├── draft/        # Eksperimen, tidak dimuat ke render
-│   └── arsip/        # Versi lama, tidak dimuat ke render
+│   ├── adegan/       # Satu file kode aktif untuk setiap adegan
+│   ├── cadangan/     # Versi kode sebelumnya, otomatis dibuat
+│   │   ├── scene-01/
+│   │   └── scene-02/
+│   └── README.md
 └── dokumentasi/
     └── catatan-perubahan.md
 ```
 
-## Aturan kode
-- Satu file di `kode/adegan/` mewakili satu adegan, misalnya `scene-01-intro.tsx`.
-- File yang dipakai sebagai layer harus memiliki `export default` berupa komponen React.
-- Kode final disimpan di `kode/final/`; utilitas lintas adegan di `kode/bersama/`.
-- Draft dan arsip aman disimpan, tetapi tidak tersedia sebagai layer aktif dan tidak ikut bundel render.
-- File kode lama langsung di `kode/` tetap didukung.
-- Impor relatif antarfile tetap diperbolehkan; paket React/Remotion menggunakan dependensi editor.
+## Cara kerja kode adegan
+
+- Setiap adegan aktif memiliki satu file utama di `kode/adegan/`, misalnya `scene-01.tsx`.
+- Saat file adegan disimpan ulang dan isinya berubah, server mencadangkan isi sebelumnya ke `kode/cadangan/<nama-adegan>/`.
+- Nama versi berurutan: `scene-01-v001.tsx`, `scene-01-v002.tsx`, dan seterusnya.
+- File utama tetap menjadi sumber yang dipakai editor dan render; cadangan tidak pernah dimuat sebagai layer aktif atau ikut render.
+- Endpoint `GET /api/kode/cadangan?slug=<nama-proyek>` mengembalikan daftar file cadangan.
+- Endpoint `POST /api/kode/pulihkan?slug=<nama-proyek>` dengan JSON `{"backup":"kode/cadangan/scene-01/scene-01-v001.tsx"}` memulihkan versi tersebut. Isi aktif yang tertimpa juga dicadangkan terlebih dahulu.
+- File kode lama langsung di root `kode/` tetap didukung agar proyek lama tidak rusak.
 
 ## File proyek
-- `proyek.json`: timeline, layer, keyframe, dan pengaturan.
-- `editan-manual.json`: editan manual dari editor agar dapat dipertahankan saat kode dibangun ulang.
+
+- `proyek.json`: timeline, layer, keyframe, dan pengaturan proyek.
+- `editan-manual.json`: catatan perubahan manual dari editor.
 - `media/`: aset gambar, video, dan audio.
+- `kode/adegan/`: kode aktif per adegan.
+- `kode/cadangan/`: versi lama yang dapat dipulihkan.
 - `dokumentasi/`: catatan alur adegan, aset, dan keputusan produksi.
+
+Proyek lama tidak dipindahkan otomatis. Perubahan struktur ini berlaku untuk proyek baru; file lama tetap didukung.
