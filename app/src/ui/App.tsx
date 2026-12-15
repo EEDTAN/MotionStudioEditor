@@ -196,7 +196,7 @@ export function App() {
 			// adegan kode ditulis lewat terminal di proyek/<nama>/kode/; yang pertama dipakai, file lain bisa dipilih di panel Isi
 			if (slug) listKode(slug).then((fs) => fs.length
 				? doAdd('kode', {name: fs[0].replace(/^kode\/|\.[jt]sx?$/g, ''), src: fs[0]})
-				: toast(`Belum ada file adegan. Tulis komponen React (export default) di folder proyek/${slug}/kode/, lalu coba lagi.`));
+				: toast(`Belum ada file adegan. Buat komponen React (export default) di proyek/${slug}/kode/adegan/ lalu coba lagi.`));
 			return;
 		}
 		let name = '';

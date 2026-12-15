@@ -63,6 +63,7 @@ export function ProjectDialog({mode, project, slug, onClose, onSubmit, onOpen}: 
 						{num('height', 'Tinggi (px)', 16, 7680)}
 						{num('fps', 'FPS', 1, 120)}
 						{num('sec', 'Durasi (detik)', 0.1, 3600)}
+						{mode === 'baru' && <p className="note">Folder proyek akan dibuat otomatis: media, kode per adegan, kode final, komponen bersama, draft, arsip, dan dokumentasi.</p>}
 						{mode === 'ubah' && <p className="note">Layer yang lewat dari durasi baru dipendekkan sampai akhir video.</p>}
 						<div className="actions">
 							<button type="button" onClick={onClose}>Batal</button>

@@ -5,7 +5,7 @@ import {Scene, type SceneProps} from '../scene/Scene';
 
 // File kode proyek yang sedang diekspor (folder kode/ di proyek, hanya file teratas). '@kode-proyek' diarahkan ke sana oleh server/proyek.mjs.
 declare const require: {context: (dir: string, sub: boolean, re: RegExp) => {keys: () => string[]; (k: string): {default: ComponentType<Record<string, unknown>>}}};
-const files = require.context('@kode-proyek', false, /\.[jt]sx?$/);
+const files = require.context('@kode-proyek', true, /^(?!.*\\/(?:draft|arsip)\\/).*\\.[jt]sx?$/);
 const kode = (src: string) => {
 	const k = './' + src.replace(/^kode\//, '');
 	return files.keys().includes(k) ? files(k).default : null;

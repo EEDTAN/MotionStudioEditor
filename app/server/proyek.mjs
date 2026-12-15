@@ -87,7 +87,19 @@ const kodeDir = (slug) => {
 	return empty;
 };
 const KODE_FILE = /\.[jt]sx?$/;
-export const kodeFiles = async (slug) => (await fs.readdir(path.join(dirOf(slug), 'kode')).catch(() => [])).filter((f) => KODE_FILE.test(f)).map((f) => 'kode/' + f);
+export const kodeFiles = async (slug) => {
+	const root = path.join(dirOf(slug), 'kode'), out = [];
+	const walk = async (dir, rel = '') => {
+		for (const ent of await fs.readdir(dir, {withFileTypes: true}).catch(() => [])) {
+			if (ent.isDirectory()) {
+				if (['draft', 'arsip', '.git', 'node_modules'].includes(ent.name.toLowerCase())) continue;
+				await walk(path.join(dir, ent.name), path.posix.join(rel, ent.name));
+			} else if (ent.isFile() && KODE_FILE.test(ent.name)) out.push('kode/' + path.posix.join(rel, ent.name));
+		}
+	};
+	await walk(root);
+	return out.sort((a, b) => a.localeCompare(b));
+};
 
 const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', no); });
 
@@ -225,8 +237,43 @@ export function proyekPlugin() {
 							const p = JSON.parse((await body(req)).toString('utf8'));
 							let s = slugify(p.name), n = 2;
 							while (existsSync(path.join(ROOT, s))) s = slugify(p.name) + '-' + n++;
-							await fs.mkdir(path.join(ROOT, s, 'media'), {recursive: true});
+							const projectDir = path.join(ROOT, s);
+							// Struktur baku proyek baru; proyek lama tidak dimigrasikan atau diubah.
+							for (const folder of ['media', 'kode/adegan', 'kode/final', 'kode/bersama', 'kode/draft', 'kode/arsip', 'dokumentasi']) {
+								await fs.mkdir(path.join(projectDir, folder), {recursive: true});
+							}
 							await fs.writeFile(fileOf(s), JSON.stringify(p, null, '\t'));
+							await fs.writeFile(path.join(projectDir, 'editan-manual.json'), JSON.stringify({editan: []}, null, '\t'));
+							await fs.writeFile(path.join(projectDir, 'kode', 'README.md'), [
+								'# Folder kode proyek', '',
+								'- `adegan/`: satu komponen untuk setiap scene/adegan.',
+								'- `final/`: komponen final yang siap dipakai.',
+								'- `bersama/`: komponen/helper yang dipakai beberapa adegan.',
+								'- `draft/`: eksperimen; tidak tersedia sebagai layer aktif dan tidak ikut render.',
+								'- `arsip/`: versi lama; tidak tersedia sebagai layer aktif dan tidak ikut render.',
+								'- File kode langsung di folder ini tetap didukung untuk kompatibilitas proyek lama.',
+								'', 'Setiap file adegan harus memiliki `export default` berupa komponen React.',
+							].join('\n') + '\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'adegan', 'scene-01.tsx'), [
+								"import {AbsoluteFill} from 'remotion';", '',
+								'/** Adegan awal. Duplikat file ini untuk scene berikutnya. */',
+								'export default function Scene01() {',
+								"\treturn <AbsoluteFill style={{background: '#10131b'}} />;",
+								'}', '',
+							].join('\n'));
+							await fs.writeFile(path.join(projectDir, 'kode', 'final', 'README.md'), '# Kode final\n\nSimpan komponen yang sudah diperiksa dan siap dipakai di folder ini.\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'bersama', 'README.md'), '# Komponen bersama\n\nSimpan komponen dan utilitas yang digunakan oleh beberapa adegan di sini.\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'draft', 'README.md'), '# Draft / eksperimen\n\nKode di folder ini disimpan sebagai bahan kerja dan tidak dimuat ke daftar adegan atau render.\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'arsip', 'README.md'), '# Arsip kode\n\nSimpan versi lama di sini. Kode arsip tidak dimuat ke daftar adegan atau render.\n');
+							await fs.writeFile(path.join(projectDir, 'dokumentasi', 'README.md'), [
+								'# Dokumentasi proyek', '',
+								'Catat tujuan video, alur adegan, sumber aset, dan pengaturan render di folder ini.', '',
+								'- `proyek.json`: timeline, layer, keyframe, dan pengaturan proyek.',
+								'- `editan-manual.json`: perubahan manual dari editor.',
+								'- `media/`: aset gambar, video, dan audio.',
+								'- `kode/`: komponen adegan dan kode pendukung.',
+							].join('\n') + '\n');
+							await fs.writeFile(path.join(projectDir, 'dokumentasi', 'catatan-perubahan.md'), '# Catatan perubahan\n\n## Perubahan terbaru\n\n- Proyek dibuat.\n');
 							return json({slug: s});
 						}
 						case 'POST /api/media': {
