@@ -313,8 +313,9 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 			<Fragment key={b.k}>
 			<div data-isi-key={b.k} data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
 				ref={() => { peta.current[b.k] = b.tanda; }}
-				onContextMenu={(e) => { e.preventDefault(); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
+				onContextMenu={(e) => { e.preventDefault(); setAturBarisK(null); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
 				onClick={(e) => {
+					if (aturBarisK !== b.k) setAturBarisK(null);
 					if (b.k !== sorotK) ke(b.d.tampil);
 					pilihBaris(b.k, e);
 					// Klik area baris membuka menu tindakan. Kontrol di dalam baris (input/tombol)
