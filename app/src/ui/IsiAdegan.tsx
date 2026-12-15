@@ -311,7 +311,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		const lain = barisAktif.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
 		const barisIsi = (b: (typeof baris)[number]) => (
 			<Fragment key={b.k}>
-			<div data-isi-key={b.k} data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
+			<div data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
 				ref={() => { peta.current[b.k] = b.tanda; }}
 				onContextMenu={(e) => { e.preventDefault(); setAturBarisK(null); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
 				onClick={(e) => {
