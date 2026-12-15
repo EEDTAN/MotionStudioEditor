@@ -126,7 +126,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				{o.jenis === 'gambar' ? (
 					<>
 						{angka('ek-fdiam', 'Frame gambar', o.frameDiam, (n) => set({frameDiam: n ?? 0}), 0, FRAME_MAX, {ket: 'Posisi frame yang diambil · ' + detik(o.frameDiam)})}
-						<div className="ekbtn"><button type="button" onClick={() => set({frameDiam: frame})}>Pakai posisi playhead (' + frame + ')</button></div>
+						<div className="ekbtn"><button type="button" onClick={() => set({frameDiam: frame})}>Pakai posisi playhead ({frame})</button></div>
 						<p className="note">Nomor frame boleh melewati durasi proyek. Layer yang mencapai ujung proyek akan tetap tampil pada bagian tambahan.</p>
 					</>
 				) : (
@@ -135,7 +135,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 						{angka('ek-sampai', 'Sampai frame', o.sampai, (n) => set({sampai: n ?? akhir}), 0, FRAME_MAX, {ket: 'Frame akhir (termasuk) · ' + detik(o.sampai)})}
 						<div className="ekbtn">
 							<button type="button" onClick={() => set({dari: 0, sampai: akhir})}>Seluruh video proyek</button>
-							<button type="button" onClick={() => set({dari: Math.min(frame, o.sampai), sampai: Math.max(frame, o.sampai)})}>Playhead jadi awal</button>
+							<button type="button" onClick={() => set({dari: frame, sampai: Math.max(frame, o.sampai)})}>Playhead jadi awal</button>
 							<button type="button" onClick={() => set({sampai: Math.max(frame, o.dari)})}>Playhead jadi akhir</button>
 						</div>
 						{o.sampai > akhir && <p className="note">Ekspor diperpanjang sampai frame {o.sampai}. Layer yang mencapai akhir proyek akan tetap tampil; file proyek asli tidak diubah.</p>}
