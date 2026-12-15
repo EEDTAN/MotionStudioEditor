@@ -153,9 +153,10 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	const l = dipilih ?? project.layers.find((x) => x.type === 'kode' && isi?.pakai.includes(x.src ?? ''));
 	if (!slug || !isi || !l || !isi.pakai.includes(l.src ?? '')) return null;
 
-	const p = (l.props ?? {}) as {cerita?: Record<string, string>; lirik?: string[]; ganti?: Record<string, string>; teksDi?: Record<string, Tempat>; aturDi?: Record<string, Atur>};
+	const p = (l.props ?? {}) as {cerita?: Record<string, string>; lirik?: string[]; ganti?: Record<string, string>; semuaFotoBisaDiganti?: boolean; teksDi?: Record<string, Tempat>; aturDi?: Record<string, Atur>};
 	const aturDi = p.aturDi ?? {};
 	const cerita = p.cerita ?? {}, ganti = p.ganti ?? {}, teksDi = p.teksDi ?? {};
+	const semuaFotoBisaDiganti = p.semuaFotoBisaDiganti !== false;
 	const lirik = p.lirik?.length ? p.lirik : isi.lirikAsli;
 	// teks satu tempat sekarang, dan rentang kata tiap isiannya (hasil pindai kalau teksnya masih sama, selain itu yang
 	// disimpan saat terakhir diubah di sini)
@@ -281,8 +282,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					<div>
 						<i className="jf">Foto</i><b>{(ganti[t.file] ?? t.file).split('/').pop()}</b>{ganti[t.file] ? <small> (pengganti {t.file.split('/').pop()})</small> : null}
 						<div className="fotobtn">
-							<label className="btnlike">{sibuk === t.file ? 'Menyalin…' : 'Ganti foto…'}
-								<input type="file" accept="image/*" hidden disabled={!!sibuk} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) ganti1(t.file, f); }} />
+							<label className="btnlike">{sibuk === t.file ? 'Menyalin…' : semuaFotoBisaDiganti ? 'Ganti foto…' : 'Penggantian nonaktif'}
+								<input type="file" accept="image/*" hidden disabled={!!sibuk || !semuaFotoBisaDiganti} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) ganti1(t.file, f); }} />
 							</label>
 							{ganti[t.file] ? <button onClick={() => tulis((q) => { const g = {...(q.ganti as Record<string, string>)}; delete g[t.file]; q.ganti = g; })}>Kembalikan</button> : null}
 						</div>
@@ -361,6 +362,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 						<option value="semua">Semua</option><option value="teks">Teks</option><option value="lirik">Lirik</option><option value="foto">Foto</option>
 					</select>
 				</div>
+				<label className="switch" style={{margin: '8px 0 12px'}}><input type="checkbox" checked={semuaFotoBisaDiganti} onChange={(e) => tulis((q) => { q.semuaFotoBisaDiganti = e.target.checked; })} />Izinkan penggantian semua foto</label>
 				{isi.folder.map(folder)}
 				{!isi.folder.some((fo) => frame >= fo.a && frame <= fo.b) ? <p className="isi-empty">Tidak ada isi adegan pada posisi preview ini.</p> : null}
 			</div>
