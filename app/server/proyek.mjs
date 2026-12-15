@@ -292,15 +292,15 @@ export function proyekPlugin() {
 								'- File di `cadangan/` hanya untuk pemulihan; tidak dimuat sebagai layer dan tidak ikut render.',
 								'- File kode lama langsung di folder ini tetap didukung untuk kompatibilitas.',
 								'', 'Setiap file adegan harus memiliki `export default` berupa komponen React.',
-							].join('\\n') + '\\n');
-							await fs.writeFile(path.join(projectDir, 'kode', 'cadangan', 'README.md'), '# Cadangan kode adegan\\n\\nSetiap penyimpanan ulang file di kode/adegan akan menyimpan isi sebelumnya sebagai file versi baru di folder adegan masing-masing. Jangan mengedit file cadangan langsung.\\n');
+							].join('\n') + '\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'cadangan', 'README.md'), '# Cadangan kode adegan\n\nSetiap penyimpanan ulang file di kode/adegan akan menyimpan isi sebelumnya sebagai file versi baru di folder adegan masing-masing. Jangan mengedit file cadangan langsung.\n');
 							await fs.writeFile(path.join(projectDir, 'kode', 'adegan', 'scene-01.tsx'), [
 								"import {AbsoluteFill} from 'remotion';", '',
 								'/** Adegan awal. Duplikat file ini untuk scene berikutnya. */',
 								'export default function Scene01() {',
-								"\\treturn <AbsoluteFill style={{background: '#10131b'}} />;",
+								"\treturn <AbsoluteFill style={{background: '#10131b'}} />;",
 								'}', '',
-							].join('\\n'));
+							].join('\n'));
 							await fs.writeFile(path.join(projectDir, 'dokumentasi', 'README.md'), [
 								'# Dokumentasi proyek', '',
 								'Catat tujuan video, alur adegan, sumber aset, dan pengaturan render di folder ini.', '',
@@ -362,7 +362,7 @@ export function proyekPlugin() {
 						const root = path.resolve(dirOf(slug), 'kode', 'cadangan') + path.sep;
 						if (!source.startsWith(root)) return json({error: 'Path cadangan tidak valid'}, 400);
 						const isi = await fs.readFile(source, 'utf8');
-						const nama = path.basename(source).replace(/-v\\d+(?=\\.[^.]+$)/, '');
+						const nama = path.basename(source).replace(/-v\d+(?=\.[^.]+$)/, '');
 						const target = path.join(dirOf(slug), 'kode', 'adegan', nama);
 						await fs.mkdir(path.dirname(target), {recursive: true});
 						const current = await fs.readFile(target, 'utf8').catch(() => null);
