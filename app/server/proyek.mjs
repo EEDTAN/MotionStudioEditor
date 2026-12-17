@@ -398,7 +398,7 @@ export function proyekPlugin() {
 							while (existsSync(path.join(ROOT, s))) s = slugify(p.name) + '-' + n++;
 							const projectDir = path.join(ROOT, s);
 							// Struktur baku proyek baru; proyek lama tidak dimigrasikan atau diubah.
-							for (const folder of ['media', 'kode/adegan', 'kode/cadangan', 'dokumentasi']) {
+							for (const folder of ['media', 'kode/adegan', 'kode/cadangan', 'pratinjau', 'alat', 'arsip', 'dokumentasi']) {
 								await fs.mkdir(path.join(projectDir, folder), {recursive: true});
 							}
 							await fs.writeFile(fileOf(s), JSON.stringify(p, null, '\t'));
@@ -409,6 +409,7 @@ export function proyekPlugin() {
 								'- `cadangan/`: versi sebelumnya yang dibuat otomatis setiap file adegan disimpan ulang.',
 								'- File di `cadangan/` hanya untuk pemulihan; tidak dimuat sebagai layer dan tidak ikut render.',
 								'- File kode lama langsung di folder ini tetap didukung untuk kompatibilitas.',
+								'- Pratinjau HTML masuk `../pratinjau/`, skrip bantu (bangun, pindai) ke `../alat/`, versi lama / percobaan ke `../arsip/`.',
 								'', 'Setiap file adegan harus memiliki `export default` berupa komponen React.',
 							].join('\n') + '\n');
 							await fs.writeFile(path.join(projectDir, 'kode', 'cadangan', 'README.md'), '# Cadangan kode adegan\n\nSetiap penyimpanan ulang file di kode/adegan akan menyimpan isi sebelumnya sebagai file versi baru di folder adegan masing-masing. Jangan mengedit file cadangan langsung.\n');
