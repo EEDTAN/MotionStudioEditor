@@ -13,7 +13,7 @@ button { background: var(--panel2); border: 1px solid var(--line); border-radius
 button:hover { border-color: #565b7c; }
 button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-input[type=number], input[type=text], select, textarea { background: #1d1f2e; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; width: 100%; }
+input[type=number], input[type=text], input[type=search], select, textarea { background: #1d1f2e; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; width: 100%; }
 input[type=number] { -moz-appearance: textfield; text-align: center; }
 input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f2e; border: 1px solid var(--line); border-radius: 8px; }

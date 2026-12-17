@@ -139,7 +139,7 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 	});
 	const q = cari.trim().toLowerCase();
 	return (
-		<div className="isi-otomatis">
+		<div className="isi isi-otomatis">
 			<div className="sublab">Isi adegan (otomatis)</div>
 			{tampil.length || cari ? <input type="search" className="isi-cari" placeholder="Cari teks, foto, atau elemen…" value={cari} onChange={(e) => setCari(e.target.value)} /> : null}
 			{lirik.length ? (
