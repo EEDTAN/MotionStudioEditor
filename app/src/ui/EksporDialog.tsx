@@ -314,10 +314,12 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
 
 					<button type="button" onClick={onClose}>Batal</button>
-					<button type="button" onClick={mulaiPerbaikan} disabled={!terakhir} title={terakhir ? 'Ekspor ulang: ' + (terakhir.nama ?? slug) : 'Belum ada ekspor video sebelumnya'}>Ekspor perbaikan</button>
+					<button type="button" onClick={mulaiPerbaikan} disabled={!terakhir} title={terakhir ? 'Ekspor ulang: ' + (terakhir.nama ?? slug) : 'Belum ada ekspor video sebelumnya'}>Ekspor perbaikan (lebih cepat)</button>
 					<Tanya t={'Langsung ekspor ulang dengan setelan yang sama persis seperti ekspor video terakhir' + (terakhir?.nama ? ' (' + terakhir.nama + ')' : '') + ', termasuk nama file dan bagian video. Hanya bagian yang kamu ubah sejak itu yang dirender ulang, jadi jauh lebih cepat. File lama dengan nama yang sama ditimpa. Aktif setelah ada satu ekspor video.'} />
 					<button type="button" onClick={mulaiCepat} disabled={!valid} title="Setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel, Render bersamaan sesuai isian di atas. Untuk cek gerak, bukan hasil akhir.">Ekspor cepat (uji)</button>
+					<Tanya t="Ekspor uji: setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel. Paling cepat, untuk cek gerak dan timing, bukan hasil akhir. Nama file diberi akhiran -uji." />
 					<button type="submit" className="btn-acc" disabled={!valid}>Mulai ekspor</button>
+					<Tanya t="Ekspor biasa dengan setelan di atas. Kalau setelannya sama dengan ekspor sebelumnya, bagian yang tidak berubah tetap dipakai lagi. Kalau setelannya beda, semua frame dirender dari awal (paling lama). Untuk hasil akhir." />
 				</div>
 			</form>
 		</div>
