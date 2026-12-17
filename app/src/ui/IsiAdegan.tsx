@@ -111,7 +111,6 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	const [cariIsi, setCariIsi] = useState('');
 	const [filterIsi, setFilterIsi] = useState<'semua' | 'teks' | 'lirik' | 'foto'>('semua');
 	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen/grup yang penggeraknya terbuka
-	const [alatEl, setAlatEl] = useState<'pos' | 'putar' | 'skala'>('pos'); // alat penggerak elemen yang terbuka
 	const [aturBarisK, setAturBarisK] = useState<string | null>(null); // penggerak item tertentu, ditampilkan tepat di bawah item
 	const [sorotK, setSorotK] = useState<string | null>(null); // baris yang diklik di preview (kotak hijau tebal)
 	const [menuItem, setMenuItem] = useState<{x: number; y: number; k: string; jenis: string; own?: string; tampil: [number, number][]} | null>(null);
@@ -206,15 +205,10 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		const v = {x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0, s: a.s ?? 100, r: a.r ?? 0, rx: a.rx ?? 0, ry: a.ry ?? 0};
 		const bulat = (n: number) => Math.round(n * 10) / 10;
 		const set = (k: keyof Atur, n: number, first = true) => tulisAtur(tempat, (x) => ({...x, [k]: bulat(n)}), first);
-		const ALAT: Record<typeof alatEl, {nama: string; kolom: [keyof Atur, string, number, number][]; pad?: [keyof Atur, keyof Atur, number, string]}> = {
-			pos: {nama: 'Posisi', kolom: [['x', 'X', -1e5, 1e5], ['y', 'Y', -1e5, 1e5], ['z', 'Z (maju/mundur)', -1e5, 1e5]], pad: ['x', 'y', 2, 'menggeser (X, Y)']},
-			putar: {nama: 'Putar', kolom: [['r', 'Putar °', -3600, 3600], ['rx', 'Putar X °', -3600, 3600], ['ry', 'Putar Y °', -3600, 3600]], pad: ['r', 'rx', 0.4, 'memutar (kiri-kanan = Putar, atas-bawah = Putar X)']},
-			skala: {nama: 'Skala', kolom: [['s', 'Skala %', 1, 2000]]},
-		};
-		const alat = ALAT[alatEl];
+		// semua pengaturan langsung tampil: posisi, putar, skala
+		const KOLOM: [keyof Atur, string, number, number][] = [['x', 'X', -1e5, 1e5], ['y', 'Y', -1e5, 1e5], ['z', 'Z (maju/mundur)', -1e5, 1e5], ['r', 'Putar °', -3600, 3600], ['rx', 'Putar X °', -3600, 3600], ['ry', 'Putar Y °', -3600, 3600], ['s', 'Skala %', 1, 2000]];
 		const padDown = (e: React.PointerEvent<HTMLDivElement>) => {
-			if (!alat.pad) return;
-			const [kx, ky, kf] = alat.pad, pad = e.currentTarget, x0 = e.clientX, y0 = e.clientY, b = {...v};
+			const [kx, ky, kf] = ['x', 'y', 2] as const, pad = e.currentTarget, x0 = e.clientX, y0 = e.clientY, b = {...v};
 			let first = true;
 			pad.classList.add('drag');
 			dragWin(
@@ -229,12 +223,9 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		};
 		return (
 			<div className="gerak">
-				<div className="choice" role="group" aria-label="Alat elemen">
-					{(Object.keys(ALAT) as (typeof alatEl)[]).map((k) => <button key={k} type="button" aria-pressed={alatEl === k} onClick={() => setAlatEl(k)}>{ALAT[k].nama}</button>)}
-				</div>
 				<div className="bracket"><i /><i /><i /><i />
 					<div className="vals">
-						{alat.kolom.map(([k, lab, lo, hi]) => (
+						{KOLOM.map(([k, lab, lo, hi]) => (
 							<div className="vb" key={k}>
 								<NumField label={lab} value={v[k] ?? 0} min={lo} max={hi} onCommit={(n) => set(k, n)} />
 								<Jog label={'Geser ' + lab} value={v[k] ?? 0} step={1} min={lo} max={hi} onDrag={(n, first) => set(k, n, first)} />
@@ -243,7 +234,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 						))}
 					</div>
 				</div>
-				{alat.pad && <div className="pad" aria-label={'Seret untuk ' + alat.pad[3]} onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk {alat.pad[3]}</span></div>}
+				<div className="pad" aria-label="Seret untuk menggeser elemen ini" onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk menggeser (X, Y)</span></div>
 				{aturDi[tempat] ? <button onClick={() => tulisAtur(tempat, () => ({}))}>Kembalikan ke posisi asli</button> : null}
 			</div>
 		);
@@ -325,13 +316,14 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				ref={() => { peta.current[b.k] = b.tanda; }}
 				onContextMenu={(e) => { e.preventDefault(); setAturBarisK(null); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
 				onClick={(e) => {
-					if (aturBarisK !== b.k) setAturBarisK(null);
-					if (b.k !== sorotK) ke(b.d.tampil);
-					pilihBaris(b.k, e);
-					// Klik area baris membuka menu tindakan. Kontrol di dalam baris (input/tombol)
-					// tetap bekerja normal tanpa memunculkan menu yang menutupinya.
-					if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) return;
-					setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil});
+					// Kontrol di dalam baris (input/tombol) bekerja normal. Klik area baris = langsung buka pengaturannya
+					// tepat di bawah baris; klik lagi = menutup.
+					if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) { if (b.k !== sorotK) ke(b.d.tampil); return; }
+					const buka = aturBarisK === b.k;
+					setPilihEl(null);
+					setAturBarisK(buka || !b.own ? null : b.k);
+					setSorotK(buka ? null : b.k);
+					if (!buka) ke(b.d.tampil);
 				}}>
 				{b.el}
 				<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
@@ -350,7 +342,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					{/* klik folder = pilih seluruh isinya (penggerak + garis hijau di preview); tombol di bawahnya = buka isi */}
 					<button className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
 						onContextMenu={(ev) => { ev.preventDefault(); setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}
-						onClick={(ev) => { setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}>
+						onClick={() => { setAturBarisK(null); setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
 						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
 					</button>
 					{jumlah(t) ? (
