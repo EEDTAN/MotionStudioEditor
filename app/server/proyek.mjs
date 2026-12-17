@@ -216,7 +216,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		// adegan kode: file di proyek/<nama>/kode/ ikut dibundel, dan paket npm-nya dicari di node_modules editor
 		webpackOverride: (c) => ({
 			...c,
-			resolve: {...c.resolve, modules: [path.join(APP, 'node_modules'), 'node_modules'], alias: {...c.resolve?.alias, '@kode-proyek': kodeDir(slug)}},
+			resolve: {...c.resolve, modules: [path.join(APP, 'node_modules'), 'node_modules'], alias: {...c.resolve?.alias, '@kode-proyek': kodeDir(slug), '@motionstudio/adegan': path.join(APP, 'src', 'adegan', 'index.tsx')}},
 		}),
 	});
 	const inputProps = {project};

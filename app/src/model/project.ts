@@ -72,7 +72,9 @@ export type Layer = {
 	/** grup: isinya digambar rata seperti satu kartu (tidak ada kedalaman di dalamnya) — ringan dan tanpa tumpang tindih 3D */
 	datar?: boolean;
 };
-export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]};
+/** Edit satu item pustaka adegan (Elemen / Teks / Gambar): geser (px), putar (derajat), skala (%), teks atau foto pengganti. */
+export type ItemEdit = {x?: number; y?: number; z?: number; r?: number; s?: number; teks?: string; src?: string};
+export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]; /** edit item adegan, dikunci dengan id item */ isi?: Record<string, ItemEdit>};
 
 export const TYPE: Record<LayerType, {label: string; color: string}> = {
 	null: {label: 'Null', color: 'var(--c-null)'},
