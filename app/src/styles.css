@@ -366,14 +366,19 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .ekisi .rowp label small { display: block; color: var(--dim); font-size: 11px; }
 .ekisi .rowp input, .ekisi .rowp select { width: 100%; }
 .ekisi .rowc { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
-.ekisi .rowc span { display: grid; gap: 2px; }
+.ekisi .rowc > span { display: inline; }
 .ekisi .rowc small { display: block; color: var(--dim); font-size: 11px; line-height: 1.4; }
 .ekname { display: flex; align-items: center; gap: 4px; }
 .ekname span { color: var(--dim); }
 .ekbtn { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px 180px; }
 .ekbtn button { font-size: 12px; padding: 4px 8px; }
 .dlg form.ekspor .actions, .dlg.ekspor .actions { flex-wrap: wrap; }
-.ekbeda { flex-basis: 100%; order: -1; font-size: 12px; color: #f5c26b; }
+.ekcache { flex-basis: 100%; order: -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ekcache button { flex-shrink: 0; white-space: nowrap; }
+.ekbeda { font-size: 12px; color: #f5c26b; display: flex; align-items: center; }
+.tanya { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); font-size: 11px; font-weight: 700; cursor: help; vertical-align: middle; }
+.tanya:hover, .tanya:focus-visible { color: var(--text); border-color: var(--acc); outline: none; }
+.tanya:hover::after, .tanya:focus-visible::after { content: attr(data-tip); position: absolute; left: 22px; top: -6px; z-index: 50; width: max-content; max-width: 280px; padding: 8px 10px; border-radius: 8px; background: #11131d; border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 400; line-height: 1.45; white-space: normal; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: none; }
 .ekbeda.ok { color: var(--acc); }
 .ekout { margin-right: auto; color: var(--dim); align-self: center; font-size: 11px; word-break: break-all; }
 

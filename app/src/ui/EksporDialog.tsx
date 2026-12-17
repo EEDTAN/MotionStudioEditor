@@ -66,6 +66,9 @@ const bawaan = (p: Project, slug: string): Ekspor => ({
 	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 8, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, halus: true, gpu: false, kecepatan: 'sedang', perantara: 'png',
 });
 
+/** Tanda ? kecil: penjelasan muncul sebagai bubble saat disentuh mouse atau difokus keyboard. */
+const Tanya = ({t}: {t: string}) => <span className="tanya" tabIndex={0} role="img" aria-label={t} data-tip={t}>?</span>;
+
 /** Jendela Ekspor seperti Render di Remotion Studio. */
 export function EksporDialog({project, slug, frame, onClose, onStart}: {project: Project; slug: string; frame: number; onClose: () => void; onStart: (o: Ekspor) => void}) {
 	const [o, setO] = useState<Ekspor>(() => {
@@ -96,7 +99,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 	const angka = (id: string, label: string, v: number | null, ubah: (n: number | null) => void, min: number, max: number, opsi?: {kosong?: string; bolehKosong?: boolean; desimal?: boolean; ket?: string}) => {
 		const nilai = Object.prototype.hasOwnProperty.call(draftAngka, id) ? draftAngka[id] : (v ?? '');
 		return (
-			<div className="rowp"><label htmlFor={id}>{label}{opsi?.ket && <small>{opsi.ket}</small>}</label>
+			<div className="rowp"><label htmlFor={id}>{label}{opsi?.ket && <Tanya t={opsi.ket} />}</label>
 				<input id={id} type="number" min={min} max={max} step={opsi?.desimal ? 'any' : 1} value={nilai} placeholder={opsi?.kosong}
 					onChange={(e) => {
 						const t = e.currentTarget.value;
@@ -119,12 +122,12 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		);
 	};
 	const pilih = <T extends string>(id: string, label: string, v: T, opts: [T, string][], ubah: (x: T) => void, ket?: string) => (
-		<div className="rowp"><label htmlFor={id}>{label}{ket && <small>{ket}</small>}</label>
+		<div className="rowp"><label htmlFor={id}>{label}{ket && <Tanya t={ket} />}</label>
 			<select id={id} value={v} onChange={(e) => ubah(e.target.value as T)}>{opts.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
 		</div>
 	);
 	const saklar = (id: string, label: string, v: boolean, ubah: (b: boolean) => void, ket?: string) => (
-		<label className="rowc" htmlFor={id}><input id={id} type="checkbox" checked={v} onChange={(e) => ubah(e.target.checked)} /><span>{label}{ket && <small>{ket}</small>}</span></label>
+		<label className="rowc" htmlFor={id}><input id={id} type="checkbox" checked={v} onChange={(e) => ubah(e.target.checked)} /><span>{label}{ket && <Tanya t={ket} />}</span></label>
 	);
 	const detik = (f: number) => (f / fps).toFixed(2) + ' dtk';
 
@@ -134,7 +137,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				{video && pilih('ek-codec', 'Format video', o.codec, CODEC.map(([k, n]) => [k, n]), (codec) => set({codec}), 'H.264 paling aman untuk HP, browser, dan media sosial.')}
 				{o.jenis === 'gambar' && pilih('ek-fd', 'Format gambar', o.formatDiam, [['png', 'PNG (kualitas penuh, dukung transparansi)'], ['jpeg', 'JPEG (ukuran lebih kecil)']], (formatDiam) => set({formatDiam}), 'PNG untuk gambar transparan; JPEG untuk foto biasa.')}
 				{o.jenis === 'audio' && pilih('ek-fa', 'Format audio', o.formatAudio, [['mp3', 'MP3 (kompatibel dan ukuran kecil)'], ['wav', 'WAV (tanpa kompresi, file besar)'], ['aac', 'AAC (kompresi efisien)']], (formatAudio) => set({formatAudio}), 'MP3 adalah pilihan paling praktis untuk penggunaan umum.')}
-				<div className="rowp"><label htmlFor="ek-nama">Nama file<small>Nama hasil ekspor. Ekstensi ditambahkan otomatis.</small></label>
+				<div className="rowp"><label htmlFor="ek-nama">Nama file<Tanya t="Nama hasil ekspor. Ekstensi ditambahkan otomatis." /></label>
 					<div className="ekname"><input id="ek-nama" type="text" value={o.nama} onChange={(e) => set({nama: e.target.value})} /><span>.{ext}</span></div>
 				</div>
 				{o.jenis === 'gambar' ? (
@@ -174,7 +177,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 						{pilih('ek-kual', 'Atur kualitas dengan', o.kualitas, [['crf', 'CRF (utamakan kualitas)'], ['bitrate', 'Bitrate (atur laju data)']], (kualitas) => set({kualitas}), 'CRF lebih praktis; Bitrate dipakai jika laju data/ukuran perlu diperkirakan.')}
 						{o.kualitas === 'crf'
 							? angka('ek-crf', 'Nilai CRF', o.crf, (crf) => set({crf}), crf[1], crf[2], {kosong: 'Bawaan codec (' + crf[0] + ')', ket: 'Semakin kecil = kualitas lebih tinggi dan file lebih besar. H.264: 18–23 umumnya bagus.'})
-							: <div className="rowp"><label htmlFor="ek-br">Bitrate<small>Contoh 8M atau 5000K. Nilai lebih tinggi biasanya menjaga detail lebih baik.</small></label><input id="ek-br" type="text" value={o.bitrate} onChange={(e) => set({bitrate: e.target.value.trim()})} /></div>}
+							: <div className="rowp"><label htmlFor="ek-br">Bitrate<Tanya t="Contoh 8M atau 5000K. Nilai lebih tinggi biasanya menjaga detail lebih baik." /></label><input id="ek-br" type="text" value={o.bitrate} onChange={(e) => set({bitrate: e.target.value.trim()})} /></div>}
 					</>
 				)}
 				{video && o.codec === 'prores' && pilih('ek-pr', 'Profil ProRes', o.proRes, [
@@ -195,7 +198,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		lanjutan: o.jenis === 'gambar' ? <p className="note">Gambar diam tidak memiliki pengaturan lanjutan.</p> : (
 			<>
 				<div className="rowp">
-					<label htmlFor="ek-ber">Render bersamaan<small>Jumlah tab browser yang merender frame secara paralel, bukan jumlah frame video.</small></label>
+					<label htmlFor="ek-ber">Render bersamaan<Tanya t="Jumlah tab browser yang merender frame secara paralel, bukan jumlah frame video." /></label>
 					<input id="ek-ber" type="text" inputMode="text" value={o.bersamaan == null ? '' : String(o.bersamaan)} placeholder="Otomatis (Remotion)"
 						onChange={(e) => {
 							const t = e.currentTarget.value.trim();
@@ -228,7 +231,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				</div>
 			)}
 			{video && kq && !gif && (
-				<div className="rowp"><label htmlFor="ek-kq">Kualitas<small>Seimbang cocok untuk hampir semua kebutuhan.</small></label>
+				<div className="rowp"><label htmlFor="ek-kq">Kualitas<Tanya t="Seimbang cocok untuk hampir semua kebutuhan." /></label>
 					<select id="ek-kq" value={kualitasSekarang} onChange={(e) => { const v = e.target.value; set({kualitas: 'crf', crf: v === 'hemat' ? kq[0] : v === 'tinggi' ? kq[2] : null}); }}>
 						<option value="hemat">Hemat (file kecil)</option><option value="seimbang">Seimbang</option><option value="tinggi">Tinggi (file besar)</option>
 					</select>
@@ -308,10 +311,10 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				)}
 				<div className="actions">
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
-					{terakhir && o.jenis === 'video' && (beda.length
-						? <small className="ekbeda" role="status">Setelan berbeda dari ekspor terakhir, jadi semua frame dirender ulang (lama). Tekan "Samakan dengan ekspor terakhir" supaya bagian yang tidak berubah dipakai lagi.</small>
-						: <small className="ekbeda ok" role="status">Setelan sama dengan ekspor terakhir: hanya bagian yang berubah yang dirender ulang.</small>)}
-					{terakhir && o.jenis === 'video' && beda.length > 0 && <button type="button" onClick={samakan} title="Ambil setelan dari ekspor terakhir (nama file dan rentang frame tidak ikut diubah).">Samakan dengan ekspor terakhir</button>}
+					{o.jenis === 'video' && <div className="ekcache">{terakhir && !beda.length
+						? <small className="ekbeda ok" role="status">✓ Setelan sama dengan ekspor terakhir <Tanya t="Hanya bagian video yang berubah yang dirender ulang, sisanya dipakai lagi dari ekspor sebelumnya." /></small>
+						: <small className="ekbeda" role="status">{terakhir ? '! Setelan beda dari ekspor terakhir' : 'Belum ada ekspor sebelumnya'} <Tanya t={terakhir ? 'Dengan setelan ini semua frame dirender ulang (lama). Tekan Samakan supaya bagian yang tidak berubah dipakai lagi. Nama file dan rentang frame tidak ikut diubah.' : 'Tombol Samakan aktif setelah ada satu ekspor video selesai.'} /></small>}
+					<button type="button" onClick={samakan} disabled={!terakhir || !beda.length}>Samakan dengan ekspor terakhir</button></div>}
 					<button type="button" onClick={onClose}>Batal</button>
 					<button type="button" onClick={mulaiCepat} disabled={!valid} title="Setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel, Render bersamaan sesuai isian di atas. Untuk cek gerak, bukan hasil akhir.">Ekspor cepat (uji)</button>
 					<button type="submit" className="btn-acc" disabled={!valid}>Mulai ekspor</button>
