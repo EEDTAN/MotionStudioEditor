@@ -264,12 +264,9 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 			: /^(?:100|[1-9]?\d)%$/.test(o.bersamaan) && Number(o.bersamaan.replace('%', '')) >= 1;
 	const valid = o.nama.trim() !== '' && rentangValid && concurrencyValid && (o.kualitas !== 'bitrate' || /^\d+(\.\d+)?[KkMm]?$/.test(o.bitrate));
 	// Ekspor perbaikan: ekspor ulang langsung dengan setelan ekspor video terakhir (nama file dan rentang ikut), supaya potongan cache
-	// yang tidak berubah dipakai lagi. Sumber: catatan server (setiap ekspor video), cadangan: setelan ekspor biasa terakhir di browser.
+	// yang tidak berubah dipakai lagi. Sumber: catatan server; nonaktif kalau belum ada ekspor atau cache potongan sudah terbuang.
 	const [terakhir, setTerakhir] = useState<Partial<Ekspor> | null>(null);
-	useEffect(() => {
-		const lokal = () => { try { const v = JSON.parse(localStorage.getItem(kunci(slug)) ?? 'null'); return v?.jenis === 'video' ? v : null; } catch { return null; } };
-		fetch('/api/ekspor/terakhir?slug=' + encodeURIComponent(slug)).then((r) => r.json()).then((v) => setTerakhir(v ?? lokal()), () => setTerakhir(lokal()));
-	}, [slug]);
+	useEffect(() => { fetch('/api/ekspor/terakhir?slug=' + encodeURIComponent(slug)).then((r) => r.json()).then(setTerakhir, () => {}); }, [slug]);
 	const mulaiPerbaikan = () => {
 		if (!terakhir) return;
 		onStart({...bawaan(project, slug), ...terakhir, jenis: 'video'});
@@ -314,8 +311,8 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
 
 					<button type="button" onClick={onClose}>Batal</button>
-					<button type="button" onClick={mulaiPerbaikan} disabled={!terakhir} title={terakhir ? 'Ekspor ulang: ' + (terakhir.nama ?? slug) : 'Belum ada ekspor video sebelumnya'}>Ekspor perbaikan (lebih cepat)</button>
-					<Tanya t={'Langsung ekspor ulang dengan setelan yang sama persis seperti ekspor video terakhir' + (terakhir?.nama ? ' (' + terakhir.nama + ')' : '') + ', termasuk nama file dan bagian video. Hanya bagian yang kamu ubah sejak itu yang dirender ulang, jadi jauh lebih cepat. File lama dengan nama yang sama ditimpa. Aktif setelah ada satu ekspor video.'} />
+					<button type="button" onClick={mulaiPerbaikan} disabled={!terakhir} title={terakhir ? 'Ekspor ulang: ' + (terakhir.nama ?? slug) : 'Belum ada ekspor video sebelumnya, atau hasil ekspor lama sudah terhapus (lebih dari 7 hari)'}>Ekspor perbaikan (lebih cepat)</button>
+					<Tanya t={'Langsung ekspor ulang dengan setelan yang sama persis seperti ekspor video terakhir' + (terakhir?.nama ? ' (' + terakhir.nama + ')' : '') + ', termasuk nama file dan bagian video. Hanya bagian yang kamu ubah sejak itu yang dirender ulang, jadi jauh lebih cepat. File lama dengan nama yang sama ditimpa. Tidak aktif di ekspor pertama: tombol ini baru bisa dipakai setelah ada satu ekspor video selesai.'} />
 					<button type="button" onClick={mulaiCepat} disabled={!valid} title="Setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel, Render bersamaan sesuai isian di atas. Untuk cek gerak, bukan hasil akhir.">Ekspor cepat (uji)</button>
 					<Tanya t="Ekspor uji: setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel. Paling cepat, untuk cek gerak dan timing, bukan hasil akhir. Nama file diberi akhiran -uji." />
 					<button type="submit" className="btn-acc" disabled={!valid}>Mulai ekspor</button>

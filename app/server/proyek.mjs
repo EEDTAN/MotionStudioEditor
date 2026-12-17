@@ -650,7 +650,11 @@ export function proyekPlugin() {
 					const slug = q.get('slug');
 					switch (`${req.method} ${url.pathname}`) {
 						case 'GET /api/proyek': return json(await list());
-						case 'GET /api/ekspor/terakhir': return json(JSON.parse(await fs.readFile(path.join(TMP, 'potongan-' + slug, SETELAN), 'utf8').catch(() => 'null')));
+						case 'GET /api/ekspor/terakhir': {
+							// null kalau belum pernah ekspor video atau potongan cache-nya sudah terbuang (tombol Ekspor perbaikan nonaktif)
+							const dirC = path.join(TMP, 'potongan-' + slug), ada = (await fs.readdir(dirC).catch(() => [])).some((e) => /^[0-9a-f]{24}\.(mov|mp4)$/.test(e));
+							return json(ada ? JSON.parse(await fs.readFile(path.join(dirC, SETELAN), 'utf8').catch(() => 'null')) : null);
+						}
 						case 'GET /api/proyek/isi': {
 							const text = await fs.readFile(fileOf(slug), 'utf8');
 							written.set(slug, text);
