@@ -26,7 +26,7 @@ export type IsiFile = {
 /** Teks satu tempat (props teksDi, sama dengan TeksTempat di bantu/film proyek). */
 type Tempat = {lirik?: Record<string, string>; cerita?: Record<string, string>; rentang?: Record<string, [number, number][]>};
 /** Geseran satu elemen (props aturDi, sama dengan Atur di film): x, y, z px, s = skala %. */
-type Atur = {x?: number; y?: number; z?: number; s?: number};
+type Atur = {x?: number; y?: number; z?: number; s?: number; r?: number; rx?: number; ry?: number};
 /** Benda yang dipilih di panel, digaris hijau di preview: elemen, teks di satu tempat, atau foto (di semua tempat). */
 export type Tanda = {jenis: 'elemen'; tempat: string} | {jenis: 'teks'; tempat: string; teks: string} | {jenis: 'foto'; file: string};
 const bersih = (s: string) => s.replace(/[\u2060-\u2064\u200b\u200c]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -111,6 +111,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	const [cariIsi, setCariIsi] = useState('');
 	const [filterIsi, setFilterIsi] = useState<'semua' | 'teks' | 'lirik' | 'foto'>('semua');
 	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen/grup yang penggeraknya terbuka
+	const [alatEl, setAlatEl] = useState<'pos' | 'putar' | 'skala'>('pos'); // alat penggerak elemen yang terbuka
 	const [aturBarisK, setAturBarisK] = useState<string | null>(null); // penggerak item tertentu, ditampilkan tepat di bawah item
 	const [sorotK, setSorotK] = useState<string | null>(null); // baris yang diklik di preview (kotak hijau tebal)
 	const [menuItem, setMenuItem] = useState<{x: number; y: number; k: string; jenis: string; own?: string; tampil: [number, number][]} | null>(null);
@@ -202,18 +203,24 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	/** Penggerak satu elemen: X, Y, Z (px) dan Skala (%), seperti Pindah & Transformasi; berlaku sepanjang film. */
 	const penggerak = (tempat: string) => {
 		const a = aturDi[tempat] ?? {};
-		const v = {x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0, s: a.s ?? 100};
+		const v = {x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0, s: a.s ?? 100, r: a.r ?? 0, rx: a.rx ?? 0, ry: a.ry ?? 0};
 		const bulat = (n: number) => Math.round(n * 10) / 10;
 		const set = (k: keyof Atur, n: number, first = true) => tulisAtur(tempat, (x) => ({...x, [k]: bulat(n)}), first);
-		const NAMA: [keyof Atur, string, number, number][] = [['x', 'X', -1e5, 1e5], ['y', 'Y', -1e5, 1e5], ['z', 'Z (maju/mundur)', -1e5, 1e5], ['s', 'Skala %', 1, 2000]];
+		const ALAT: Record<typeof alatEl, {nama: string; kolom: [keyof Atur, string, number, number][]; pad?: [keyof Atur, keyof Atur, number, string]}> = {
+			pos: {nama: 'Posisi', kolom: [['x', 'X', -1e5, 1e5], ['y', 'Y', -1e5, 1e5], ['z', 'Z (maju/mundur)', -1e5, 1e5]], pad: ['x', 'y', 2, 'menggeser (X, Y)']},
+			putar: {nama: 'Putar', kolom: [['r', 'Putar °', -3600, 3600], ['rx', 'Putar X °', -3600, 3600], ['ry', 'Putar Y °', -3600, 3600]], pad: ['r', 'rx', 0.4, 'memutar (kiri-kanan = Putar, atas-bawah = Putar X)']},
+			skala: {nama: 'Skala', kolom: [['s', 'Skala %', 1, 2000]]},
+		};
+		const alat = ALAT[alatEl];
 		const padDown = (e: React.PointerEvent<HTMLDivElement>) => {
-			const pad = e.currentTarget, x0 = e.clientX, y0 = e.clientY, b = {...v};
+			if (!alat.pad) return;
+			const [kx, ky, kf] = alat.pad, pad = e.currentTarget, x0 = e.clientX, y0 = e.clientY, b = {...v};
 			let first = true;
 			pad.classList.add('drag');
 			dragWin(
 				(m) => {
-					const dx = (m.clientX - x0) * 2, dy = (m.clientY - y0) * 2;
-					tulisAtur(tempat, (x) => ({...x, x: bulat(b.x + dx), y: bulat(b.y + dy)}), first);
+					const dx = (m.clientX - x0) * kf, dy = (m.clientY - y0) * kf;
+					tulisAtur(tempat, (x) => ({...x, [kx]: bulat((b[kx] ?? 0) + dx), [ky]: bulat((b[ky] ?? 0) + dy)}), first);
 					first = false;
 					dot.current!.style.transform = `translate(${Math.max(-120, Math.min(120, m.clientX - x0))}px,${Math.max(-55, Math.min(55, m.clientY - y0))}px)`;
 				},
@@ -222,18 +229,21 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		};
 		return (
 			<div className="gerak">
+				<div className="choice" role="group" aria-label="Alat elemen">
+					{(Object.keys(ALAT) as (typeof alatEl)[]).map((k) => <button key={k} type="button" aria-pressed={alatEl === k} onClick={() => setAlatEl(k)}>{ALAT[k].nama}</button>)}
+				</div>
 				<div className="bracket"><i /><i /><i /><i />
 					<div className="vals">
-						{NAMA.map(([k, lab, lo, hi]) => (
+						{alat.kolom.map(([k, lab, lo, hi]) => (
 							<div className="vb" key={k}>
-								<NumField label={lab} value={v[k]} min={lo} max={hi} onCommit={(n) => set(k, n)} />
-								<Jog label={'Geser ' + lab} value={v[k]} step={1} min={lo} max={hi} onDrag={(n, first) => set(k, n, first)} />
+								<NumField label={lab} value={v[k] ?? 0} min={lo} max={hi} onCommit={(n) => set(k, n)} />
+								<Jog label={'Geser ' + lab} value={v[k] ?? 0} step={1} min={lo} max={hi} onDrag={(n, first) => set(k, n, first)} />
 								<div className="lab">{lab}</div>
 							</div>
 						))}
 					</div>
 				</div>
-				<div className="pad" aria-label="Seret untuk menggeser elemen ini" onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk menggeser (X, Y)</span></div>
+				{alat.pad && <div className="pad" aria-label={'Seret untuk ' + alat.pad[3]} onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk {alat.pad[3]}</span></div>}
 				{aturDi[tempat] ? <button onClick={() => tulisAtur(tempat, () => ({}))}>Kembalikan ke posisi asli</button> : null}
 			</div>
 		);

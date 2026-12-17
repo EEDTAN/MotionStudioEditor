@@ -36,6 +36,39 @@ const PANELS: [PanelKey, IconName, string][] = [
 	['audio', 'audio', 'Suara'],
 ];
 
+type BagianKey = PanelKey | 'isi';
+const URUTAN0: BagianKey[] = ['move', 'isi', 'color', 'border', 'fx', 'blend', 'mask', 'audio'];
+const simpan = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* penyimpanan penuh: abaikan */ } };
+const baca = <T,>(k: string, awal: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? awal; } catch { return awal; } };
+/** Urutan dan buka-tutup tiap bagian panel kanan, diingat di browser ini. */
+function useBagian() {
+	const [urutan, setUrutan] = useState<BagianKey[]>(() => { const u = baca<BagianKey[]>('rpUrutan', URUTAN0); return [...u.filter((k) => URUTAN0.includes(k)), ...URUTAN0.filter((k) => !u.includes(k))]; });
+	const [bukaB, setBukaB] = useState<Record<string, boolean>>(() => baca('rpBuka', {move: true, isi: true}));
+	const [seret, setSeret] = useState<BagianKey | null>(null);
+	const setBuka = (k: BagianKey, v: boolean) => setBukaB((b) => { const n = {...b, [k]: v}; simpan('rpBuka', n); return n; });
+	const pindahBagian = (dari: BagianKey, ke: BagianKey) => setUrutan((u) => {
+		if (dari === ke) return u;
+		const n = u.filter((k) => k !== dari);
+		n.splice(n.indexOf(ke) + (u.indexOf(dari) < u.indexOf(ke) ? 1 : 0), 0, dari);
+		simpan('rpUrutan', n);
+		return n;
+	});
+	return {urutan, bukaB, setBuka, ubahBuka: (k: BagianKey) => setBuka(k, !bukaB[k]), seret, setSeret, pindahBagian};
+}
+
+/** Satu bagian panel kanan: kepala (pegangan seret ⠿, judul, panah lipat) + isi. Tiap bagian bisa dilipat dan diseret mandiri. */
+function Seksi({id, judul, ikon, terbuka, ubahBuka, seret, setSeret, pindah, children}: {id: BagianKey; judul: string; ikon: IconName | null; terbuka: boolean; ubahBuka: () => void; seret: BagianKey | null; setSeret: (k: BagianKey | null) => void; pindah: (dari: BagianKey, ke: BagianKey) => void; children?: React.ReactNode}) {
+	return (
+		<section className={'seksi' + (seret === id ? ' diseret' : '')} onDragOver={(e) => { if (seret && seret !== id) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (seret) pindah(seret, id); setSeret(null); }}>
+			<header>
+				<span className="pegang" draggable title="Seret untuk memindah urutan bagian" aria-label={'Seret bagian ' + judul} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', id); setSeret(id); }} onDragEnd={() => setSeret(null)}>⠿</span>
+				<button type="button" className="judul" aria-expanded={terbuka} onClick={ubahBuka}>{ikon && <Icon name={ikon} />}<span>{judul}</span><small>{terbuka ? '▾' : '▸'}</small></button>
+			</header>
+			{terbuka && <div className="isi">{children}</div>}
+		</section>
+	);
+}
+
 /** "#rrggbb" / "rgb()" / "rgba()" → [#rrggbb, alfa 0-100] untuk kotak warna + kotak persen */
 const splitColor = (c: string): [string, number] => {
 	const m = c.match(/rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+))?/);
@@ -131,7 +164,7 @@ let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 /** Digambar ulang hanya kalau datanya berubah (fungsi di props diabaikan): playhead yang sama = panel yang sama. */
 export const RightPanel = memo(RightPanelBody, (a, b) => (Object.keys(a) as (keyof Props)[]).every((k) => typeof a[k] === 'function' || a[k] === b[k]));
 function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, setKSel, toast, seek, tandai}: Props) {
-	const [panel, setPanel] = useState<PanelKey | null>(null);
+	const {urutan, bukaB, ubahBuka, setBuka, seret, setSeret, pindahBagian} = useBagian();
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
 	const [kurva, setKurva] = useState(false); // layar kurva untuk ◆ terpilih (tombol ikon kurva)
 	const armed = useRef(false); // input berkelanjutan (warna, teks): hanya perubahan pertama yang jadi langkah undo
@@ -147,7 +180,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				<div className="pbody">
 					<div className="plist">
 						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
-						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setPanel('fx')} />
+						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} />
 					</div>
 				</div>
 			</aside>
@@ -179,7 +212,6 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 	// ◆ terpilih: hanya pengaturan ◆ itu yang bisa diubah, lainnya abu-abu
 	const aktif = ease ? new Set<string>(kSel!.keys.map((r) => r.p)) : null;
 	const abu = (p: AnyProp) => !!aktif && !aktif.has(p);
-	const open = panel && list.some(([k]) => k === panel) ? panel : null;
 
 	/** kotak nilai + tombol ◆ untuk satu properti */
 	const valBox = (p: Prop) => {
@@ -208,7 +240,8 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		</div>
 	);
 
-	let body: React.ReactNode, title = '';
+	const build = (open: PanelKey | null, kurva: boolean): {title: string; body: React.ReactNode} => {
+	let body: React.ReactNode = null, title = '';
 	if (kurva && ease) {
 		// satu kurva untuk semua ◆ terpilih (◆ terakhir tidak punya kurva)
 		title = 'Kurva Gerak';
@@ -388,19 +421,27 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				</div>
 			</div>
 		);
-	} else
-		body = (
-			<div className="plist">
-				{list.map(([k, ic, name]) => (
-					<button key={k} disabled={!!aktif && ![...aktif].some((p) => panelOf(p as AnyProp) === k)} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
-				))}
-				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Efek, warna dan opasitas diatur di layer isinya.</p>}
-				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setPanel('fx')} />}
-			</div>
-		);
+	}
+	return {title, body};
+	};
 
-	// dari kurva kembali ke panel asalnya: pengaturan efek → Efek, lainnya → Pindah
-	const back = () => (kurva ? setKurva(false) : setPanel(null));
+	// satu tampilan penuh untuk kurva dan layer audio; selain itu semua panel jadi bagian mandiri (lipat + geser urutan)
+	const penuh = (kurva && ease) || l.type === 'audio';
+	const tunggal = penuh ? build(null, kurva) : null;
+	const back = () => setKurva(false);
+	const daftar: BagianKey[] = urutan.filter((k) => (k === 'isi' ? l.type === 'kode' : list.some(([x]) => x === k)));
+	const bagian = (k: BagianKey) => {
+		const info = k === 'isi' ? null : PANELS.find(([x]) => x === k)!;
+		const judul = k === 'isi' ? 'Isi Adegan' : isNull(l) ? 'Gerakan Kamera' : info![2];
+		const terbuka = !!bukaB[k];
+		return (
+			<Seksi key={k} id={k} judul={judul} ikon={info ? info[1] : null} terbuka={terbuka} ubahBuka={() => ubahBuka(k)} seret={seret} setSeret={setSeret} pindah={pindahBagian}>
+				{terbuka && (k === 'isi'
+					? <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} />
+					: build(k, false).body)}
+			</Seksi>
+		);
+	};
 	return (
 		<aside className="right" aria-label="Pengaturan layer">
 			<div className="lhead">
@@ -426,15 +467,22 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 					</label>
 				)}
 			</div>
-			{title && (
-				<div className="phead">
-					{l.type !== 'audio' && <button aria-label="Kembali" title="Kembali" onClick={back}>‹</button>}
-					{title}
+			{tunggal ? (
+				<>
+					{tunggal.title && (
+						<div className="phead">
+							{l.type !== 'audio' && <button aria-label="Kembali" title="Kembali" onClick={back}>‹</button>}
+							{tunggal.title}
+						</div>
+					)}
+					<div className="pbody">{tunggal.body}</div>
+				</>
+			) : (
+				<div className="pbody pstack">
+					{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Efek, warna dan opasitas diatur di layer isinya.</p>}
+					{daftar.map(bagian)}
 				</div>
 			)}
-			<div className="pbody">
-				{body}
-			</div>
 		</aside>
 	);
 }
