@@ -88,7 +88,19 @@ const kodeDir = (slug) => {
 	return empty;
 };
 const KODE_FILE = /\.[jt]sx?$/;
-export const kodeFiles = async (slug) => (await fs.readdir(path.join(dirOf(slug), 'kode')).catch(() => [])).filter((f) => KODE_FILE.test(f)).map((f) => 'kode/' + f);
+export const kodeFiles = async (slug) => {
+	const root = path.join(dirOf(slug), 'kode'), out = [];
+	const walk = async (dir, rel = '') => {
+		for (const ent of await fs.readdir(dir, {withFileTypes: true}).catch(() => [])) {
+			if (ent.isDirectory()) {
+				if (['cadangan', 'draft', 'arsip', '.git', 'node_modules'].includes(ent.name.toLowerCase())) continue;
+				await walk(path.join(dir, ent.name), path.posix.join(rel, ent.name));
+			} else if (ent.isFile() && KODE_FILE.test(ent.name)) out.push('kode/' + path.posix.join(rel, ent.name));
+		}
+	};
+	await walk(root);
+	return out.sort((a, b) => a.localeCompare(b));
+};
 
 const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', no); });
 
@@ -224,8 +236,49 @@ export function proyekPlugin() {
 	const written = new Map(); // isi terakhir yang ditulis editor sendiri, supaya tidak memicu muat ulang
 	return [kodeResolver, {
 		name: 'motionstudio-proyek',
-		configureServer(server) {
+		async configureServer(server) {
 			server.watcher.add(ROOT);
+			// Snapshot file adegan aktif agar isi sebelum perubahan bisa dicadangkan.
+			// Folder cadangan tidak pernah dipantau sebagai sumber adegan aktif.
+			const kodeSnapshot = new Map();
+			const adeganRoot = (slug) => path.join(dirOf(slug), 'kode', 'adegan');
+			const walkAdegan = async (dir) => {
+				for (const ent of await fs.readdir(dir, {withFileTypes: true}).catch(() => [])) {
+					const f = path.join(dir, ent.name);
+					if (ent.isDirectory()) await walkAdegan(f);
+					else if (ent.isFile() && KODE_FILE.test(ent.name)) kodeSnapshot.set(f, await fs.readFile(f, 'utf8').catch(() => ''));
+				}
+			};
+			for (const ent of await fs.readdir(ROOT, {withFileTypes: true}).catch(() => [])) {
+				if (ent.isDirectory()) await walkAdegan(adeganRoot(ent.name));
+			}
+			const cadangkanVersi = async (f, isiLama) => {
+				const slug = path.basename(path.dirname(path.dirname(path.dirname(f))));
+				const ext = path.extname(f), nama = path.basename(f, ext);
+				const dir = path.join(dirOf(slug), 'kode', 'cadangan', nama);
+				await fs.mkdir(dir, {recursive: true});
+				const existing = await fs.readdir(dir).catch(() => []);
+				const nums = existing.map((x) => {
+					if (!x.startsWith(nama + '-v') || !x.endsWith(ext)) return 0;
+					const n = Number(x.slice((nama + '-v').length, -ext.length));
+					return Number.isInteger(n) ? n : 0;
+				});
+				const next = Math.max(0, ...nums) + 1;
+				const backup = path.join(dir, nama + '-v' + String(next).padStart(3, '0') + ext);
+				await fs.writeFile(backup, isiLama);
+				return backup;
+			};
+			const onKodeChange = async (f) => {
+				const abs = path.resolve(f);
+				if (!abs.startsWith(path.join(ROOT, path.sep)) || !abs.includes(path.join('kode', 'adegan') + path.sep) || !KODE_FILE.test(abs)) return;
+				const isiBaru = await fs.readFile(abs, 'utf8').catch(() => null);
+				if (isiBaru == null) return;
+				const lama = kodeSnapshot.get(abs);
+				if (lama !== undefined && lama !== isiBaru) await cadangkanVersi(abs, lama);
+				kodeSnapshot.set(abs, isiBaru);
+			};
+			server.watcher.on('change', onKodeChange);
+			server.watcher.on('add', onKodeChange);
 			const onFile = async (f) => {
 				if (path.basename(f) !== 'proyek.json' || path.dirname(path.dirname(f)) !== ROOT) return;
 				const slug = path.basename(path.dirname(f));
@@ -267,8 +320,38 @@ export function proyekPlugin() {
 							const p = JSON.parse((await body(req)).toString('utf8'));
 							let s = slugify(p.name), n = 2;
 							while (existsSync(path.join(ROOT, s))) s = slugify(p.name) + '-' + n++;
-							await fs.mkdir(path.join(ROOT, s, 'media'), {recursive: true});
+							const projectDir = path.join(ROOT, s);
+							// Struktur baku proyek baru; proyek lama tidak dimigrasikan atau diubah.
+							for (const folder of ['media', 'kode/adegan', 'kode/cadangan', 'dokumentasi']) {
+								await fs.mkdir(path.join(projectDir, folder), {recursive: true});
+							}
 							await fs.writeFile(fileOf(s), JSON.stringify(p, null, '\t'));
+							await fs.writeFile(path.join(projectDir, 'editan-manual.json'), JSON.stringify({editan: []}, null, '\t'));
+							await fs.writeFile(path.join(projectDir, 'kode', 'README.md'), [
+								'# Kode proyek', '',
+								'- `adegan/`: satu file kode aktif untuk setiap adegan.',
+								'- `cadangan/`: versi sebelumnya yang dibuat otomatis setiap file adegan disimpan ulang.',
+								'- File di `cadangan/` hanya untuk pemulihan; tidak dimuat sebagai layer dan tidak ikut render.',
+								'- File kode lama langsung di folder ini tetap didukung untuk kompatibilitas.',
+								'', 'Setiap file adegan harus memiliki `export default` berupa komponen React.',
+							].join('\n') + '\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'cadangan', 'README.md'), '# Cadangan kode adegan\n\nSetiap penyimpanan ulang file di kode/adegan akan menyimpan isi sebelumnya sebagai file versi baru di folder adegan masing-masing. Jangan mengedit file cadangan langsung.\n');
+							await fs.writeFile(path.join(projectDir, 'kode', 'adegan', 'scene-01.tsx'), [
+								"import {AbsoluteFill} from 'remotion';", '',
+								'/** Adegan awal. Duplikat file ini untuk scene berikutnya. */',
+								'export default function Scene01() {',
+								"\treturn <AbsoluteFill style={{background: '#10131b'}} />;",
+								'}', '',
+							].join('\n'));
+							await fs.writeFile(path.join(projectDir, 'dokumentasi', 'README.md'), [
+								'# Dokumentasi proyek', '',
+								'Catat tujuan video, alur adegan, sumber aset, dan pengaturan render di folder ini.', '',
+								'- `proyek.json`: timeline, layer, keyframe, dan pengaturan proyek.',
+								'- `editan-manual.json`: perubahan manual dari editor.',
+								'- `media/`: aset gambar, video, dan audio.',
+								'- `kode/`: komponen adegan dan kode pendukung.',
+							].join('\n') + '\n');
+							await fs.writeFile(path.join(projectDir, 'dokumentasi', 'catatan-perubahan.md'), '# Catatan perubahan\n\n## Perubahan terbaru\n\n- Proyek dibuat.\n');
 							return json({slug: s});
 						}
 						case 'POST /api/media': {
@@ -301,6 +384,35 @@ export function proyekPlugin() {
 						}
 						case 'GET /api/font': return json(await fonts());
 						case 'GET /api/kode': return json(await kodeFiles(slug));
+						case 'GET /api/kode/cadangan': {
+							const root = path.join(dirOf(slug), 'kode', 'cadangan'), out = [];
+							const walk = async (dir) => {
+								for (const ent of await fs.readdir(dir, {withFileTypes: true}).catch(() => [])) {
+									const f = path.join(dir, ent.name);
+									if (ent.isDirectory()) await walk(f);
+									else if (ent.isFile() && KODE_FILE.test(ent.name)) out.push(path.relative(dirOf(slug), f).split(path.sep).join('/'));
+								}
+							};
+							await walk(root);
+							return json(out.sort());
+						}
+						case 'POST /api/kode/pulihkan': {
+							const data = JSON.parse((await body(req)).toString('utf8') || '{}');
+							const rel = String(data.backup ?? '').replace(/\\/g, '/');
+							if (!rel.startsWith('kode/cadangan/') || rel.split('/').includes('..') || !KODE_FILE.test(rel)) return json({error: 'Path cadangan tidak valid'}, 400);
+							const source = path.resolve(dirOf(slug), ...rel.split('/'));
+						const root = path.resolve(dirOf(slug), 'kode', 'cadangan') + path.sep;
+						if (!source.startsWith(root)) return json({error: 'Path cadangan tidak valid'}, 400);
+						const isi = await fs.readFile(source, 'utf8');
+						const nama = path.basename(source).replace(/-v\d+(?=\.[^.]+$)/, '');
+						const target = path.join(dirOf(slug), 'kode', 'adegan', nama);
+						await fs.mkdir(path.dirname(target), {recursive: true});
+						const current = await fs.readFile(target, 'utf8').catch(() => null);
+						if (current != null && current !== isi) await cadangkanVersi(target, current);
+						await fs.writeFile(target, isi);
+						kodeSnapshot.set(target, isi);
+						return json({ok: true, scene: 'kode/adegan/' + nama});
+						}
 						case 'POST /api/buka-folder': {
 							// tampilkan file hasil ekspor di File Explorer
 							spawn('explorer', job.out ? ['/select,', job.out] : [EKSPOR], {detached: true, stdio: 'ignore'}).unref();

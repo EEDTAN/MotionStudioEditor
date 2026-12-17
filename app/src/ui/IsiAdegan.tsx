@@ -105,13 +105,15 @@ function Letaknya({letak, fps, seek}: {letak: Di[string]['letak']; fps: number; 
  * menampilkan teks punya isiannya sendiri (props teksDi di semua layer kode film ini, file di isi.pakai): mengubah satu
  * tempat tidak mengubah tempat lain. Foto tetap berlaku di semua tempat. Hal lain lewat terminal.
  */
-export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tandai}: {l?: Layer; slug: string | null; project: Project; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void}) {
+export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tandai, bukaEfek}: {l?: Layer; slug: string | null; project: Project; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void; bukaEfek?: () => void}) {
 	const [isi, setIsi] = useState<IsiFile | null>(null);
 	const [sibuk, setSibuk] = useState<string | null>(null);
 	const [cariIsi, setCariIsi] = useState('');
 	const [filterIsi, setFilterIsi] = useState<'semua' | 'teks' | 'lirik' | 'foto'>('semua');
-	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen yang penggeraknya terbuka
+	const [pilihEl, setPilihEl] = useState<string | null>(null); // elemen/grup yang penggeraknya terbuka
+	const [aturBarisK, setAturBarisK] = useState<string | null>(null); // penggerak item tertentu, ditampilkan tepat di bawah item
 	const [sorotK, setSorotK] = useState<string | null>(null); // baris yang diklik di preview (kotak hijau tebal)
+	const [menuItem, setMenuItem] = useState<{x: number; y: number; k: string; jenis: string; own?: string; tampil: [number, number][]} | null>(null);
 	const dot = useRef<HTMLDivElement>(null);
 	// pilihan pengguna per folder (true = dibuka sendiri, false = ditutup sendiri); tanpa pilihan = terbuka selama playhead di sana
 	const [buka, setBuka] = useState<Record<string, boolean>>({});
@@ -149,6 +151,14 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		if (j !== dikirim.current) { dikirim.current = j; tandai?.(t); }
 	});
 	useEffect(() => () => tandai?.(null), [tandai]);
+	useEffect(() => {
+		if (!menuItem) return;
+		const tutup = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.isi-ctxmenu')) setMenuItem(null); };
+		const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuItem(null); };
+		window.addEventListener('pointerdown', tutup);
+		window.addEventListener('keydown', esc);
+		return () => { window.removeEventListener('pointerdown', tutup); window.removeEventListener('keydown', esc); };
+	}, [menuItem]);
 	// tanpa layer terpilih: isi dibaca dari layer kode film yang pertama (isinya sama di semua layer kode film)
 	const l = dipilih ?? project.layers.find((x) => x.type === 'kode' && isi?.pakai.includes(x.src ?? ''));
 	if (!slug || !isi || !l || !isi.pakai.includes(l.src ?? '')) return null;
@@ -300,11 +310,24 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		const atas = els.filter((e) => !e.induk || !els.some((x) => x.tempat === e.induk)).sort((a, b) => awalEl(a) - awalEl(b));
 		const lain = barisAktif.filter((b) => !b.own || !els.some((e) => e.tempat === b.own));
 		const barisIsi = (b: (typeof baris)[number]) => (
-			<div key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
-				ref={() => { peta.current[b.k] = b.tanda; }} onClick={(e) => { if (b.k !== sorotK) ke(b.d.tampil); pilihBaris(b.k, e); }}>
+			<Fragment key={b.k}>
+			<div data-isi-key={b.k} className={'isirow' + b.cls + (kini.includes(n) && tampilDi(b.d.tampil, frame) ? ' kini' : '') + (b.k === sorotK ? ' pilih' : '')}
+				ref={() => { peta.current[b.k] = b.tanda; }}
+				onContextMenu={(e) => { e.preventDefault(); setAturBarisK(null); setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil}); setSorotK(b.k); }}
+				onClick={(e) => {
+					if (aturBarisK !== b.k) setAturBarisK(null);
+					if (b.k !== sorotK) ke(b.d.tampil);
+					pilihBaris(b.k, e);
+					// Klik area baris membuka menu tindakan. Kontrol di dalam baris (input/tombol)
+					// tetap bekerja normal tanpa memunculkan menu yang menutupinya.
+					if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) return;
+					setMenuItem({x: e.clientX, y: e.clientY, k: b.k, jenis: b.jenis, own: b.own, tampil: b.d.tampil});
+				}}>
 				{b.el}
 				<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
 			</div>
+			{aturBarisK === b.k && b.own ? <div className="kgerak isi-item-gerak">{penggerak(b.own)}</div> : null}
+			</Fragment>
 		);
 		/** Folder satu kelompok: nama, tombol buka di bawahnya, lalu penggerak + teks / lirik / foto + elemen di dalamnya. */
 		const kelompok = (e: (typeof els)[number], indukNama?: string): React.ReactNode => {
@@ -316,7 +339,8 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				<div key={k} className={'kelompok' + (indukNama ? ' anak' : '') + (kini.includes(n) && tampilDi(e.di[n].tampil, frame) ? ' kini' : '') + (gerak ? ' pilih' : '')}>
 					{/* klik folder = pilih seluruh isinya (penggerak + garis hijau di preview); tombol di bawahnya = buka isi */}
 					<button className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
-						onClick={() => { setPilihEl(gerak ? null : t); setSorotK(gerak ? null : k); if (!gerak) ke(e.di[n].tampil); }}>
+						onContextMenu={(ev) => { ev.preventDefault(); setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}
+						onClick={(ev) => { setMenuItem({x: ev.clientX, y: ev.clientY, k, jenis: 'elemen', own: t, tampil: e.di[n].tampil}); setSorotK(k); }}>
 						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
 					</button>
 					{jumlah(t) ? (
@@ -364,6 +388,16 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 				</div>
 				<label className="switch" style={{margin: '8px 0 12px'}}><input type="checkbox" checked={semuaFotoBisaDiganti} onChange={(e) => tulis((q) => { q.semuaFotoBisaDiganti = e.target.checked; })} />Izinkan penggantian semua foto</label>
 				{isi.folder.map(folder)}
+				{menuItem && (
+					<div className="dropdown open ctxmenu isi-ctxmenu" role="menu" style={{position: 'fixed', left: Math.min(menuItem.x, innerWidth - 250), top: Math.min(menuItem.y, innerHeight - 220), zIndex: 150}} onPointerDown={(e) => e.stopPropagation()}>
+						<button role="menuitem" onClick={() => { ke(menuItem.tampil); setSorotK(menuItem.k); setMenuItem(null); }}>Pilih / lihat di preview</button>
+						{menuItem.own && <button role="menuitem" onClick={() => { if (menuItem.jenis === 'elemen' && menuItem.own) { setPilihEl(menuItem.own); setAturBarisK(null); } else { setPilihEl(null); setAturBarisK(menuItem.k); } setSorotK(menuItem.k); ke(menuItem.tampil); setMenuItem(null); }}>Pindahkan / atur posisi elemen</button>}
+						{bukaEfek && <button role="menuitem" onClick={() => { bukaEfek(); setMenuItem(null); }}>Buka pengaturan efek</button>}
+						{menuItem.jenis === 'foto' && <button role="menuitem" onClick={() => { const row = box.current?.querySelector(`[data-isi-key="${menuItem.k}"]`); (row?.querySelector('input[type=file]') as HTMLInputElement | null)?.click(); setMenuItem(null); }}>Ganti foto</button>}
+						{(menuItem.jenis === 'teks' || menuItem.jenis === 'lirik') && <button role="menuitem" onClick={() => { const row = box.current?.querySelector(`[data-isi-key="${menuItem.k}"]`); (row?.querySelector('input[type=text]') as HTMLInputElement | null)?.focus(); setMenuItem(null); }}>Edit teks / lirik</button>}
+						<button role="menuitem" onClick={() => setMenuItem(null)}>Tutup menu</button>
+					</div>
+				)}
 				{!isi.folder.some((fo) => frame >= fo.a && frame <= fo.b) ? <p className="isi-empty">Tidak ada isi adegan pada posisi preview ini.</p> : null}
 			</div>
 			<p className="note">Setiap Dunia berisi kelompok elemen (misalnya Aplikasi Cuaca). Tombol di bawah nama kelompok membuka isinya: geser / skala kelompok itu, teks, lirik, dan fotonya, lalu elemen di dalamnya. Menggeser grup menggerakkan semua isinya. Geseran berlaku sepanjang film, di atas gerakan elemen itu sendiri; Z = maju (+) atau mundur (−). Setiap tempat punya isiannya sendiri: mengubah satu tempat tidak mengubah tempat lain. Klik sebuah isian untuk menandainya dengan garis hijau di preview, dan klik letaknya untuk melompat ke saat itu.</p>

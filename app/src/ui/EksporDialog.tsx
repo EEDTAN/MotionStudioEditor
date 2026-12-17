@@ -47,7 +47,7 @@ const EXT = {png: 'png', jpeg: 'jpg', mp3: 'mp3', wav: 'wav', aac: 'aac'} as con
 const FRAME_MAX = Number.MAX_SAFE_INTEGER - 1;
 type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 
-const kunci = (slug: string) => 'ekspor:' + slug;
+const kunci = (slug: string) => 'ekspor-bawaan:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
 	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null,

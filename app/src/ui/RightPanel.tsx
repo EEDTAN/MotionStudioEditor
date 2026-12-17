@@ -11,7 +11,7 @@ import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
 type Update = (m: (p: Project) => void, undoable?: boolean) => void;
-type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; kSel: KSel | null; setKSel: (s: KSel | null) => void; toast: (m: string) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void};
+type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; kSel: KSel | null; setKSel: (s: KSel | null) => void; toast: (m: string) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void; bukaEfek?: () => void};
 type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
 type ToolKey = 'move' | 'rotate' | 'scale' | 'skew';
 
@@ -147,7 +147,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				<div className="pbody">
 					<div className="plist">
 						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
-						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} />
+						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setPanel('fx')} />
 					</div>
 				</div>
 			</aside>
@@ -395,7 +395,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 					<button key={k} disabled={!!aktif && ![...aktif].some((p) => panelOf(p as AnyProp) === k)} onClick={() => setPanel(k)}><Icon name={ic} /><span>{isNull(l) ? 'Gerakan Kamera' : name}</span><small>›</small></button>
 				))}
 				{isNull(l) && <p className="note">Null hanya untuk satu gerakan kamera. Efek, warna dan opasitas diatur di layer isinya.</p>}
-				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} />}
+				{l.type === 'kode' && <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setPanel('fx')} />}
 			</div>
 		);
 
