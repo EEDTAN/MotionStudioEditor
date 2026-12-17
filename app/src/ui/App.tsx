@@ -340,7 +340,15 @@ export function App() {
 	// tombol Ekspor membuka jendela pengaturan dulu; ekspor mulai dari jendela itu
 	const [ekspor, setEkspor] = useState(false);
 	const [kurvaTab, setKurvaTab] = useState(false);
-	const doExport = () => { if (slug && exp?.state !== 'jalan') setEkspor(true); };
+	// status ekspor ada di server: tanyakan dulu, supaya ekspor yang masih berjalan (mis. sesudah halaman dimuat ulang) tampil lagi
+	const doExport = async () => {
+		if (!slug || exp?.state === 'jalan') return;
+		const s = await exportStatus().catch(() => null);
+		if (s?.state === 'jalan') setExp(s);
+		else setEkspor(true);
+	};
+	// halaman dimuat ulang (HMR / file kode berubah) saat ekspor berjalan: kotak progres muncul lagi
+	useEffect(() => { exportStatus().then((s) => { if (s.state === 'jalan') setExp(s); }, () => {}); }, []);
 	const mulaiEkspor = async (o: Ekspor) => {
 		if (!slug) return;
 		setEkspor(false);
@@ -348,7 +356,11 @@ export function App() {
 			await saveProject(slug, project);
 			setSaved(true);
 			setExp(await startExport(slug, o));
-		} catch (e) { setExp({state: 'gagal', error: (e as Error).message}); }
+		} catch (e) {
+			// ditolak karena masih ada ekspor berjalan: tampilkan ekspor itu, bukan pesan gagal
+			const s = await exportStatus().catch(() => null);
+			setExp(s?.state === 'jalan' ? s : {state: 'gagal', error: (e as Error).message});
+		}
 	};
 	useEffect(() => {
 		if (exp?.state !== 'jalan') return;
