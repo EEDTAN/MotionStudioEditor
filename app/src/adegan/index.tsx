@@ -12,15 +12,25 @@ import type {BarisLirik, ItemEdit} from '../model/project';
 
 export type {ItemEdit};
 export type JenisItem = 'teks' | 'foto' | 'elemen';
-export type Item = {id: string; jenis: JenisItem; label: string; asli: string; pemilik: string};
+/** induk = id Elemen yang membungkusnya (kelompok di panel); pemilik = id layer kode. */
+export type Item = {id: string; jenis: JenisItem; label: string; asli: string; pemilik: string; induk?: string};
 
 // ---------------------------------------------------------------- konteks dari editor / render
-const IsiCtx = createContext<{isi: Record<string, ItemEdit>; mediaBase?: string; lirik: BarisLirik[]; rekam?: string[]}>({isi: {}, lirik: []});
+const IsiCtx = createContext<{isi: Record<string, ItemEdit>; mediaBase?: string; lirik: BarisLirik[]; rekam?: string[]; catat?: boolean}>({isi: {}, lirik: []});
 const PemilikCtx = createContext({id: '', awal: 0});
+const IndukCtx = createContext('');
+/** Untuk kerangka sendiri: item di dalamnya dikelompokkan di bawah elemen `id` di panel (Elemen sudah memasangnya sendiri). */
+export const IndukProvider = ({id, children}: {id: string; children?: ReactNode}) => <IndukCtx.Provider value={id}>{children}</IndukCtx.Provider>;
 /** Dipasang oleh Scene di sekeliling semua layer: edit tingkat proyek + alamat media. */
-export const IsiProvider = ({isi, mediaBase, lirik, rekam, children}: {isi?: Record<string, ItemEdit>; mediaBase?: string; lirik?: BarisLirik[]; rekam?: string[]; children: ReactNode}) => (
-	<IsiCtx.Provider value={{isi: isi ?? EMPTY, mediaBase, lirik: lirik ?? [], rekam}}>{children}</IsiCtx.Provider>
+/** `catat` (hanya saat render daftar isi seluruh video): semua item tiap frame ditulis ke console sebagai MSISI{f, items}. */
+export const IsiProvider = ({isi, mediaBase, lirik, rekam, catat, children}: {isi?: Record<string, ItemEdit>; mediaBase?: string; lirik?: BarisLirik[]; rekam?: string[]; catat?: boolean; children: ReactNode}) => (
+	<IsiCtx.Provider value={{isi: isi ?? EMPTY, mediaBase, lirik: lirik ?? [], rekam, catat}}>{children}{catat ? <CatatIsi /> : null}</IsiCtx.Provider>
 );
+function CatatIsi() {
+	const f = useCurrentFrame(), daftar = useDaftarItem();
+	useLayoutEffect(() => { console.log('MSISI' + JSON.stringify({f, items: daftar})); });
+	return null;
+}
 const EMPTY: Record<string, ItemEdit> = {};
 /** Dipasang oleh Scene di sekeliling tiap layer kode: id layer pemilik item di dalamnya. */
 /** `awal` = frame proyek saat frame 0 layer ini, supaya lirik (waktu proyek) bisa dibaca dari frame layer. */
@@ -40,12 +50,12 @@ const sebar = () => {
 	queueMicrotask(() => { terjadwal = false; snapshot = [...items.values()].map((x) => x.item); listeners.forEach((l) => l()); });
 };
 const tambah = (it: Item) => {
-	const k = it.pemilik + '|' + it.id, ada = items.get(k);
+	const k = it.pemilik + '|' + it.id + '|' + (it.induk ?? ''), ada = items.get(k);
 	if (ada) { ada.n++; ada.item = it; } else items.set(k, {item: it, n: 1});
 	sebar();
 };
 const buang = (it: Item) => {
-	const k = it.pemilik + '|' + it.id, ada = items.get(k);
+	const k = it.pemilik + '|' + it.id + '|' + (it.induk ?? ''), ada = items.get(k);
 	if (!ada) return;
 	if (--ada.n <= 0) items.delete(k);
 	sebar();
@@ -56,7 +66,7 @@ export const daftarItemSekarang = () => snapshot;
 export const useDaftarItem = (): Item[] => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => snapshot, () => snapshot);
 
 function useDaftar(jenis: JenisItem, id: string, label: string | undefined, asli: string, aktif = true) {
-	const pemilik = useContext(PemilikCtx).id;
+	const pemilik = useContext(PemilikCtx).id, induk = useContext(IndukCtx) || undefined;
 	const {isi, mediaBase, rekam} = useContext(IsiCtx);
 	const frame = useCurrentFrame(), awal = useContext(PemilikCtx).awal;
 	// rekam gerak (npm run rekam): catat letak item ini di layar pada frame proyek ini, dibaca server lewat log browser
@@ -71,10 +81,10 @@ function useDaftar(jenis: JenisItem, id: string, label: string | undefined, asli
 	});
 	useLayoutEffect(() => {
 		if (!aktif) return;
-		const it: Item = {id, jenis, label: label ?? id, asli, pemilik};
+		const it: Item = {id, jenis, label: label ?? id, asli, pemilik, induk};
 		tambah(it);
 		return () => buang(it);
-	}, [id, jenis, label, asli, pemilik, aktif]);
+	}, [id, jenis, label, asli, pemilik, induk, aktif]);
 	return {edit: isi[id] as ItemEdit | undefined, mediaBase};
 }
 
@@ -107,10 +117,12 @@ export const useKumpul = () => {
 };
 /** Dipanggil saat render (memakai React `use`, boleh bersyarat): daftarkan item ke pengumpul terdekat dan kembalikan edit-nya. */
 export const bacaItem = (jenis: JenisItem, id: string, label: string, asli: string): ItemEdit | undefined => {
-	const {isi} = use(IsiCtx), kumpul = use(KumpulCtx), pemilik = use(PemilikCtx).id;
-	kumpul?.set(pemilik + '|' + id, {id, jenis, label, asli, pemilik});
+	const {isi} = use(IsiCtx), kumpul = use(KumpulCtx), pemilik = use(PemilikCtx).id, induk = use(IndukCtx) || undefined;
+	kumpul?.set(pemilik + '|' + id + '|' + (induk ?? ''), {id, jenis, label, asli, pemilik, induk});
 	return isi[id];
 };
+/** true saat app membuat daftar isi seluruh video: kerangka sendiri boleh mendaftarkan item yang hanya bisa ditemukan saat itu. */
+export const useCatatIsi = () => !!useContext(IsiCtx).catat;
 /** Edit satu item tanpa mendaftarkannya. */
 export const bacaEdit = (id: string): ItemEdit | undefined => use(IsiCtx).isi[id];
 /** Lirik proyek (project.lirik) dan teksnya yang berlaku, untuk kerangka yang punya aturan sendiri soal waktu. Dipakai saat render. */
@@ -125,7 +137,7 @@ type Dasar = {id: string; label?: string; style?: CSSProperties; className?: str
 /** Kotak yang bisa digeser: bungkus apa pun (kartu, ikon, kelompok teks). Isinya ikut bergerak. */
 export const Elemen = ({id, label, style, className, children}: Dasar & {children?: ReactNode}) => {
 	const {edit} = useDaftar('elemen', id, label, '');
-	return <div data-ms-item={id} className={className} style={{...style, ...gayaEdit(edit)}}>{children}</div>;
+	return <div data-ms-item={id} className={className} style={{...style, ...gayaEdit(edit)}}><IndukCtx.Provider value={id}>{children}</IndukCtx.Provider></div>;
 };
 
 /** Teks yang bisa digeser dan diganti isinya dari panel. `children` = teks asli. */

@@ -76,7 +76,7 @@ export type Layer = {
 export type ItemEdit = {x?: number; y?: number; z?: number; r?: number; s?: number; teks?: string; src?: string};
 /** Satu baris lirik: teks, waktu (frame proyek) mulai tiap bagian yang dinyanyikan, dan frame akhir slot baris ini. Kata disebar sepanjang `waktu`. */
 export type BarisLirik = {teks: string; waktu: number[]; akhir: number};
-export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]; /** edit item adegan, dikunci dengan id item */ isi?: Record<string, ItemEdit>; /** hanya saat rekam gerak (tidak disimpan): id item yang posisinya dicatat tiap frame lewat console */ rekam?: string[]; /** lirik berwaktu: teksnya diedit di panel (isi['lirik/<i>'].teks), dibaca adegan lewat useLirik() */ lirik?: BarisLirik[]};
+export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]; /** edit item adegan, dikunci dengan id item */ isi?: Record<string, ItemEdit>; /** hanya saat rekam gerak (tidak disimpan): id item yang posisinya dicatat tiap frame lewat console */ rekam?: string[]; /** hanya saat membuat daftar isi seluruh video (tidak disimpan) */ catatIsi?: boolean; /** lirik berwaktu: teksnya diedit di panel (isi['lirik/<i>'].teks), dibaca adegan lewat useLirik() */ lirik?: BarisLirik[]};
 
 export const TYPE: Record<LayerType, {label: string; color: string}> = {
 	null: {label: 'Null', color: 'var(--c-null)'},

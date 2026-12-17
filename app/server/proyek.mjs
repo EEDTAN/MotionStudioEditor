@@ -106,6 +106,7 @@ const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d)
 
 // ---------------------------------------------------------------- ekspor MP4 (Langkah 7)
 let job = {state: 'idle'};
+let daftarJob = {state: 'idle'};
 let batalJob = {}; // diisi exportProject: cancel() menghentikan ekspor yang berjalan
 const EXT = {h264: 'mp4', h265: 'mp4', vp9: 'webm', prores: 'mov', gif: 'gif', mp3: 'mp3', wav: 'wav', aac: 'aac', png: 'png', jpeg: 'jpg'};
 const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrate
@@ -150,11 +151,11 @@ function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu
 }
 
 /** Bundel Remotion untuk satu proyek (adegan kode, media lewat staticFile, alias pustaka adegan); dipakai ekspor dan pratinjau frame. */
-async function bundelProyek(slug, bundle, onProgress = () => {}) {
+async function bundelProyek(slug, bundle, onProgress = () => {}, nama = 'bundle') {
 	return bundle({
 		entryPoint: path.join(APP, 'src', 'render', 'index.ts'),
 		publicDir: dirOf(slug), // media proyek dibaca lewat staticFile('media/...')
-		outDir: path.join(TMP, 'bundle-' + slug),
+		outDir: path.join(TMP, nama + '-' + slug),
 		onProgress: (p) => onProgress('Menyiapkan adegan', 0.02 + (p / 100) * 0.08),
 		// adegan kode: file di proyek/<nama>/kode/ ikut dibundel, dan paket npm-nya dicari di node_modules editor
 		webpackOverride: (c) => ({
@@ -260,6 +261,55 @@ export async function renderFrame(slug, frames, onProgress = () => {}, o = {}) {
 		await browser.close({silent: true});
 	}
 	return hasil;
+}
+
+/**
+ * Daftar isi seluruh video: render cuplikan kecil tiap `o.tiap` frame, catat semua item pustaka adegan yang tampil (log MSISI),
+ * lalu tulis proyek/<slug>/pratinjau/daftar-isi.json: {dibuat, tiap, item: [{id, jenis, label, asli, pemilik, induk, tampil: [[a, b]]}]}.
+ * Dipakai panel kanan supaya isi seluruh video terlihat, bukan hanya isi pada playhead.
+ */
+export async function daftarIsiVideo(slug, onProgress = () => {}, o = {}) {
+	const {bundle} = await import('@remotion/bundler');
+	const {renderStill, selectComposition, ensureBrowser, openBrowser} = await import('@remotion/renderer');
+	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
+	const tiap = Math.max(1, o.tiap ?? 6), frames = [];
+	for (let f = 0; f < project.duration; f += tiap) frames.push(f);
+	onProgress('Menyiapkan browser render', 0);
+	await ensureBrowser();
+	const serveUrl = await bundelProyek(slug, bundle, (st, p) => onProgress(st, p * 0.15), 'bundle-daftar'); // folder sendiri: boleh bersamaan dengan ekspor
+	const inputProps = {project: {...project, catatIsi: true}}, chromiumOptions = {gl: 'angle'};
+	const browser = await openBrowser('chrome', {chromiumOptions});
+	const perFrame = new Map();
+	let selesai = 0;
+	try {
+		const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions, puppeteerInstance: browser});
+		// beberapa tab sekaligus: cuplikan kecil, jadi yang lama adalah menunggu adegan siap, bukan menggambar
+		const antre = [...frames], jalur = Math.max(1, o.bersamaan ?? 4);
+		await Promise.all(Array.from({length: jalur}, async (_, j) => {
+			for (let f = antre.shift(); f !== undefined; f = antre.shift()) {
+				await renderStill({composition, serveUrl, inputProps, chromiumOptions, puppeteerInstance: browser, frame: f, output: path.join(TMP, `daftar-isi-${slug}-${j}.jpg`), overwrite: true, imageFormat: 'jpeg', jpegQuality: 10, scale: 0.05,
+					onBrowserLog: (l) => { if (l.text.startsWith('MSISI')) { const d = JSON.parse(l.text.slice(5)); if (d.f === f) perFrame.set(f, d.items); } }});
+				onProgress('Mendata isi video', 0.15 + (++selesai / frames.length) * 0.85);
+			}
+		}));
+	} finally {
+		await browser.close({silent: true});
+	}
+	// satu entri per (item, elemen pembungkus): foto yang sama di beberapa tempat tercatat di setiap tempatnya
+	const item = new Map();
+	for (const f of frames) {
+		for (const it of perFrame.get(f) ?? []) {
+			const k = it.id + '|' + (it.induk ?? '');
+			const x = item.get(k) ?? item.set(k, {...it, tampil: []}).get(k);
+			const t = x.tampil[x.tampil.length - 1];
+			if (t && t[1] === f - tiap) t[1] = f; else if (!t || t[1] !== f) x.tampil.push([f, f]);
+		}
+	}
+	const out = {dibuat: new Date().toISOString(), tiap, item: [...item.values()]};
+	await fs.mkdir(path.join(dirOf(slug), 'pratinjau'), {recursive: true});
+	await fs.writeFile(path.join(dirOf(slug), 'pratinjau', 'daftar-isi.json'), JSON.stringify(out));
+	onProgress('Selesai', 1);
+	return out;
 }
 
 /**
@@ -555,6 +605,16 @@ export function proyekPlugin() {
 							await fs.writeFile(path.join(dir, f), await body(req));
 							return json({src: 'media/' + f});
 						}
+						// daftar isi seluruh video (panel kanan): satu pekerjaan sekaligus
+						case 'POST /api/daftar-isi': {
+							if (daftarJob.state === 'jalan') return json(daftarJob);
+							daftarJob = {state: 'jalan', slug, stage: 'Mulai', progress: 0};
+							daftarIsiVideo(slug, (stage, progress) => Object.assign(daftarJob, {stage, progress}))
+								.then(() => { daftarJob = {state: 'selesai', slug, progress: 1}; })
+								.catch((e) => { daftarJob = {state: 'gagal', slug, error: String(e?.message ?? e)}; });
+							return json(daftarJob);
+						}
+						case 'GET /api/daftar-isi': return json(daftarJob);
 						case 'POST /api/ekspor': {
 							if (job.state === 'jalan') return json({error: 'Masih ada ekspor yang berjalan'}, 409);
 							const opsi = JSON.parse((await body(req)).toString('utf8') || '{}');

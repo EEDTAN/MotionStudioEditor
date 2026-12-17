@@ -301,7 +301,7 @@ export function Scene(props: SceneProps) {
 					<Html5Audio src={resolveSrc(l.src!, props.mediaBase)} trimBefore={l.offset || undefined} volume={volumeOf(l, project.fps)} />
 				</Sequence>
 			))}
-			<IsiProvider isi={project.isi} lirik={project.lirik} rekam={project.rekam} mediaBase={props.mediaBase}><Layers list={top} props={props} /></IsiProvider>
+			<IsiProvider isi={project.isi} lirik={project.lirik} rekam={project.rekam} catat={project.catatIsi} mediaBase={props.mediaBase}><Layers list={top} props={props} /></IsiProvider>
 		</AbsoluteFill>
 	);
 }

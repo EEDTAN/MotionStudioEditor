@@ -28,4 +28,7 @@ export const cekManual = (slug: string) => call<{jumlah: number; tertimpa: Edita
 export const openExportFolder = () => call('/api/buka-folder', {method: 'POST'});
 /** File adegan kode proyek: ["kode/film.tsx", ...] */
 export const listKode = (slug: string) => call<string[]>('/api/kode' + q(slug));
+/** Daftar isi seluruh video (panel kanan): mulai mendata, status pekerjaannya. Hasilnya di pratinjau/daftar-isi.json. */
+export const mulaiDaftarIsi = (slug: string) => call<ExportJob>('/api/daftar-isi' + q(slug), {method: 'POST'});
+export const statusDaftarIsi = () => call<ExportJob>('/api/daftar-isi');
 export const mediaBase = (slug: string) => `/proyek-files/${encodeURIComponent(slug)}/`;

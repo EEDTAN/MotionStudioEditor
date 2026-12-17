@@ -207,7 +207,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				<div className="pbody">
 					<div className="plist">
 						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
-							<IsiOtomatis slug={slug} project={project} update={update} />
+							<IsiOtomatis slug={slug} project={project} frame={frame} update={update} seek={seek} />
 					</div>
 				</div>
 			</aside>
@@ -464,7 +464,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		return (
 			<Seksi key={k} id={k} judul={judul} ikon={info ? info[1] : null} terbuka={terbuka} ubahBuka={() => ubahBuka(k)} seret={seret} setSeret={setSeret} pindah={pindahBagian}>
 				{terbuka && (k === 'isi'
-					? <IsiOtomatis slug={slug} project={project} update={update} />
+					? <IsiOtomatis slug={slug} project={project} frame={frame} update={update} seek={seek} />
 					: build(k, false).body)}
 			</Seksi>
 		);

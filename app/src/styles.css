@@ -451,4 +451,7 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 
 /* panel Isi Adegan otomatis: garis hijau di preview pada item yang dibuka */
 [data-ms-pilih] { outline: 3px solid #3be0a0 !important; outline-offset: 2px; }
-.isi-otomatis .isi-cari { width: 100%; margin: 6px 0 8px; }
+.isi-daftar { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--dim); margin: -4px 0 8px; }
+.isi-daftar .gagal { color: #ff8a8a; }
+.isi-daftar button { font-size: 12px; padding: 3px 10px; }
+.isi .letak small { color: var(--dim); font-size: 11px; align-self: center; }

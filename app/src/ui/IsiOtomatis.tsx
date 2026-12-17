@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useDaftarItem, type Item} from '../adegan';
-import {mediaBase, uploadMedia} from '../model/files';
-import type {ItemEdit, Project} from '../model/project';
+import {mediaBase, mulaiDaftarIsi, statusDaftarIsi, uploadMedia, type ExportJob} from '../model/files';
+import type {ItemEdit, Layer, Project} from '../model/project';
 import {NumField} from './CurvePanel';
 import {Jog} from './Jog';
 import {dragWin} from './Timeline';
@@ -18,34 +18,123 @@ const bersih = (e: ItemEdit, asli: string): ItemEdit => {
 	if (e.src && e.src !== asli) o.src = e.src;
 	return o;
 };
-const JENIS: Record<Item['jenis'], [string, string]> = {teks: ['Teks', 'jt'], foto: ['Foto', 'jf'], elemen: ['Elemen', 'je']};
+
+/** Satu isi video: item pustaka adegan + saat ia tampil (dari daftar isi seluruh video, atau frame ini kalau baru muncul). */
+type Isi = Item & {tampil: [number, number][]};
+type Daftar = {dibuat: string; tiap: number; item: Isi[]};
+type Filter = 'semua' | 'teks' | 'lirik' | 'foto';
+const jenisDari = (it: Item): Exclude<Filter, 'semua'> | 'elemen' => (it.jenis === 'teks' && it.id.startsWith('lirik/') ? 'lirik' : it.jenis);
+const LENCANA = {teks: ['Teks', 'jt'], lirik: ['Lirik', 'jl'], foto: ['Foto', 'jf'], elemen: ['Elemen', 'je']} as const;
+/** Satu tempat sebuah item: item yang sama (mis. foto) di beberapa elemen = beberapa baris, edit tetap satu (id). */
+const kunciDari = (it: Item) => it.id + '|' + (it.induk ?? '');
+/** Teks dengan tanda potongan "|" / "||" (dibuat saat teks dipisah per baris / tempat): satu kolom per potongan. */
+function KolomTeks({id, label, nilai, simpan}: {id: string; label: React.ReactNode; nilai: string; simpan: (t: string) => void}) {
+	const bagian = nilai.split(/(\s*\|\|?\s*)/); // [teks, pemisah, teks, ...]
+	const ketik = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
+	const ubah = (i: number, v: string) => { const b = [...bagian]; b[i] = v.replaceAll('|', ' ').trim(); const t = b.join(''); if (t !== nilai) simpan(t); };
+	return (
+		<>
+			<label htmlFor={id}>{label}</label>
+			{bagian.map((x, i) => (i % 2 ? null : (
+				<input key={i + ':' + x} id={i ? id + '-' + i : id} type="text" defaultValue={x} aria-label={bagian.length > 1 ? `Bagian ${i / 2 + 1}` : undefined} onKeyDown={ketik} onBlur={(e) => ubah(i, e.target.value)} />
+			)))}
+		</>
+	);
+}
+const tampilDi = (t: [number, number][], f: number, tiap: number) => t.some(([a, b]) => f >= a && f <= b + tiap - 1);
+/**
+ * Folder isi = bagian pertama id elemen teratasnya ("Spotify/Panel Spotify" → Spotify), dicocokkan dengan folder teratas di
+ * timeline ("Dunia Spotify") untuk nama dan rentang waktunya. id tanpa "/" (atau foto lepas): folder teratas layer pemiliknya.
+ */
+const folderDari = (layers: Layer[], it: Item): {nama: string; l?: Layer} => {
+	const atas = layers.filter((x) => !x.parent);
+	const seg = it.jenis === 'foto' && !it.induk ? '' : it.id.replace(/^lirik\//, '').split('/');
+	if (seg.length > 1) {
+		const l = atas.find((x) => x.name === seg[0] || x.name.endsWith(' ' + seg[0]));
+		return {nama: l?.name ?? seg[0], l};
+	}
+	let l = layers.find((x) => x.id === it.pemilik);
+	while (l?.parent) { const p = layers.find((x) => x.id === l!.parent); if (!p) break; l = p; }
+	return {nama: l?.name ?? 'Lainnya', l};
+};
 
 /**
- * Panel Isi Adegan otomatis: semua Teks, Gambar, dan Elemen (pustaka @motionstudio/adegan) yang tampil di preview pada
- * playhead sekarang. Klik satu item = pengaturannya terbuka di bawahnya (klik lagi = menutup); hanya item itu yang bergerak.
- * Edit disimpan di project.isi. Proyek lama (kode/isi.json) memakai panel lama untuk bagian yang belum dipindah; panel ini hanya muncul kalau ada item pustaka.
+ * Panel Isi Adegan: semua Teks, Lirik, Foto, dan Elemen (pustaka @motionstudio/adegan) di SELURUH video, dalam folder per
+ * folder timeline (Dunia) → kelompok per elemen → isinya. Daftarnya dibuat server sekali (render kecil seluruh video,
+ * pratinjau/daftar-isi.json) dan ditambah item yang sedang tampil di preview. Folder di playhead terbuka sendiri, isi yang
+ * sedang tampil disorot. Klik kelompok / baris = pengaturan geser-putar-skala terbuka di bawahnya, playhead pindah ke sana.
  */
-export function IsiOtomatis({slug, project, update}: {slug: string | null; project: Project; update: (m: (p: Project) => void, undoable?: boolean) => void}) {
-	const items = useDaftarItem();
+export function IsiOtomatis({slug, project, frame, update, seek}: {slug: string | null; project: Project; frame: number; update: (m: (p: Project) => void, undoable?: boolean) => void; seek: (f: number) => void}) {
+	const live = useDaftarItem();
+	const [daftar, setDaftar] = useState<Daftar | null>(null);
+	const [job, setJob] = useState<ExportJob | null>(null);
 	const [cari, setCari] = useState('');
-	const [buka, setBuka] = useState<string | null>(null);
+	const [filter, setFilter] = useState<Filter>('semua');
+	const [buka, setBuka] = useState<string | null>(null); // item yang pengaturannya terbuka
+	const [bukaGrup, setBukaGrup] = useState<Record<string, boolean>>({});
+	const [bukaFolder, setBukaFolder] = useState<Record<string, boolean>>({});
 	const [sibuk, setSibuk] = useState<string | null>(null);
 	const dot = useRef<HTMLDivElement>(null);
+
+	// daftar isi seluruh video: dimuat dari file; belum ada = dibuat otomatis sekali
+	const muat = (s: string) => fetch(mediaBase(s) + 'pratinjau/daftar-isi.json', {cache: 'no-store'}).then((r) => (r.ok ? r.json() : null), () => null);
+	const mulai = (s: string) => mulaiDaftarIsi(s).then(setJob, (e) => setJob({state: 'gagal', error: String(e.message ?? e)}));
+	useEffect(() => {
+		if (!slug) return;
+		let hidup = true;
+		setDaftar(null);
+		muat(slug).then((d) => { if (!hidup) return; setDaftar(d); if (!d) void mulai(slug); });
+		statusDaftarIsi().then((j) => { if (hidup && j.slug === slug) setJob(j); }, () => {});
+		return () => { hidup = false; };
+	}, [slug]);
+	useEffect(() => {
+		if (job?.state !== 'jalan' || !slug) return;
+		const id = setInterval(() => statusDaftarIsi().then((j) => {
+			setJob(j);
+			if (j.state === 'selesai') muat(slug).then(setDaftar);
+		}, () => {}), 1000);
+		return () => clearInterval(id);
+	}, [job?.state, slug]);
+
 	// garis hijau di preview pada item yang terbuka
 	useEffect(() => {
 		if (!buka) return;
-		const [dunia, nama] = buka.split('/');
-		const els = [...document.querySelectorAll<HTMLElement>('[data-ms-item], [data-nama][data-dunia]')].filter((e) => e.dataset.msItem === buka || (e.dataset.dunia === dunia && e.dataset.nama === nama));
+		// item itu sendiri (Elemen, Teks, Gambar pustaka); kalau tidak punya kotak sendiri: elemen pembungkusnya
+		const cari = (t: string) => { const [dunia, ...n] = t.split('/'); return [...document.querySelectorAll<HTMLElement>('[data-ms-item], [data-nama][data-dunia]')].filter((e) => e.dataset.msItem === t || (e.dataset.dunia === dunia && e.dataset.nama === n.join('/'))); };
+		const [id, induk] = buka.split('|');
+		let els = cari(id);
+		if (!els.length && induk) els = cari(induk);
 		els.forEach((e) => e.setAttribute('data-ms-pilih', ''));
 		return () => els.forEach((e) => e.removeAttribute('data-ms-pilih'));
-	}, [buka, items]);
-	const tampil = useMemo(() => {
-		const q = cari.trim().toLowerCase();
-		const unik = new Map<string, Item>();
-		for (const it of items) if (!unik.has(it.id)) unik.set(it.id, it);
-		return [...unik.values()].sort((a, b) => a.id.localeCompare(b.id)).filter((it) => !q || `${it.label} ${it.asli} ${project.isi?.[it.id]?.teks ?? ''}`.toLowerCase().includes(q));
-	}, [items, cari, project.isi]);
-	if (!slug || (!items.length && !project.lirik?.length && !cari)) return null;
+	}, [buka, live]);
+
+	const tiap = daftar?.tiap ?? 1;
+	const kini = useMemo(() => new Set(live.map(kunciDari)), [live]);
+	// semua isi: hasil daftar + yang sedang tampil tapi belum ada di daftar (kode baru)
+	const semua = useMemo(() => {
+		const m = new Map<string, Isi>();
+		for (const it of daftar?.item ?? []) m.set(kunciDari(it), it);
+		for (const it of live) if (!m.has(kunciDari(it))) m.set(kunciDari(it), {...it, tampil: [[frame, frame]]});
+		return [...m.values()];
+	}, [daftar, live]); // eslint-disable-line react-hooks/exhaustive-deps -- frame: hanya saat item baru muncul
+	const folders = useMemo(() => {
+		const byId = new Map(semua.filter((x) => x.jenis === 'elemen').map((x) => [x.id, x]));
+		const out = new Map<string, {nama: string; a: number; b: number; isi: Isi[]; l?: Layer}>();
+		for (const it of semua) {
+			// folder ikut elemen teratasnya, supaya satu kelompok tidak terbelah
+			let akar = it;
+			for (let i = 0; i < 20 && akar.induk && byId.has(akar.induk); i++) akar = byId.get(akar.induk)!;
+			const {nama: n, l} = folderDari(project.layers, akar);
+			const fo = out.get(n) ?? out.set(n, {nama: n, a: Infinity, b: -Infinity, isi: [], l}).get(n)!;
+			fo.isi.push(it);
+			for (const [a, b] of it.tampil) { fo.a = Math.min(fo.a, a); fo.b = Math.max(fo.b, b + tiap - 1); }
+		}
+		// rentang folder timeline kalau ada (rentang isi bisa melebar karena transisi antar-Dunia)
+		for (const fo of out.values()) if (fo.l) { fo.a = fo.l.start; fo.b = fo.l.end; }
+		return [...out.values()].sort((x, y) => x.a - y.a);
+	}, [semua, project.layers, tiap]);
+
+	if (!slug) return null;
 
 	const edit = (it: Item, m: (e: ItemEdit) => ItemEdit, undoable = true) => update((p) => {
 		const isi = {...(p.isi ?? {})}, e = bersih(m({...isi[it.id]}), it.asli);
@@ -56,7 +145,16 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		setSibuk(it.id);
 		try { const {src} = await uploadMedia(slug, f); edit(it, (e) => ({...e, src})); } finally { setSibuk(null); }
 	};
-	const ketik = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
+	/** Playhead pindah ke saat isi ini tampil (kalau belum di sana). */
+	const ke = (it: Isi) => { if (!tampilDi(it.tampil, frame, tiap)) seek(it.tampil[0][0]); };
+	const diKini = (it: Isi) => kini.has(kunciDari(it)) && tampilDi(it.tampil, frame, tiap);
+	const fps = project.fps;
+	const letak = (it: Isi) => (
+		<div className="letak">
+			{it.tampil.slice(0, 4).map(([a]) => <button key={a} type="button" title={`Frame ${a}. Klik untuk melihatnya`} onClick={() => seek(a)}>{(a / fps).toFixed(1)} dtk</button>)}
+			{it.tampil.length > 4 ? <small>+{it.tampil.length - 4}</small> : null}
+		</div>
+	);
 
 	const mover = (it: Item) => {
 		const e = project.isi?.[it.id] ?? {};
@@ -76,7 +174,7 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 			);
 		};
 		return (
-			<div className="kgerak isi-item-gerak" key={it.id + ':gerak'}>
+			<div className="kgerak isi-item-gerak">
 				<div className="gerak">
 					<div className="bracket"><i /><i /><i /><i />
 						<div className="vals">
@@ -96,25 +194,26 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		);
 	};
 
-	const baris = (it: Item) => {
-		const e = project.isi?.[it.id], [nama, cls] = JENIS[it.jenis], id = 'ioto-' + it.id;
-		const terbuka = buka === it.id;
+	const q = cari.trim().toLowerCase();
+	const cocok = (it: Isi) => (filter === 'semua' || jenisDari(it) === filter) && (!q || `${it.label} ${it.asli} ${project.isi?.[it.id]?.teks ?? ''}`.toLowerCase().includes(q));
+	const menyaring = !!q || filter !== 'semua';
+
+	const baris = (it: Isi) => {
+		const k = kunciDari(it), e = project.isi?.[it.id], j = jenisDari(it), [nama, cls] = LENCANA[j], id = 'ioto-' + k;
+		const terbuka = buka === k;
 		return (
-			<div key={it.id}>
-				<div data-isi-key={it.id} className={'isirow' + (it.jenis === 'foto' ? ' foto' : '') + (terbuka ? ' pilih' : '')}
-					onClick={(ev) => { if (!(ev.target as HTMLElement).closest('input, button, a, select, textarea, label.btnlike')) setBuka(terbuka ? null : it.id); }}>
+			<div key={k}>
+				<div data-isi-key={k} className={'isirow' + (it.jenis === 'foto' ? ' foto' : '') + (diKini(it) ? ' kini' : '') + (terbuka ? ' pilih' : '')}
+					onClick={(ev) => { if ((ev.target as HTMLElement).closest('input, button, a, select, textarea, label.btnlike')) { ke(it); return; } setBuka(terbuka ? null : k); if (!terbuka) ke(it); }}>
 					{it.jenis === 'teks' && (
-						<>
-							<label htmlFor={id}><i className={cls}>{nama}</i>{it.label}</label>
-							<input id={id} type="text" defaultValue={e?.teks ?? it.asli} key={e?.teks ?? it.asli} onKeyDown={ketik}
-								onBlur={(ev) => { const t = ev.target.value; if (t !== (e?.teks ?? it.asli)) edit(it, (x) => ({...x, teks: t})); }} />
-						</>
+						<KolomTeks id={id} label={<><i className={cls}>{nama}</i>{j === 'lirik' && /\/\d+$/.test(it.id) ? 'Baris ' + (+it.id.split('/').pop()! + 1) : it.label.split(' · ').pop()}</>}
+							nilai={e?.teks ?? it.asli} simpan={(t) => edit(it, (x) => ({...x, teks: t}))} />
 					)}
 					{it.jenis === 'foto' && (
 						<>
 							<img src={mediaBase(slug) + (e?.src ?? it.asli)} alt={it.label} />
 							<div>
-								<i className={cls}>{nama}</i><b>{it.label}</b>{e?.src ? <small> (pengganti)</small> : null}
+								<i className={cls}>{nama}</i><b>{(e?.src ?? it.asli).split('/').pop()}</b>{e?.src ? <small> (pengganti)</small> : null}
 								<div className="fotobtn">
 									<label className="btnlike">{sibuk === it.id ? 'Menyalin…' : 'Ganti foto…'}
 										<input type="file" accept="image/*" hidden disabled={sibuk === it.id} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void ganti(it, f); }} />
@@ -124,10 +223,59 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 							</div>
 						</>
 					)}
-					{it.jenis === 'elemen' && <div><i className={cls}>{nama}</i><b>{it.label}</b></div>}
+					{letak(it)}
 				</div>
 				{terbuka ? mover(it) : null}
 			</div>
+		);
+	};
+
+	const folder = (fo: (typeof folders)[number]) => {
+		const els = fo.isi.filter((x) => x.jenis === 'elemen'), elIds = new Set(els.map((x) => x.id));
+		const awal = (x: Isi) => x.tampil[0]?.[0] ?? 0;
+		const anakDari = (id: string) => els.filter((x) => x.induk === id).sort((a, b) => awal(a) - awal(b));
+		const milik = (id: string | undefined) => fo.isi.filter((x) => x.jenis !== 'elemen' && (id ? x.induk === id : !x.induk || !elIds.has(x.induk)) && cocok(x)).sort((a, b) => awal(a) - awal(b));
+		const jumlah = (id: string): number => milik(id).length + anakDari(id).reduce((s, c) => s + (menyaring && !jumlah(c.id) ? 0 : 1 + jumlah(c.id)), 0);
+		const atas = els.filter((x) => !x.induk || !elIds.has(x.induk)).sort((a, b) => awal(a) - awal(b));
+		const kelompok = (el: Isi, indukNama?: string): React.ReactNode => {
+			const n = jumlah(el.id), anak = anakDari(el.id), gerak = buka === kunciDari(el), bukaK = bukaGrup[el.id] ?? menyaring;
+			if (menyaring && !n && !cocok(el)) return null;
+			const nm = indukNama && el.label.startsWith(indukNama + ' · ') ? el.label.slice(indukNama.length + 3) : el.label;
+			return (
+				<div key={kunciDari(el)} className={'kelompok' + (indukNama ? ' anak' : '') + (diKini(el) ? ' kini' : '') + (gerak ? ' pilih' : '')}>
+					<button type="button" className="kjudul" aria-expanded={gerak} title={'Geser / skala ' + (anak.length ? 'seluruh grup' : 'elemen ini')}
+						onClick={() => { setBuka(gerak ? null : kunciDari(el)); if (!gerak) ke(el); }}>
+						<i className={anak.length ? 'jg' : 'je'}>{anak.length ? 'Grup' : 'Elemen'}</i><b>{nm}</b>
+					</button>
+					{n ? (
+						<button type="button" className="kbuka" aria-expanded={bukaK} onClick={() => setBukaGrup((g) => ({...g, [el.id]: !bukaK}))}>
+							{bukaK ? '▾ Tutup isi' : '▸ Buka isi'} <small>{n}</small>
+						</button>
+					) : null}
+					{gerak ? <>{mover(el)}{letak(el)}</> : null}
+					{bukaK && n ? <div className="kisi">{milik(el.id).map(baris)}{anak.map((c) => kelompok(c, el.label))}</div> : null}
+				</div>
+			);
+		};
+		const lain = milik(undefined), kLain = 'lain:' + fo.nama, bukaLain = bukaGrup[kLain] ?? menyaring;
+		const grup = atas.map((e) => kelompok(e)).filter(Boolean);
+		if (menyaring && !grup.length && !lain.length) return null;
+		const diSini = frame >= fo.a && frame <= fo.b;
+		return (
+			<details key={fo.nama} className={'isifolder' + (diSini ? ' kini' : '')} open={bukaFolder[fo.nama] ?? (diSini || menyaring)}
+				onToggle={(e) => { const o = e.currentTarget.open; if (o !== (bukaFolder[fo.nama] ?? (diSini || menyaring))) setBukaFolder((b) => ({...b, [fo.nama]: o})); }}>
+				<summary>{fo.nama} <small>({grup.length + (lain.length ? 1 : 0)} kelompok · {(fo.a / fps).toFixed(1)}–{(fo.b / fps).toFixed(1)} dtk)</small></summary>
+				{grup}
+				{lain.length ? (
+					<div className="kelompok">
+						<div className="kjudul"><i>Lainnya</i><b>Di luar elemen</b></div>
+						<button type="button" className="kbuka" aria-expanded={bukaLain} onClick={() => setBukaGrup((g) => ({...g, [kLain]: !bukaLain}))}>
+							{bukaLain ? '▾ Tutup isi' : '▸ Buka isi'} <small>{lain.length}</small>
+						</button>
+						{bukaLain ? <div className="kisi">{lain.map(baris)}</div> : null}
+					</div>
+				) : null}
+			</details>
 		);
 	};
 
@@ -137,27 +285,40 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		if (t === lirik[i].teks) delete isi[k]; else isi[k] = {...isi[k], teks: t};
 		if (Object.keys(isi).length) p.isi = isi; else delete p.isi;
 	});
-	const q = cari.trim().toLowerCase();
+	const lirikTampil = filter === 'semua' || filter === 'lirik' ? lirik.map((b, i) => ({b, i, t: project.isi?.[`lirik/${i}`]?.teks ?? b.teks})).filter((x) => !q || x.t.toLowerCase().includes(q)) : [];
+	const jalan = job?.state === 'jalan';
+	const isiFolder = folders.map(folder).filter(Boolean);
 	return (
 		<div className="isi isi-otomatis">
-			<div className="sublab">Isi adegan (otomatis)</div>
-			{tampil.length || cari ? <input type="search" className="isi-cari" placeholder="Cari teks, foto, atau elemen…" value={cari} onChange={(e) => setCari(e.target.value)} /> : null}
-			{lirik.length ? (
-				<>
-					<div className="sublab">Lirik ({lirik.length} baris)</div>
-					{lirik.map((b, i) => {
-						const t = project.isi?.[`lirik/${i}`]?.teks ?? b.teks;
-						if (q && !t.toLowerCase().includes(q)) return null;
-						return (
+			<div className="sect">
+				<h3>Isi video</h3>
+				<div className="isi-tools">
+					<input className="isi-search" type="search" placeholder="Cari teks, lirik, atau nama foto…" value={cari} onChange={(e) => setCari(e.target.value)} />
+					<select className="isi-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} aria-label="Filter jenis isi">
+						<option value="semua">Semua</option><option value="teks">Teks</option><option value="lirik">Lirik</option><option value="foto">Foto</option>
+					</select>
+				</div>
+				<div className="isi-daftar">
+					{jalan ? <span>Mendata isi seluruh video… {Math.round((job.progress ?? 0) * 100)}%</span>
+						: job?.state === 'gagal' ? <span className="gagal">Gagal mendata: {job.error}</span>
+						: daftar ? <span>Daftar isi dibuat {new Date(daftar.dibuat).toLocaleString('id-ID', {dateStyle: 'short', timeStyle: 'short'})}</span>
+						: <span>Belum ada daftar isi seluruh video.</span>}
+					<button type="button" disabled={jalan} onClick={() => void mulai(slug)} title="Render kecil seluruh video untuk mencatat semua teks, lirik, foto, dan elemen (beberapa menit)">{daftar ? 'Perbarui' : 'Buat daftar'}</button>
+				</div>
+				{isiFolder}
+				{lirikTampil.length ? (
+					<details className="isifolder" open={menyaring}>
+						<summary>Lirik lagu <small>({lirik.length} baris, berlaku di semua tempat)</small></summary>
+						{lirikTampil.map(({b, i, t}) => (
 							<div key={i} className="isirow">
-								<label htmlFor={'lirik-' + i}><i className="jl">Lirik</i>{i + 1} · f{b.waktu[0]}</label>
-								<input id={'lirik-' + i} type="text" defaultValue={t} key={t} onKeyDown={ketik} onBlur={(ev) => { if (ev.target.value !== t) ketikLirik(i, ev.target.value); }} />
+								<KolomTeks id={'lirik-' + i} label={<><i className="jl">Lirik</i>Baris {i + 1} · {(b.waktu[0] / fps).toFixed(1)} dtk</>} nilai={t} simpan={(v) => ketikLirik(i, v)} />
 							</div>
-						);
-					})}
-				</>
-			) : null}
-			{tampil.length ? tampil.map(baris) : <p className="note">{cari ? 'Tidak ada yang cocok.' : 'Belum ada item di frame ini. Item muncul otomatis dari komponen Teks, Gambar, dan Elemen (import dari @motionstudio/adegan) yang sedang tampil. Geser playhead ke bagian yang menampilkannya.'}</p>}
+						))}
+					</details>
+				) : null}
+				{!isiFolder.length && !lirikTampil.length ? <p className="isi-empty">{menyaring ? 'Tidak ada yang cocok.' : jalan ? 'Daftar sedang dibuat…' : 'Belum ada isi. Item muncul dari komponen Teks, Gambar, dan Elemen (import dari @motionstudio/adegan).'}</p> : null}
+			</div>
+			<p className="note">Setiap folder berisi kelompok elemen. Klik nama kelompok untuk menggeser / memutar / menskalakannya; tombol di bawahnya membuka teks, lirik, dan fotonya. Klik sebuah isian untuk mengatur posisinya sendiri dan melihatnya di preview; klik waktunya untuk melompat ke saat itu. Setiap tempat punya isiannya sendiri. Kalau kode adegan berubah, tekan Perbarui.</p>
 		</div>
 	);
 }
