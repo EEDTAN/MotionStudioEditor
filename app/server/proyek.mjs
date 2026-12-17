@@ -111,6 +111,45 @@ const EXT = {h264: 'mp4', h265: 'mp4', vp9: 'webm', prores: 'mov', gif: 'gif', m
 const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrate
 
 /**
+ * ffmpeg penuh (punya filter gradfun) untuk menghaluskan gradasi. ffmpeg bawaan Remotion tidak memilikinya.
+ * Dicari lewat MOTION_FFMPEG, PATH, lalu folder WinGet. null = tidak ada, ekspor memakai jalur bawaan.
+ */
+let ffmpegPenuh;
+export async function cariFfmpeg() {
+	if (ffmpegPenuh !== undefined) return ffmpegPenuh;
+	const calon = [process.env.MOTION_FFMPEG, 'ffmpeg'];
+	const winget = path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WinGet', 'Packages');
+	for (const d of await fs.readdir(winget).catch(() => [])) {
+		if (!/ffmpeg/i.test(d)) continue;
+		for (const v of await fs.readdir(path.join(winget, d)).catch(() => [])) calon.push(path.join(winget, d, v, 'bin', 'ffmpeg.exe'));
+	}
+	for (const c of calon.filter(Boolean)) {
+		const ok = await new Promise((r) => execFile(c, ['-hide_banner', '-filters'], {windowsHide: true, maxBuffer: 1 << 24}, (e, out) => r(!e && /\bgradfun\b/.test(out))));
+		if (ok) return (ffmpegPenuh = c);
+	}
+	return (ffmpegPenuh = null);
+}
+
+/** Tahap 2 ekspor halus: perantara ProRes -> MP4 dengan gradfun (gradasi tanpa pita), 10-bit di dalam filter. */
+function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu}, onProgress, batal) {
+	const kualitas = bitrate ? ['-b:v', bitrate] : ['-crf', String(crf ?? (codec === 'h265' ? 23 : 18))];
+	const args = ['-y', '-hide_banner', '-loglevel', 'error', '-progress', 'pipe:1', '-nostats', '-i', masuk,
+		'-vf', 'format=yuv444p10le,gradfun=strength=1.2:radius=24,format=' + pix,
+		...(fps > 0 ? ['-r', String(fps)] : []),
+		'-c:v', codec === 'h265' ? 'libx265' : 'libx264', ...(codec === 'h265' ? ['-tag:v', 'hvc1'] : []), ...kualitas, '-preset', 'medium',
+		...(bisu ? ['-an'] : ['-c:a', 'aac', '-b:a', '192k']), '-movflags', '+faststart', keluar];
+	return new Promise((ok, no) => {
+		const pr = spawn(ff, args, {windowsHide: true});
+		let err = '';
+		batal.cancelFfmpeg = () => pr.kill();
+		pr.stdout.on('data', (d) => { const m = /out_time_us=(\d+)/g; let x, t = 0; while ((x = m.exec(String(d)))) t = +x[1] / 1e6; if (t && detik) onProgress(Math.min(1, t / detik)); });
+		pr.stderr.on('data', (d) => { err += d; });
+		pr.on('error', no);
+		pr.on('close', (c) => (batal.sudah ? no(new Error('Ekspor dibatalkan')) : c === 0 ? ok() : no(new Error('ffmpeg gagal: ' + err.slice(-400)))));
+	});
+}
+
+/**
  * Render proyek dengan Remotion ke D:\MotionStudioEditor\ekspor\<nama>.<ext>. Pengaturan `o` (jendela Ekspor, semua boleh kosong):
  * jenis video | gambar | audio · codec h264 | h265 | vp9 | prores | gif · nama · dari, sampai (frame) · kualitas crf | bitrate,
  * crf, bitrate ('8M') · skala · bisu · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
@@ -121,7 +160,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const {renderMedia, renderStill, selectComposition, ensureBrowser, makeCancelSignal} = await import('@remotion/renderer');
 	// batal.cancel() (tombol Batalkan): menghentikan render; sebelum render mulai, dicek lewat batal.sudah
 	const {cancelSignal, cancel} = makeCancelSignal();
-	batal.cancel = () => { batal.sudah = true; cancel(); };
+	batal.cancel = () => { batal.sudah = true; cancel(); batal.cancelFfmpeg?.(); };
 	const cekBatal = () => { if (batal.sudah) throw new Error('Ekspor dibatalkan'); };
 	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
 	const jenis = o.jenis ?? 'video';
@@ -197,23 +236,40 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	}
 	const video = jenis === 'video', gif = codec === 'gif';
 	const akhir = composition.durationInFrames - 1, dari = Math.max(0, o.dari ?? 0), sampai = Math.min(akhir, o.sampai ?? akhir);
+	// Gradasi halus (bawaan menyala): tanpa ini frame JPEG + H.264 8-bit membuat fade dan gradasi bergaris.
+	const ff = video && !gif && (codec === 'h264' || codec === 'h265') && o.halus !== false ? await cariFfmpeg() : null;
+	const perantara = ff ? path.join(TMP, 'perantara-' + slug + '.mov') : null;
+	const rentang = dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {};
+	const progres = ff ? (p) => onProgress('Merender', 0.1 + p * 0.75) : (p) => onProgress('Merender', 0.1 + p * 0.9);
 	await renderMedia({
 		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
-		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, codec, outputLocation: out, overwrite: true, cancelSignal,
-		...(dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {}),
-		...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
-		...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
-		...(video && !gif && o.pixel ? {pixelFormat: o.pixel} : {}),
-		...(CRF.has(codec) && o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
-		...(CRF.has(codec) && o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {}),
-		...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
-		...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
-		// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
-		...(video && !gif && o.fps > 0 && o.fps !== composition.fps
-			? {ffmpegOverride: ({args}) => (args.includes('copy') ? args : [...args.slice(0, -1), '-r', String(o.fps), args.at(-1)])} // langkah yang meng-encode video (bukan yang menyalin)
-			: {}),
-		onProgress: ({progress}) => onProgress('Merender', 0.1 + progress * 0.9),
+		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, ...rentang,
+		...(ff
+			// perantara hampir tanpa kehilangan: frame PNG -> ProRes 10-bit (di-encode ke MP4 pada tahap 2)
+			? {codec: 'prores', outputLocation: perantara, proResProfile: 'hq', pixelFormat: 'yuv422p10le', imageFormat: 'png', scale: skala, muted: !!o.bisu}
+			: {
+				codec, outputLocation: out,
+				...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
+				...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
+				...(video && !gif && o.pixel ? {pixelFormat: o.pixel} : {}),
+				...(CRF.has(codec) && o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
+				...(CRF.has(codec) && o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {}),
+				...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
+				...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
+				// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
+				...(video && !gif && o.fps > 0 && o.fps !== composition.fps
+					? {ffmpegOverride: ({args}) => (args.includes('copy') ? args : [...args.slice(0, -1), '-r', String(o.fps), args.at(-1)])} // langkah yang meng-encode video (bukan yang menyalin)
+					: {}),
+			}),
+		onProgress: ({progress}) => progres(progress),
 	});
+	if (ff) {
+		try {
+			onProgress('Menghaluskan gradasi', 0.85);
+			await haluskan(ff, perantara, out, {codec, crf: o.kualitas !== 'bitrate' ? o.crf : null, bitrate: o.kualitas === 'bitrate' ? o.bitrate : null,
+				pix: o.pixel ?? 'yuv420p', fps: o.fps, detik: (sampai - dari + 1) / composition.fps, bisu: !!o.bisu}, (p) => onProgress('Menghaluskan gradasi', 0.85 + p * 0.15), batal);
+		} finally { await fs.rm(perantara, {force: true}); }
+	}
 	return out;
 }
 
