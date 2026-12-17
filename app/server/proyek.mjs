@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {execFile, spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {bacaManual, catatManual, cekManual} from './manual.mjs';
 import {fileURLToPath} from 'node:url';
 
@@ -149,6 +150,50 @@ function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu
 		pr.on('close', (c) => (batal.sudah ? no(new Error('Ekspor dibatalkan')) : c === 0 ? ok() : no(new Error('ffmpeg gagal: ' + err.slice(-400)))));
 	});
 }
+
+/** Jalankan ffmpeg (tanpa progres); batal.cancelFfmpeg menghentikannya. */
+function jalankanFf(ff, args, batal) {
+	return new Promise((ok, no) => {
+		const pr = spawn(ff, ['-y', '-hide_banner', '-loglevel', 'error', ...args], {windowsHide: true});
+		let err = '';
+		batal.cancelFfmpeg = () => pr.kill();
+		pr.stderr.on('data', (d) => { err += d; });
+		pr.on('error', no);
+		pr.on('close', (c) => (batal.sudah ? no(new Error('Ekspor dibatalkan')) : c === 0 ? ok() : no(new Error('ffmpeg gagal: ' + err.slice(-400)))));
+	});
+}
+
+/** Sidik isi folder: nama, ukuran, dan waktu ubah setiap file (media) atau isi file .js (bundel kode). */
+async function sidikFolder(dir, isi = false) {
+	const h = createHash('sha1');
+	const jalan = async (d) => {
+		for (const e of (await fs.readdir(d, {withFileTypes: true}).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {
+			const f = path.join(d, e.name);
+			if (e.isDirectory()) { if (!(isi && e.name === 'public')) await jalan(f); }
+			else if (isi) { if (/\.js$/.test(e.name)) h.update(e.name).update(await fs.readFile(f)); }
+			else { const st = await fs.stat(f); h.update(path.relative(dir, f) + '|' + st.size + '|' + st.mtimeMs + '\n'); }
+		}
+	};
+	await jalan(dir);
+	return h.digest('hex');
+}
+
+/** Ekspor bertahap: panjang satu potongan (frame). Cache potongan disimpan di TMP/potongan-<proyek>, dibuang sesudah 7 hari tidak dipakai. */
+const POTONG = 120, CACHE_HARI = 7;
+
+/** Salinan layer dengan keyframe yang berpengaruh di rentang [a, b] saja: kunci di dalamnya plus satu kunci tepat sebelum dan sesudah. */
+const potongKunci = (l, a, b) => {
+	if (!l.keys) return l;
+	const keys = {};
+	for (const [k, v] of Object.entries(l.keys)) {
+		if (!Array.isArray(v)) { keys[k] = v; continue; }
+		let i = 0, j = v.length - 1;
+		while (i + 1 < v.length && v[i + 1].f <= a) i++;
+		while (j - 1 >= 0 && v[j - 1].f >= b) j--;
+		keys[k] = v.slice(i, j + 1);
+	}
+	return {...l, keys};
+};
 
 /** Bundel Remotion untuk satu proyek (adegan kode, media lewat staticFile, alias pustaka adegan); dipakai ekspor dan pratinjau frame. */
 async function bundelProyek(slug, bundle, onProgress = () => {}, nama = 'bundle') {
@@ -397,7 +442,66 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const perantara = ff ? path.join(TMP, 'perantara-' + slug + '.mov') : null;
 	const rentang = dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {};
 	const progres = ff ? (p) => onProgress('Merender', 0.1 + p * 0.75) : (p) => onProgress('Merender', 0.1 + p * 0.9);
-	await renderMedia({
+	// Ekspor bertahap (otomatis, MP4): video dipotong per POTONG frame. Potongan yang isinya sama dengan ekspor sebelumnya (kode
+	// adegan, media, pengaturan, dan layer yang aktif di rentang itu beserta induknya) dipakai lagi dari cache; hanya potongan
+	// yang berubah dirender. Suara dirender sekali untuk seluruh rentang, lalu semuanya disambung ffmpeg tanpa encode ulang.
+	const fpsLain = o.fps > 0 && o.fps !== composition.fps;
+	const ffSambung = video && (codec === 'h264' || codec === 'h265') && (ff || !fpsLain) ? ff ?? (await cariFfmpeg()) : null;
+	if (ffSambung) {
+		const halus = !!ff;
+		const dirC = path.join(TMP, 'potongan-' + slug);
+		await fs.mkdir(dirC, {recursive: true});
+		const sidik = {kode: await sidikFolder(serveUrl, true), media: await sidikFolder(path.join(dirOf(slug), 'media')), v: 1,
+			opsi: {codec, halus, skala, crf: o.crf, kualitas: o.kualitas, bitrate: o.bitrate, pixel: o.pixel, formatFrame: o.formatFrame, jpegKualitas: o.jpegKualitas},
+			umum: {...inputProps.project, layers: undefined}};
+		const semua = inputProps.project.layers ?? [], byId = new Map(semua.map((l) => [l.id, l]));
+		const potongan = [];
+		for (let a = dari; a <= sampai; ) {
+			const b = Math.min(sampai, (Math.floor(a / POTONG) + 1) * POTONG - 1);
+			const pakai = new Set();
+			for (const l of semua) if ((l.start ?? 0) <= b + 2 && (l.end ?? Infinity) >= a - 2) for (let x = l; x && !pakai.has(x.id); x = byId.get(x.parent)) pakai.add(x.id);
+			const kunci = createHash('sha1').update(JSON.stringify({...sidik, a, b, layers: semua.filter((l) => pakai.has(l.id)).map((l) => potongKunci(l, a - 2, b + 2))})).digest('hex').slice(0, 24);
+			potongan.push({a, b, file: path.join(dirC, kunci + (halus ? '.mov' : '.mp4'))});
+			a = b + 1;
+		}
+		const perlu = potongan.filter((p) => !existsSync(p.file));
+		const total = perlu.reduce((n, p) => n + p.b - p.a + 1, 0) || 1, porsi = halus ? 0.7 : 0.8;
+		let selesai = 0;
+		for (const p of perlu) {
+			cekBatal();
+			const sementara = p.file.replace(/(\.\w+)$/, '-tmp$1'), n = p.b - p.a + 1;
+			await renderMedia({
+				composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, frameRange: [p.a, p.b], muted: true, scale: skala, outputLocation: sementara,
+				...(halus
+					? {codec: 'prores', proResProfile: 'hq', pixelFormat: 'yuv422p10le', imageFormat: 'png'}
+					: {codec, imageFormat: o.formatFrame ?? 'jpeg',
+						...(o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
+						...(o.pixel ? {pixelFormat: o.pixel} : {}),
+						...(o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
+						...(o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {})}),
+				onProgress: ({progress}) => onProgress('Merender', 0.1 + (porsi * (selesai + progress * n)) / total),
+			});
+			await fs.rename(sementara, p.file);
+			selesai += n;
+		}
+		for (const p of potongan) await fs.utimes(p.file, new Date(), new Date()).catch(() => {});
+		cekBatal();
+		onProgress('Menyambung potongan', 0.1 + porsi);
+		const suara = o.bisu ? null : path.join(TMP, 'suara-' + slug + '.wav');
+		if (suara) await renderMedia({composition, serveUrl, inputProps, chromiumOptions, overwrite: true, cancelSignal, frameRange: [dari, sampai], codec: 'wav', outputLocation: suara});
+		const daftar = path.join(TMP, 'sambung-' + slug + '.txt');
+		await fs.writeFile(daftar, potongan.map((p) => `file '${p.file.replace(/\\/g, '/')}'`).join('\n'));
+		const sambungan = halus ? perantara : out;
+		try {
+			await jalankanFf(ffSambung, ['-f', 'concat', '-safe', '0', '-i', daftar, ...(suara ? ['-i', suara, '-map', '0:v', '-map', '1:a', '-c:a', halus ? 'pcm_s16le' : 'aac', ...(halus ? [] : ['-b:a', '192k'])] : ['-map', '0:v']),
+				'-c:v', 'copy', '-t', String((sampai - dari + 1) / composition.fps), ...(halus ? [] : ['-movflags', '+faststart']), sambungan], batal);
+		} finally { await fs.rm(daftar, {force: true}); if (suara) await fs.rm(suara, {force: true}); }
+		// cache lama (tidak dipakai CACHE_HARI hari) dibuang
+		for (const e of await fs.readdir(dirC).catch(() => [])) {
+			const f = path.join(dirC, e), st = await fs.stat(f).catch(() => null);
+			if (st && (Date.now() - st.mtimeMs > CACHE_HARI * 864e5 || e.includes('-tmp'))) await fs.rm(f, {force: true});
+		}
+	} else await renderMedia({
 		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
 		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, ...rentang,
 		...(ff
