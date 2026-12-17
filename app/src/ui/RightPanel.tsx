@@ -6,6 +6,7 @@ import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
 import {IsiAdegan, type Tanda} from './IsiAdegan';
+import {IsiOtomatis} from './IsiOtomatis';
 import {Jog} from './Jog';
 import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
@@ -181,6 +182,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 					<div className="plist">
 						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
 						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} />
+							<IsiOtomatis slug={slug} project={project} update={update} />
 					</div>
 				</div>
 			</aside>
@@ -437,7 +439,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		return (
 			<Seksi key={k} id={k} judul={judul} ikon={info ? info[1] : null} terbuka={terbuka} ubahBuka={() => ubahBuka(k)} seret={seret} setSeret={setSeret} pindah={pindahBagian}>
 				{terbuka && (k === 'isi'
-					? <IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} />
+					? <><IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} /><IsiOtomatis slug={slug} project={project} update={update} /></>
 					: build(k, false).body)}
 			</Seksi>
 		);

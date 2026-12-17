@@ -37,6 +37,8 @@ const muat = (slug: string) => {
 	if (!cache.has(slug)) cache.set(slug, fetch(mediaBase(slug) + 'kode/isi.json').then((r) => (r.ok ? r.json() : null), () => null));
 	return cache.get(slug)!;
 };
+/** Proyek ini masih memakai panel lama (punya kode/isi.json)? Kalau tidak, panel otomatis (IsiOtomatis) yang dipakai. */
+export const adaIsiLama = (slug: string) => muat(slug).then((x) => !!x);
 type LirikIsi = IsiFile['lirik'][number];
 /** Potongan otomatis bagian a / b: dekat tengah huruf (sama dengan potongOtomatis di film). */
 const tengah = (w: string[]) => {

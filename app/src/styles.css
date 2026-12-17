@@ -448,3 +448,7 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .seksi .judul { flex: 1; display: flex; align-items: center; gap: 8px; text-align: left; background: transparent !important; border: 0; padding: 8px 10px 8px 2px; }
 .seksi .judul span { flex: 1; }
 .seksi .isi { padding: 4px 10px 12px; border-top: 1px solid var(--line); }
+
+/* panel Isi Adegan otomatis: garis hijau di preview pada item yang dibuka */
+[data-ms-pilih] { outline: 3px solid #3be0a0 !important; outline-offset: 2px; }
+.isi-otomatis .isi-cari { width: 100%; margin: 6px 0 8px; }

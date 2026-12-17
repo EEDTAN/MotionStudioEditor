@@ -414,10 +414,22 @@ export function proyekPlugin() {
 							].join('\n') + '\n');
 							await fs.writeFile(path.join(projectDir, 'kode', 'cadangan', 'README.md'), '# Cadangan kode adegan\n\nSetiap penyimpanan ulang file di kode/adegan akan menyimpan isi sebelumnya sebagai file versi baru di folder adegan masing-masing. Jangan mengedit file cadangan langsung.\n');
 							await fs.writeFile(path.join(projectDir, 'kode', 'adegan', 'scene-01.tsx'), [
-								"import {AbsoluteFill} from 'remotion';", '',
-								'/** Adegan awal. Duplikat file ini untuk scene berikutnya. */',
+								"import {AbsoluteFill} from 'remotion';",
+								"import {Elemen, Gambar, Teks} from '@motionstudio/adegan';", '',
+								'/**',
+								' * Adegan awal. Teks, Gambar, dan Elemen dari @motionstudio/adegan otomatis muncul di panel kanan (Isi adegan):',
+								' * teks dan foto bisa diganti, dan tiap item bisa digeser / diputar / diskalakan sendiri-sendiri.',
+								' * id harus unik di satu proyek. Duplikat file ini untuk adegan berikutnya.',
+								' */',
 								'export default function Scene01() {',
-								"\treturn <AbsoluteFill style={{background: '#10131b'}} />;",
+								'\treturn (',
+								"\t\t<AbsoluteFill style={{background: '#10131b', color: 'white', fontFamily: 'Segoe UI, sans-serif'}}>",
+								'\t\t\t<Teks id="adegan1/judul" label="Judul" as="div" style={{position: \'absolute\', left: 80, top: 160, fontSize: 96, fontWeight: 700}}>Judul video</Teks>',
+								'\t\t\t<Elemen id="adegan1/kartu" label="Kartu" style={{position: \'absolute\', left: 80, top: 360, width: 600, padding: 32, borderRadius: 28, background: \'#1e2536\'}}>',
+								'\t\t\t\t<Teks id="adegan1/isi" label="Isi kartu" as="div" style={{fontSize: 40}}>Ganti teks ini dari panel kanan.</Teks>',
+								'\t\t\t</Elemen>',
+								'\t\t</AbsoluteFill>',
+								'\t);',
 								'}', '',
 							].join('\n'));
 							await fs.writeFile(path.join(projectDir, 'dokumentasi', 'README.md'), [
