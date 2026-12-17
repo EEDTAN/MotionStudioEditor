@@ -308,21 +308,40 @@ export function proyekPlugin() {
 			for (const ent of await fs.readdir(ROOT, {withFileTypes: true}).catch(() => [])) {
 				if (ent.isDirectory()) await walkAdegan(adeganRoot(ent.name));
 			}
-			const cadangkanVersi = async (f, isiLama) => {
-				const slug = path.basename(path.dirname(path.dirname(path.dirname(f))));
+			// Cadangan kode: versi lama tersimpan di kode/cadangan/<adegan>/<adegan>-v012-20261217-0934.tsx.
+			// Simpan beruntun dalam 10 detik = satu versi (yang diambil keadaan sebelum rentetan itu); paling banyak 30 versi per adegan.
+			const BAK_MAX = 30, BAK_JEDA = 10_000;
+			const stempel = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`; }; // waktu lokal
+			const cadangkanVersi = async (f, isiLama, paksa = false) => {
+				const slug = path.relative(ROOT, f).split(path.sep)[0];
 				const ext = path.extname(f), nama = path.basename(f, ext);
 				const dir = path.join(dirOf(slug), 'kode', 'cadangan', nama);
 				await fs.mkdir(dir, {recursive: true});
-				const existing = await fs.readdir(dir).catch(() => []);
-				const nums = existing.map((x) => {
-					if (!x.startsWith(nama + '-v') || !x.endsWith(ext)) return 0;
-					const n = Number(x.slice((nama + '-v').length, -ext.length));
-					return Number.isInteger(n) ? n : 0;
-				});
-				const next = Math.max(0, ...nums) + 1;
-				const backup = path.join(dir, nama + '-v' + String(next).padStart(3, '0') + ext);
+				const ada = (await fs.readdir(dir)).filter((x) => x.startsWith(nama + '-v') && x.endsWith(ext))
+					.map((x) => ({x, n: Number(/-v(\d+)/.exec(x.slice(nama.length))?.[1] ?? 0)})).sort((a, b) => a.n - b.n);
+				const akhir = ada.at(-1);
+				if (!paksa && akhir && Date.now() - (await fs.stat(path.join(dir, akhir.x))).mtimeMs < BAK_JEDA) return null;
+				const backup = path.join(dir, `${nama}-v${String((akhir?.n ?? 0) + 1).padStart(3, '0')}-${stempel()}${ext}`);
 				await fs.writeFile(backup, isiLama);
+				for (const lama of ada.slice(0, Math.max(0, ada.length + 1 - BAK_MAX))) await fs.rm(path.join(dir, lama.x), {force: true});
 				return backup;
+			};
+			// Cadangan proyek.json (layer, keyframe): paling sering tiap 10 menit, simpan 20 terakhir di arsip/proyek-json/.
+			const proyekSnap = new Map(), proyekBak = new Map();
+			for (const ent of await fs.readdir(ROOT, {withFileTypes: true}).catch(() => [])) {
+				if (ent.isDirectory()) { const t = await fs.readFile(fileOf(ent.name), 'utf8').catch(() => null); if (t != null) proyekSnap.set(ent.name, t); }
+			}
+			const cadangkanProyek = async (slug, text) => {
+				const lama = proyekSnap.get(slug);
+				if (lama !== undefined && lama !== text && Date.now() - (proyekBak.get(slug) ?? 0) > 600_000) {
+					proyekBak.set(slug, Date.now());
+					const dir = path.join(dirOf(slug), 'arsip', 'proyek-json');
+					await fs.mkdir(dir, {recursive: true});
+					await fs.writeFile(path.join(dir, `proyek-${stempel()}.json`), lama);
+					const semua = (await fs.readdir(dir)).filter((x) => /^proyek-.*\.json$/.test(x)).sort();
+					for (const x of semua.slice(0, Math.max(0, semua.length - 20))) await fs.rm(path.join(dir, x), {force: true});
+				}
+				proyekSnap.set(slug, text);
 			};
 			const onKodeChange = async (f) => {
 				const abs = path.resolve(f);
@@ -344,6 +363,7 @@ export function proyekPlugin() {
 					text = await fs.readFile(f, 'utf8').catch(() => null);
 					try { JSON.parse(text); break; } catch { text = null; await new Promise((r) => setTimeout(r, 150)); }
 				}
+				if (text != null) await cadangkanProyek(slug, text).catch(() => {});
 				if (text == null || text === written.get(slug)) return;
 				written.set(slug, text);
 				server.ws.send({type: 'custom', event: 'proyek:berubah', data: {slug}});
@@ -460,11 +480,11 @@ export function proyekPlugin() {
 						const root = path.resolve(dirOf(slug), 'kode', 'cadangan') + path.sep;
 						if (!source.startsWith(root)) return json({error: 'Path cadangan tidak valid'}, 400);
 						const isi = await fs.readFile(source, 'utf8');
-						const nama = path.basename(source).replace(/-v\d+(?=\.[^.]+$)/, '');
+						const nama = path.basename(source).replace(/-v\d+(-\d{8}-\d{4})?(?=\.[^.]+$)/, '');
 						const target = path.join(dirOf(slug), 'kode', 'adegan', nama);
 						await fs.mkdir(path.dirname(target), {recursive: true});
 						const current = await fs.readFile(target, 'utf8').catch(() => null);
-						if (current != null && current !== isi) await cadangkanVersi(target, current);
+						if (current != null && current !== isi) await cadangkanVersi(target, current, true);
 						await fs.writeFile(target, isi);
 						kodeSnapshot.set(target, isi);
 						return json({ok: true, scene: 'kode/adegan/' + nama});
