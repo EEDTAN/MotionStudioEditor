@@ -73,6 +73,11 @@ export const gayaEdit = (e?: ItemEdit): CSSProperties => {
 	return g;
 };
 
+/** Versi hook untuk teks yang tidak bisa dibungkus komponen (teks SVG, ukuran huruf dihitung dari isinya): kembalikan teks yang berlaku. */
+export const useTeks = (id: string, asli: string, label?: string) => useDaftar('teks', id, label, asli).edit?.teks ?? asli;
+/** Versi hook untuk foto: kembalikan path yang berlaku (asli atau pengganti dari panel). */
+export const useGambar = (id: string, asli: string, label?: string) => useDaftar('foto', id, label, asli).edit?.src ?? asli;
+
 type Dasar = {id: string; label?: string; style?: CSSProperties; className?: string};
 
 /** Kotak yang bisa digeser: bungkus apa pun (kartu, ikon, kelompok teks). Isinya ikut bergerak. */

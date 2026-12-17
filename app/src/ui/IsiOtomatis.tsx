@@ -24,7 +24,7 @@ const JENIS: Record<Item['jenis'], [string, string]> = {teks: ['Teks', 'jt'], fo
 /**
  * Panel Isi Adegan otomatis: semua Teks, Gambar, dan Elemen (pustaka @motionstudio/adegan) yang tampil di preview pada
  * playhead sekarang. Klik satu item = pengaturannya terbuka di bawahnya (klik lagi = menutup); hanya item itu yang bergerak.
- * Edit disimpan di project.isi. Proyek lama yang masih punya kode/isi.json memakai panel lama.
+ * Edit disimpan di project.isi. Proyek lama (kode/isi.json) memakai panel lama untuk bagian yang belum dipindah; panel ini hanya muncul kalau ada item pustaka.
  */
 export function IsiOtomatis({slug, project, update}: {slug: string | null; project: Project; update: (m: (p: Project) => void, undoable?: boolean) => void}) {
 	const items = useDaftarItem();
@@ -47,7 +47,7 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		for (const it of items) if (!unik.has(it.id)) unik.set(it.id, it);
 		return [...unik.values()].filter((it) => !q || `${it.label} ${it.asli} ${project.isi?.[it.id]?.teks ?? ''}`.toLowerCase().includes(q));
 	}, [items, cari, project.isi]);
-	if (!slug || lama !== false) return null;
+	if (!slug || (lama !== false && !items.length)) return null;
 
 	const edit = (it: Item, m: (e: ItemEdit) => ItemEdit, undoable = true) => update((p) => {
 		const isi = {...(p.isi ?? {})}, e = bersih(m({...isi[it.id]}), it.asli);
