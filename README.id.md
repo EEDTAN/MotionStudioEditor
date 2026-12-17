@@ -95,25 +95,25 @@ Null (gerakan kamera), Bentuk, Teks, Gambar & Video, Audio, Grup, Adegan Kode, d
 
 Tekan **+** di pojok timeline, lalu pilih **Null · Gerakan Kamera**. Null baru masuk di ujung rantai kamera.
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-1.png" alt="Langkah 1: menu Tambah Layer, Null ditandai" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-1.png" alt="Langkah 1: menu Tambah Layer, Null ditandai" width="88%"></p>
 
 ### 2. Pasang keyframe awal
 
 Pindahkan playhead ke awal gerakan (2), buka **Gerakan Kamera** di panel kanan, lalu tekan ◆ di bawah X (1).
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-2.png" alt="Langkah 2: tombol keyframe di bawah X dan playhead di frame 0" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-2.png" alt="Langkah 2: tombol keyframe di bawah X dan playhead di frame 0" width="88%"></p>
 
 ### 3. Atur nilai akhir
 
 Pindahkan playhead ke akhir gerakan (2), lalu ketik nilai barunya (1). ◆ kedua muncul sendiri dan adegannya bergeser.
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-3.png" alt="Langkah 3: X diisi -300 di frame 60" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-3.png" alt="Langkah 3: X diisi -300 di frame 60" width="88%"></p>
 
 ### 4. Atur rasa gerakannya
 
 Klik garis di antara dua ◆ di timeline (1). Editor kurva terbuka di kanan (2). Pilih preset atau seret titiknya.
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-4.png" alt="Langkah 4: garis di antara dua keyframe dan editor kurva" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-4.png" alt="Langkah 4: garis di antara dua keyframe dan editor kurva" width="88%"></p>
 
 ## Tutorial: ekspor video
 
@@ -121,19 +121,19 @@ Klik garis di antara dua ◆ di timeline (1). Editor kurva terbuka di kanan (2).
 
 Tekan **Ekspor…** di kanan atas.
 
-<p align="center"><img src="docs/screenshots/tutorial-ekspor-1.png" alt="Tombol Ekspor di kanan atas" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-1.png" alt="Tombol Ekspor di kanan atas" width="88%"></p>
 
 ### 2. Pilih lalu mulai
 
 Pilih jenis hasilnya (1) dan rentang frame (2), lalu tekan **Mulai ekspor** (3).
 
-<p align="center"><img src="docs/screenshots/tutorial-ekspor-2.png" alt="Jendela Ekspor: jenis hasil, frame akhir, tombol Mulai ekspor" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-2.png" alt="Jendela Ekspor: jenis hasil, frame akhir, tombol Mulai ekspor" width="88%"></p>
 
 ### 3. Selesai
 
 Kotak kecil menunjukkan kemajuan ekspor, lalu letak file-nya setelah selesai. **Tampilkan di folder** membukanya di File Explorer.
 
-<p align="center"><img src="docs/screenshots/tutorial-ekspor-3.png" alt="Kotak Ekspor selesai dengan tombol Tampilkan di folder" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-3.png" alt="Kotak Ekspor selesai dengan tombol Tampilkan di folder" width="88%"></p>
 
 ---
 
@@ -273,7 +273,7 @@ npm run ekspor -- <nama-folder-proyek> '{"codec":"gif","dari":0,"sampai":120,"ti
 | `app/` | Aplikasi editor (Vite + React + TypeScript) dan server proyek (`app/server/proyek.mjs`) |
 | `proyek/` | Proyek-proyekmu (tidak ikut ke Git) |
 | `ekspor/` | Hasil MP4 (tidak ikut ke Git) |
-| `mockup/` | Rancangan awal tampilan dalam satu file HTML |
+| `docs/mockup/` | Rancangan awal tampilan dalam satu file HTML |
 | `docs/` | Banner dan screenshot untuk README ini |
 
 ## Catatan

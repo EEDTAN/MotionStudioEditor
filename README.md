@@ -82,25 +82,25 @@ Null (camera move), Shape, Text, Image & Video, Audio, Group, Code Scene and Eff
 
 Press **+** in the corner of the timeline and choose **Null · Gerakan Kamera**. The new Null joins the end of the camera chain.
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-1.png" alt="Step 1: Add Layer menu with Null highlighted" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-1.png" alt="Step 1: Add Layer menu with Null highlighted" width="88%"></p>
 
 ### 2. Set the start keyframe
 
 Move the playhead to where the move begins (2), open **Gerakan Kamera** in the right panel and press ◆ under X (1).
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-2.png" alt="Step 2: keyframe button under X and the playhead at frame 0" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-2.png" alt="Step 2: keyframe button under X and the playhead at frame 0" width="88%"></p>
 
 ### 3. Set the end value
 
 Move the playhead to where the move ends (2) and type the new value (1). A second ◆ appears by itself and the scene slides.
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-3.png" alt="Step 3: X typed as -300 at frame 60" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-3.png" alt="Step 3: X typed as -300 at frame 60" width="88%"></p>
 
 ### 4. Shape the motion
 
 Click the line between the two ◆ in the timeline (1). The curve editor opens on the right (2). Pick a preset or drag the handles.
 
-<p align="center"><img src="docs/screenshots/tutorial-kamera-4.png" alt="Step 4: the line between two keyframes and the curve editor" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/kamera-4.png" alt="Step 4: the line between two keyframes and the curve editor" width="88%"></p>
 
 ## Tutorial: export a video
 
@@ -108,19 +108,19 @@ Click the line between the two ◆ in the timeline (1). The curve editor opens o
 
 Press **Ekspor…** at the top right.
 
-<p align="center"><img src="docs/screenshots/tutorial-ekspor-1.png" alt="The Export button at the top right" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-1.png" alt="The Export button at the top right" width="88%"></p>
 
 ### 2. Choose and start
 
 Pick the kind of output (1) and the frame range (2), then press **Mulai ekspor** (3).
 
-<p align="center"><img src="docs/screenshots/tutorial-ekspor-2.png" alt="Export window: output type, end frame, start button" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-2.png" alt="Export window: output type, end frame, start button" width="88%"></p>
 
 ### 3. Done
 
 A card shows the progress and, when it finishes, where the file is. **Tampilkan di folder** opens it in File Explorer.
 
-<p align="center"><img src="docs/screenshots/tutorial-ekspor-3.png" alt="Export finished card with Show in folder" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-3.png" alt="Export finished card with Show in folder" width="88%"></p>
 
 ---
 
@@ -198,7 +198,7 @@ npm run pasang-manual -- <project-folder>
 | `app/` | The editor (Vite + React + TypeScript) and the project server (`app/server/proyek.mjs`) |
 | `proyek/` | Your projects (not in Git) |
 | `ekspor/` | Exported files (not in Git) |
-| `mockup/` | The first design sketch in one HTML file |
+| `docs/mockup/` | The first design sketch in one HTML file |
 | `docs/` | Banner and screenshots for this README |
 
 ## Notes

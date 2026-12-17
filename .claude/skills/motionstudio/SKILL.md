@@ -283,3 +283,11 @@ Bounce landing: give the falling key `{"type": "bounce", "i": 1, "p": {"n": 4, "
 - Keep each element as its own named layer. Never put several elements into one layer.
 - Every number stays a typed value. Do not invent fields that are not listed here.
 - After a change, tell the user what changed in plain words, and export only when they ask.
+
+## Struktur proyek baru, ekspor halus, dan elemen (2026-12-17)
+
+- **Folder proyek baru** (dibuat editor): `proyek.json`, `editan-manual.json`, `media/`, `kode/adegan/` (satu file aktif per adegan), `kode/cadangan/` (otomatis), `pratinjau/` (HTML pratinjau), `alat/` (skrip bantu), `arsip/` (versi lama, tidak dimuat; `arsip/proyek-json/` = cadangan proyek.json otomatis), `dokumentasi/`. Letakkan file baru di folder yang sesuai, jangan di akar proyek. Folder aset yang dimuat kode lewat `staticFile` (misalnya `photos/`, `snaps/`) boleh tetap di akar karena path-nya tertulis di kode.
+- **Cadangan kode**: tiap file di `kode/adegan/` yang berubah dicadangkan ke `kode/cadangan/<adegan>/<adegan>-v012-<tanggal>-<jam>.tsx`. Simpan beruntun dalam 10 detik = satu versi; maksimal 30 versi. Pulihkan lewat `POST /api/kode/pulihkan?slug=<proyek>` dengan `{"backup":"kode/cadangan/..."}`.
+- **Ekspor**: `halus` (bawaan true) untuk h264/h265 merender perantara ProRes dari frame PNG lalu meng-encode dengan `gradfun` supaya fade dan gradasi tidak bergaris. Butuh ffmpeg penuh (dicari lewat `MOTION_FFMPEG`, PATH, atau WinGet); kalau tidak ada, jalur lama dipakai. `{"halus": false}` mematikannya. ffmpeg bawaan Remotion tidak punya `gradfun`.
+- **Putar per elemen** (`aturDi`): selain `x, y, z, s`, ada `r` (putar Z), `rx`, `ry` (derajat). Dipakai oleh `Layer`/`Layar` di `kode/ios/v3/core.tsx`.
+- **Panel kanan**: tiap bagian (Pindah, Isi Adegan, Warna, Border, Efek, Blending, Mask, Suara) berdiri sendiri: bisa dilipat dan urutannya digeser lewat pegangan ⠿ (disimpan di browser).
