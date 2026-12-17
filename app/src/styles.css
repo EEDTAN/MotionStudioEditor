@@ -426,3 +426,7 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isi-tools .isi-search{flex:1;min-width:0;width:100%;box-sizing:border-box}
 .isi-tools .isi-filter{flex:0 0 auto;max-width:112px}
 .isi-empty{opacity:.65;font-size:12px;padding:10px 2px}
+.eklanjut { margin: 6px 0 10px; background: transparent !important; border-color: transparent; color: var(--dim); text-align: left; }
+.eklanjut:hover { color: var(--acc); }
+.eksimpel { margin-bottom: 4px; }
+.ekbtn button[aria-pressed=true] { background: var(--acc-soft) !important; color: var(--acc); }

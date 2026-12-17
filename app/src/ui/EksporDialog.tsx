@@ -23,6 +23,7 @@ export type Ekspor = {
 	jpegKualitas: number;
 	pixel: string;
 	fps: number | null;
+	halus: boolean;
 };
 
 const CODEC: [Ekspor['codec'], string, string][] = [
@@ -43,6 +44,10 @@ const PIXEL: [string, string][] = [
 	['yuva420p', 'YUVA 4:2:0 · dengan transparansi'],
 	['yuva444p10le', 'YUVA 4:4:4 · 10-bit dengan transparansi'],
 ];
+// Resolusi pilihan = sisi terpendek video (1080p untuk 1080×1920 dan 1920×1080 sama-sama 1080)
+const SISI: [number, string][] = [[480, '480p (ringan)'], [720, '720p'], [1080, '1080p (Full HD)'], [1440, '1440p (2K)'], [2160, '2160p (4K)']];
+// Kualitas sederhana -> nilai CRF per codec [hemat, seimbang (bawaan = kosong), tinggi]
+const KUALITAS: Partial<Record<Ekspor['codec'], [number, number, number]>> = {h264: [26, 18, 14], h265: [28, 23, 19], vp9: [36, 28, 22]};
 const EXT = {png: 'png', jpeg: 'jpg', mp3: 'mp3', wav: 'wav', aac: 'aac'} as const;
 const FRAME_MAX = Number.MAX_SAFE_INTEGER - 1;
 type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
@@ -50,7 +55,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor-bawaan:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null,
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, halus: true,
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio. */
@@ -66,6 +71,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		} catch { return b; }
 	});
 	const [bag, setBag] = useState<Bagian>('umum');
+	const [lanjut, setLanjut] = useState(false);
 	// Draft menjaga kolom tetap kosong saat angka lama dihapus sebelum angka baru diketik.
 	const [draftAngka, setDraftAngka] = useState<Record<string, string>>({});
 	useEffect(() => {
@@ -195,6 +201,42 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 			</>
 		),
 	};
+	const sisi = Math.min(project.width, project.height);
+	const sisiNow = Math.round(sisi * o.skala);
+	const adaPreset = SISI.some(([t]) => t === sisiNow);
+	const kq = KUALITAS[o.codec];
+	const kualitasSekarang = !kq || o.crf == null || o.kualitas === 'bitrate' ? 'seimbang' : o.crf >= kq[0] ? 'hemat' : o.crf <= kq[2] ? 'tinggi' : 'seimbang';
+	const sederhana = (
+		<div className="ekisi eksimpel">
+			{video && pilih('ek-codec-s', 'Format', o.codec, CODEC.map(([k, n]) => [k, n]), (codec) => set({codec, crf: null}))}
+			{o.jenis === 'gambar' && pilih('ek-fd-s', 'Format gambar', o.formatDiam, [['png', 'PNG (kualitas penuh)'], ['jpeg', 'JPEG (lebih kecil)']], (formatDiam) => set({formatDiam}))}
+			{o.jenis === 'audio' && pilih('ek-fa-s', 'Format audio', o.formatAudio, [['mp3', 'MP3'], ['wav', 'WAV (besar)'], ['aac', 'AAC']], (formatAudio) => set({formatAudio}))}
+			{o.jenis !== 'audio' && (
+				<div className="rowp"><label htmlFor="ek-res">Resolusi<small>{Math.round(project.width * o.skala)} × {Math.round(project.height * o.skala)} px</small></label>
+					<select id="ek-res" value={adaPreset ? String(sisiNow) : 'kustom'} onChange={(e) => { if (e.target.value !== 'kustom') set({skala: Number(e.target.value) / sisi}); }}>
+						{SISI.map(([t, n]) => <option key={t} value={t}>{n}{t === sisi ? ' · ukuran proyek' : ''}</option>)}
+						{!adaPreset && <option value="kustom">Kustom (skala {Math.round(o.skala * 100) / 100}×)</option>}
+					</select>
+				</div>
+			)}
+			{video && kq && !gif && (
+				<div className="rowp"><label htmlFor="ek-kq">Kualitas<small>Seimbang cocok untuk hampir semua kebutuhan.</small></label>
+					<select id="ek-kq" value={kualitasSekarang} onChange={(e) => { const v = e.target.value; set({kualitas: 'crf', crf: v === 'hemat' ? kq[0] : v === 'tinggi' ? kq[2] : null}); }}>
+						<option value="hemat">Hemat (file kecil)</option><option value="seimbang">Seimbang</option><option value="tinggi">Tinggi (file besar)</option>
+					</select>
+				</div>
+			)}
+			{video && (o.codec === 'h264' || o.codec === 'h265') && saklar('ek-halus', 'Gradasi halus', o.halus, (halus) => set({halus}), 'Menghilangkan garis (banding) di fade dan gradasi. Butuh ffmpeg penuh; render sedikit lebih lama.')}
+			<div className="rowp"><label>Bagian video</label>
+				{o.jenis === 'gambar'
+					? <div className="ekbtn"><button type="button" onClick={() => set({frameDiam: frame})}>Pakai frame playhead ({frame})</button></div>
+					: o.jenis === 'video' || o.jenis === 'audio' ? <div className="ekbtn">
+						<button type="button" aria-pressed={o.dari === 0 && o.sampai === akhir} onClick={() => set({dari: 0, sampai: akhir})}>Seluruh video</button>
+						<button type="button" onClick={() => { set({dari: frame, sampai: Math.max(frame, o.sampai)}); setLanjut(true); setBag('umum'); }}>Sebagian… (atur di Lanjutan)</button>
+					</div> : null}
+			</div>
+		</div>
+	);
 	const NAMA_BAG: [Bagian, string][] = [['umum', 'Umum'], ['gambar', 'Gambar & kualitas'], ['suara', 'Suara'], ['lanjutan', 'Lanjutan']];
 	const rentangValid = o.jenis === 'gambar'
 		? Number.isSafeInteger(o.frameDiam) && o.frameDiam >= 0 && o.frameDiam <= FRAME_MAX
@@ -222,12 +264,19 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 						<button type="button" role="tab" key={k} aria-selected={o.jenis === k} onClick={() => set({jenis: k})}>{n}</button>
 					))}
 				</div>
-				<div className="ekbody">
-					<nav aria-label="Bagian pengaturan">
-						{NAMA_BAG.map(([k, n]) => <button type="button" key={k} aria-current={bag === k} onClick={() => setBag(k)}>{n}</button>)}
-					</nav>
-					<div className="ekisi">{isi[bag]}</div>
-				</div>
+				{sederhana}
+				<div className="ekisi"><div className="rowp"><label htmlFor="ek-nama-s">Nama file</label>
+					<div className="ekname"><input id="ek-nama-s" type="text" value={o.nama} onChange={(e) => set({nama: e.target.value})} /><span>.{ext}</span></div>
+				</div></div>
+				<button type="button" className="eklanjut" aria-expanded={lanjut} onClick={() => setLanjut((v) => !v)}>{lanjut ? '▾' : '▸'} Lanjutan (rentang frame, FPS, bitrate, suara, render bersamaan, dan lainnya)</button>
+				{lanjut && (
+					<div className="ekbody">
+						<nav aria-label="Bagian pengaturan">
+							{NAMA_BAG.map(([k, n]) => <button type="button" key={k} aria-current={bag === k} onClick={() => setBag(k)}>{n}</button>)}
+						</nav>
+						<div className="ekisi">{isi[bag]}</div>
+					</div>
+				)}
 				<div className="actions">
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
 					<button type="button" onClick={onClose}>Batal</button>
