@@ -26,6 +26,12 @@ export type Ekspor = {
 	halus: boolean;
 	/** Batas Jumlah sampel Motion Blur (Ekspor cepat). null = sesuai layer. */
 	sampelMaks?: number | null;
+	/** Tahap gradasi halus di-encode kartu grafis NVIDIA (NVENC). */
+	gpu?: boolean;
+	/** Kecepatan encode H.264/H.265: lebih cepat = file sedikit lebih besar. */
+	kecepatan?: 'lambat' | 'sedang' | 'cepat';
+	/** Format frame perantara mode gradasi halus. */
+	perantara?: 'png' | 'jpeg';
 };
 
 const CODEC: [Ekspor['codec'], string, string][] = [
@@ -57,7 +63,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor-bawaan:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 8, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, halus: true,
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 8, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, halus: true, gpu: false, kecepatan: 'sedang', perantara: 'png',
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio. */
@@ -228,7 +234,10 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 					</select>
 				</div>
 			)}
-			{video && (o.codec === 'h264' || o.codec === 'h265') && saklar('ek-halus', 'Gradasi halus', o.halus, (halus) => set({halus}), 'Menghilangkan garis (banding) di fade dan gradasi. Butuh ffmpeg penuh; render sedikit lebih lama.')}
+			{video && (o.codec === 'h264' || o.codec === 'h265') && saklar('ek-halus', 'Gradasi halus', o.halus, (halus) => set({halus}), 'Menghilangkan garis (banding) di fade dan gradasi. Butuh ffmpeg penuh; render sedikit lebih lama. Lebih cepat: mati. Saran: nyala untuk hasil akhir, mati untuk uji.')}
+			{video && (o.codec === 'h264' || o.codec === 'h265') && o.halus && saklar('ek-gpu', 'Encode pakai kartu grafis', !!o.gpu, (gpu) => set({gpu}), 'Tahap "Menghaluskan gradasi" dikerjakan chip video NVIDIA (NVENC): 3–5× lebih cepat, file sedikit lebih besar. Butuh kartu grafis NVIDIA. Lebih cepat: nyala. Saran: nyalakan kalau ada kartu NVIDIA (laptop ini punya RTX 2050).')}
+			{video && (o.codec === 'h264' || o.codec === 'h265') && pilih('ek-kec', 'Kecepatan encode', o.kecepatan ?? 'sedang', [['lambat', 'Lambat (file paling kecil)'], ['sedang', 'Sedang (disarankan)'], ['cepat', 'Cepat (paling cepat, ±2×, file sedikit lebih besar)']], (kecepatan) => set({kecepatan}), 'Hanya mengubah lama penyusunan video, bukan perenderan frame. Gambar hampir tidak berbeda. Paling cepat: Cepat. Saran: Sedang untuk hasil akhir, Cepat untuk uji.')}
+			{video && (o.codec === 'h264' || o.codec === 'h265') && o.halus && pilih('ek-per', 'Frame perantara', o.perantara ?? 'png', [['png', 'PNG (gradasi paling mulus, disarankan)'], ['jpeg', 'JPEG kualitas 95 (lebih cepat, untuk uji)']], (perantara) => set({perantara}), 'Format frame sebelum dihaluskan. JPEG lebih cepat diambil, tapi gradasi gelap bisa sedikit kurang mulus. Lebih cepat: JPEG. Saran: PNG untuk hasil akhir.')}
 			{video && angka('ek-ber-s', 'Render bersamaan', typeof o.bersamaan === 'number' ? o.bersamaan : null, (n) => set({bersamaan: n}), 1, navigator.hardwareConcurrency || 16, {kosong: 'Otomatis', bolehKosong: true,
 				ket: 'Berapa frame dirender sekaligus. Makin tinggi makin cepat, tapi tiap render memakai RAM sendiri: adegan berat (motion blur, fisheye) ±0,75 GB per render. Terlalu tinggi = RAM penuh, komputer tersendat, ekspor bisa gagal di tengah. Laptop ini (16 GB): 8 aman, 12 batas atas, 16 berisiko.'})}
 			<div className="rowp"><label>Bagian video</label>

@@ -111,6 +111,7 @@ let daftarJob = {state: 'idle'};
 let batalJob = {}; // diisi exportProject: cancel() menghentikan ekspor yang berjalan
 const EXT = {h264: 'mp4', h265: 'mp4', vp9: 'webm', prores: 'mov', gif: 'gif', mp3: 'mp3', wav: 'wav', aac: 'aac', png: 'png', jpeg: 'jpg'};
 const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrate
+const PRESET = {lambat: 'slow', sedang: 'medium', cepat: 'veryfast'}; // Kecepatan encode -> preset x264/x265
 
 /**
  * ffmpeg penuh (punya filter gradfun) untuk menghaluskan gradasi. ffmpeg bawaan Remotion tidak memilikinya.
@@ -133,12 +134,16 @@ export async function cariFfmpeg() {
 }
 
 /** Tahap 2 ekspor halus: perantara ProRes -> MP4 dengan gradfun (gradasi tanpa pita), 10-bit di dalam filter. */
-function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu}, onProgress, batal) {
-	const kualitas = bitrate ? ['-b:v', bitrate] : ['-crf', String(crf ?? (codec === 'h265' ? 23 : 18))];
+function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu, gpu, kecepatan}, onProgress, batal) {
+	const q = String(crf ?? (codec === 'h265' ? 23 : 18));
+	// NVENC: -cq = CRF + 6 memberi ukuran file mendekati x264 (diukur: 1080p 40 dtk, 25 vs 32 MB); preset p7 (lambat) .. p2 (cepat)
+	const kualitas = bitrate ? ['-b:v', bitrate] : gpu ? ['-rc', 'vbr', '-cq', String(Number(q) + 6), '-b:v', '0'] : ['-crf', q];
+	const enc = gpu ? (codec === 'h265' ? 'hevc_nvenc' : 'h264_nvenc') : codec === 'h265' ? 'libx265' : 'libx264';
+	const preset = gpu ? {lambat: 'p7', cepat: 'p2'}[kecepatan] ?? 'p5' : PRESET[kecepatan] ?? 'medium';
 	const args = ['-y', '-hide_banner', '-loglevel', 'error', '-progress', 'pipe:1', '-nostats', '-i', masuk,
 		'-vf', 'format=yuv444p10le,gradfun=strength=1.2:radius=24,format=' + pix,
 		...(fps > 0 ? ['-r', String(fps)] : []),
-		'-c:v', codec === 'h265' ? 'libx265' : 'libx264', ...(codec === 'h265' ? ['-tag:v', 'hvc1'] : []), ...kualitas, '-preset', 'medium',
+		'-c:v', enc, ...(codec === 'h265' ? ['-tag:v', 'hvc1'] : []), ...kualitas, '-preset', preset,
 		...(bisu ? ['-an'] : ['-c:a', 'aac', '-b:a', '192k']), '-movflags', '+faststart', keluar];
 	return new Promise((ok, no) => {
 		const pr = spawn(ff, args, {windowsHide: true});
@@ -445,6 +450,9 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	// Ekspor bertahap (otomatis, MP4): video dipotong per POTONG frame. Potongan yang isinya sama dengan ekspor sebelumnya (kode
 	// adegan, media, pengaturan, dan layer yang aktif di rentang itu beserta induknya) dipakai lagi dari cache; hanya potongan
 	// yang berubah dirender. Suara dirender sekali untuk seluruh rentang, lalu semuanya disambung ffmpeg tanpa encode ulang.
+	// Frame perantara mode halus: PNG (bawaan) atau JPEG 95 (lebih cepat). Kecepatan encode jalur biasa: preset x264 Remotion.
+	const perantaraFrame = o.perantara === 'jpeg' ? {imageFormat: 'jpeg', jpegQuality: 95} : {imageFormat: 'png'};
+	const presetRemotion = codec === 'h264' && PRESET[o.kecepatan] ? {x264Preset: PRESET[o.kecepatan]} : {};
 	const fpsLain = o.fps > 0 && o.fps !== composition.fps;
 	const ffSambung = video && (codec === 'h264' || codec === 'h265') && (ff || !fpsLain) ? ff ?? (await cariFfmpeg()) : null;
 	if (ffSambung) {
@@ -452,7 +460,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		const dirC = path.join(TMP, 'potongan-' + slug);
 		await fs.mkdir(dirC, {recursive: true});
 		const sidik = {kode: await sidikFolder(serveUrl, true), media: await sidikFolder(path.join(dirOf(slug), 'media')), v: 1,
-			opsi: {codec, halus, skala, crf: o.crf, kualitas: o.kualitas, bitrate: o.bitrate, pixel: o.pixel, formatFrame: o.formatFrame, jpegKualitas: o.jpegKualitas},
+			opsi: {codec, halus, skala, crf: o.crf, kualitas: o.kualitas, bitrate: o.bitrate, pixel: o.pixel, formatFrame: o.formatFrame, jpegKualitas: o.jpegKualitas, kecepatan: o.kecepatan, perantara: o.perantara},
 			umum: {...inputProps.project, layers: undefined}};
 		const semua = inputProps.project.layers ?? [], byId = new Map(semua.map((l) => [l.id, l]));
 		const potongan = [];
@@ -473,8 +481,8 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 			await renderMedia({
 				composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, frameRange: [p.a, p.b], muted: true, scale: skala, outputLocation: sementara,
 				...(halus
-					? {codec: 'prores', proResProfile: 'hq', pixelFormat: 'yuv422p10le', imageFormat: 'png'}
-					: {codec, imageFormat: o.formatFrame ?? 'jpeg',
+					? {codec: 'prores', proResProfile: 'hq', pixelFormat: 'yuv422p10le', ...perantaraFrame}
+					: {codec, imageFormat: o.formatFrame ?? 'jpeg', ...presetRemotion,
 						...(o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
 						...(o.pixel ? {pixelFormat: o.pixel} : {}),
 						...(o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
@@ -506,9 +514,9 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, ...rentang,
 		...(ff
 			// perantara hampir tanpa kehilangan: frame PNG -> ProRes 10-bit (di-encode ke MP4 pada tahap 2)
-			? {codec: 'prores', outputLocation: perantara, proResProfile: 'hq', pixelFormat: 'yuv422p10le', imageFormat: 'png', scale: skala, muted: !!o.bisu}
+			? {codec: 'prores', outputLocation: perantara, proResProfile: 'hq', pixelFormat: 'yuv422p10le', ...perantaraFrame, scale: skala, muted: !!o.bisu}
 			: {
-				codec, outputLocation: out,
+				codec, outputLocation: out, ...presetRemotion,
 				...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
 				...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
 				...(video && !gif && o.pixel ? {pixelFormat: o.pixel} : {}),
@@ -527,7 +535,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		try {
 			onProgress('Menghaluskan gradasi', 0.85);
 			await haluskan(ff, perantara, out, {codec, crf: o.kualitas !== 'bitrate' ? o.crf : null, bitrate: o.kualitas === 'bitrate' ? o.bitrate : null,
-				pix: o.pixel ?? 'yuv420p', fps: o.fps, detik: (sampai - dari + 1) / composition.fps, bisu: !!o.bisu}, (p) => onProgress('Menghaluskan gradasi', 0.85 + p * 0.15), batal);
+				pix: o.pixel ?? 'yuv420p', fps: o.fps, gpu: !!o.gpu, kecepatan: o.kecepatan, detik: (sampai - dari + 1) / composition.fps, bisu: !!o.bisu}, (p) => onProgress('Menghaluskan gradasi', 0.85 + p * 0.15), batal);
 		} finally { await fs.rm(perantara, {force: true}); }
 	}
 	return out;
