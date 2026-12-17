@@ -374,7 +374,8 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .ekbtn button { font-size: 12px; padding: 4px 8px; }
 .dlg form.ekspor .actions, .dlg.ekspor .actions { flex-wrap: wrap; }
 .ekcache { flex-basis: 100%; order: -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.ekcache button { flex-shrink: 0; white-space: nowrap; }
+.dlg .actions > .tanya { align-self: center; margin: 0 6px 0 -2px; }
+.tanya.kiri:hover::after, .dlg .actions > .tanya:hover::after, .dlg .actions > .tanya:focus-visible::after { left: auto; right: 0; top: auto; bottom: 24px; }
 .ekbeda { font-size: 12px; color: #f5c26b; display: flex; align-items: center; }
 .tanya { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); font-size: 11px; font-weight: 700; cursor: help; vertical-align: middle; }
 .tanya:hover, .tanya:focus-visible { color: var(--text); border-color: var(--acc); outline: none; }

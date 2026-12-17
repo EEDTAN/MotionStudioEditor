@@ -263,15 +263,16 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 			? Number.isSafeInteger(o.bersamaan) && o.bersamaan >= 1
 			: /^(?:100|[1-9]?\d)%$/.test(o.bersamaan) && Number(o.bersamaan.replace('%', '')) >= 1;
 	const valid = o.nama.trim() !== '' && rentangValid && concurrencyValid && (o.kualitas !== 'bitrate' || /^\d+(\.\d+)?[KkMm]?$/.test(o.bitrate));
-	// Ekspor terakhir yang memakai cache potongan. Setelan yang memengaruhi hasil gambar harus sama supaya potongan lama terpakai lagi.
+	// Ekspor perbaikan: ekspor ulang langsung dengan setelan ekspor video terakhir (nama file dan rentang ikut), supaya potongan cache
+	// yang tidak berubah dipakai lagi. Sumber: catatan server (setiap ekspor video), cadangan: setelan ekspor biasa terakhir di browser.
 	const [terakhir, setTerakhir] = useState<Partial<Ekspor> | null>(null);
-	useEffect(() => { fetch('/api/ekspor/terakhir?slug=' + encodeURIComponent(slug)).then((r) => r.json()).then(setTerakhir, () => {}); }, [slug]);
-	const PENGARUH = ['codec', 'halus', 'skala', 'crf', 'kualitas', 'bitrate', 'pixel', 'formatFrame', 'jpegKualitas', 'kecepatan', 'perantara', 'sampelMaks'] as const;
-	const beda = terakhir && o.jenis === 'video' ? PENGARUH.filter((k) => (k === 'sampelMaks' || k in terakhir) && (o[k] ?? null) !== (terakhir[k] ?? null)) : [];
-	const samakan = () => {
+	useEffect(() => {
+		const lokal = () => { try { const v = JSON.parse(localStorage.getItem(kunci(slug)) ?? 'null'); return v?.jenis === 'video' ? v : null; } catch { return null; } };
+		fetch('/api/ekspor/terakhir?slug=' + encodeURIComponent(slug)).then((r) => r.json()).then((v) => setTerakhir(v ?? lokal()), () => setTerakhir(lokal()));
+	}, [slug]);
+	const mulaiPerbaikan = () => {
 		if (!terakhir) return;
-		const {nama: _n, dari: _d, sampai: _s, frameDiam: _f, ...setelan} = terakhir;
-		set({...setelan, sampelMaks: terakhir.sampelMaks ?? null});
+		onStart({...bawaan(project, slug), ...terakhir, jenis: 'video'});
 	};
 	const mulai = (e: React.FormEvent) => {
 		e.preventDefault();
@@ -311,11 +312,10 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				)}
 				<div className="actions">
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
-					{o.jenis === 'video' && <div className="ekcache">{terakhir && !beda.length
-						? <small className="ekbeda ok" role="status">✓ Setelan sama dengan ekspor terakhir <Tanya t="Hanya bagian video yang berubah yang dirender ulang, sisanya dipakai lagi dari ekspor sebelumnya." /></small>
-						: <small className="ekbeda" role="status">{terakhir ? '! Setelan beda dari ekspor terakhir' : 'Belum ada ekspor sebelumnya'} <Tanya t={terakhir ? 'Dengan setelan ini semua frame dirender ulang (lama). Tekan Samakan supaya bagian yang tidak berubah dipakai lagi. Nama file dan rentang frame tidak ikut diubah.' : 'Tombol Samakan aktif setelah ada satu ekspor video selesai.'} /></small>}
-					<button type="button" onClick={samakan} disabled={!terakhir || !beda.length}>Samakan dengan ekspor terakhir</button></div>}
+
 					<button type="button" onClick={onClose}>Batal</button>
+					<button type="button" onClick={mulaiPerbaikan} disabled={!terakhir} title={terakhir ? 'Ekspor ulang: ' + (terakhir.nama ?? slug) : 'Belum ada ekspor video sebelumnya'}>Ekspor perbaikan</button>
+					<Tanya t={'Langsung ekspor ulang dengan setelan yang sama persis seperti ekspor video terakhir' + (terakhir?.nama ? ' (' + terakhir.nama + ')' : '') + ', termasuk nama file dan bagian video. Hanya bagian yang kamu ubah sejak itu yang dirender ulang, jadi jauh lebih cepat. File lama dengan nama yang sama ditimpa. Aktif setelah ada satu ekspor video.'} />
 					<button type="button" onClick={mulaiCepat} disabled={!valid} title="Setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel, Render bersamaan sesuai isian di atas. Untuk cek gerak, bukan hasil akhir.">Ekspor cepat (uji)</button>
 					<button type="submit" className="btn-acc" disabled={!valid}>Mulai ekspor</button>
 				</div>
