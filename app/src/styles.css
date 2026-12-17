@@ -372,6 +372,9 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .ekname span { color: var(--dim); }
 .ekbtn { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px 180px; }
 .ekbtn button { font-size: 12px; padding: 4px 8px; }
+.dlg form.ekspor .actions, .dlg.ekspor .actions { flex-wrap: wrap; }
+.ekbeda { flex-basis: 100%; order: -1; font-size: 12px; color: #f5c26b; }
+.ekbeda.ok { color: var(--acc); }
 .ekout { margin-right: auto; color: var(--dim); align-self: center; font-size: 11px; word-break: break-all; }
 
 /* pop-up kecil "Tersimpan" di pojok kanan bawah preview setiap editan di editor tersimpan */

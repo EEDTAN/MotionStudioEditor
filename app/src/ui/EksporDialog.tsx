@@ -260,6 +260,16 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 			? Number.isSafeInteger(o.bersamaan) && o.bersamaan >= 1
 			: /^(?:100|[1-9]?\d)%$/.test(o.bersamaan) && Number(o.bersamaan.replace('%', '')) >= 1;
 	const valid = o.nama.trim() !== '' && rentangValid && concurrencyValid && (o.kualitas !== 'bitrate' || /^\d+(\.\d+)?[KkMm]?$/.test(o.bitrate));
+	// Ekspor terakhir yang memakai cache potongan. Setelan yang memengaruhi hasil gambar harus sama supaya potongan lama terpakai lagi.
+	const [terakhir, setTerakhir] = useState<Partial<Ekspor> | null>(null);
+	useEffect(() => { fetch('/api/ekspor/terakhir?slug=' + encodeURIComponent(slug)).then((r) => r.json()).then(setTerakhir, () => {}); }, [slug]);
+	const PENGARUH = ['codec', 'halus', 'skala', 'crf', 'kualitas', 'bitrate', 'pixel', 'formatFrame', 'jpegKualitas', 'kecepatan', 'perantara', 'sampelMaks'] as const;
+	const beda = terakhir && o.jenis === 'video' ? PENGARUH.filter((k) => (k === 'sampelMaks' || k in terakhir) && (o[k] ?? null) !== (terakhir[k] ?? null)) : [];
+	const samakan = () => {
+		if (!terakhir) return;
+		const {nama: _n, dari: _d, sampai: _s, frameDiam: _f, ...setelan} = terakhir;
+		set({...setelan, sampelMaks: terakhir.sampelMaks ?? null});
+	};
 	const mulai = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!valid) return;
@@ -298,6 +308,10 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				)}
 				<div className="actions">
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
+					{terakhir && o.jenis === 'video' && (beda.length
+						? <small className="ekbeda" role="status">Setelan berbeda dari ekspor terakhir, jadi semua frame dirender ulang (lama). Tekan "Samakan dengan ekspor terakhir" supaya bagian yang tidak berubah dipakai lagi.</small>
+						: <small className="ekbeda ok" role="status">Setelan sama dengan ekspor terakhir: hanya bagian yang berubah yang dirender ulang.</small>)}
+					{terakhir && o.jenis === 'video' && beda.length > 0 && <button type="button" onClick={samakan} title="Ambil setelan dari ekspor terakhir (nama file dan rentang frame tidak ikut diubah).">Samakan dengan ekspor terakhir</button>}
 					<button type="button" onClick={onClose}>Batal</button>
 					<button type="button" onClick={mulaiCepat} disabled={!valid} title="Setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel, Render bersamaan sesuai isian di atas. Untuk cek gerak, bukan hasil akhir.">Ekspor cepat (uji)</button>
 					<button type="submit" className="btn-acc" disabled={!valid}>Mulai ekspor</button>

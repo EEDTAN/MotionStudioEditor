@@ -184,7 +184,7 @@ async function sidikFolder(dir, isi = false) {
 }
 
 /** Ekspor bertahap: panjang satu potongan (frame). Cache potongan disimpan di TMP/potongan-<proyek>, dibuang sesudah 7 hari tidak dipakai. */
-const POTONG = 120, CACHE_HARI = 7;
+const POTONG = 120, CACHE_HARI = 7, SETELAN = 'setelan-terakhir.json';
 
 /** Salinan layer dengan keyframe yang berpengaruh di rentang [a, b] saja: kunci di dalamnya plus satu kunci tepat sebelum dan sesudah. */
 const potongKunci = (l, a, b) => {
@@ -507,8 +507,10 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 		// cache lama (tidak dipakai CACHE_HARI hari) dibuang
 		for (const e of await fs.readdir(dirC).catch(() => [])) {
 			const f = path.join(dirC, e), st = await fs.stat(f).catch(() => null);
-			if (st && (Date.now() - st.mtimeMs > CACHE_HARI * 864e5 || e.includes('-tmp'))) await fs.rm(f, {force: true});
+			if (st && e !== SETELAN && (Date.now() - st.mtimeMs > CACHE_HARI * 864e5 || e.includes('-tmp'))) await fs.rm(f, {force: true});
 		}
+		// setelan ekspor ini, untuk tombol "Samakan dengan ekspor terakhir" (supaya potongan cache terpakai lagi)
+		await fs.writeFile(path.join(dirC, SETELAN), JSON.stringify(o, null, '\t'));
 	} else await renderMedia({
 		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
 		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, ...rentang,
@@ -648,6 +650,7 @@ export function proyekPlugin() {
 					const slug = q.get('slug');
 					switch (`${req.method} ${url.pathname}`) {
 						case 'GET /api/proyek': return json(await list());
+						case 'GET /api/ekspor/terakhir': return json(JSON.parse(await fs.readFile(path.join(TMP, 'potongan-' + slug, SETELAN), 'utf8').catch(() => 'null')));
 						case 'GET /api/proyek/isi': {
 							const text = await fs.readFile(fileOf(slug), 'utf8');
 							written.set(slug, text);
