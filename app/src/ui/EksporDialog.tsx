@@ -24,6 +24,8 @@ export type Ekspor = {
 	pixel: string;
 	fps: number | null;
 	halus: boolean;
+	/** Batas Jumlah sampel Motion Blur (Ekspor cepat). null = sesuai layer. */
+	sampelMaks?: number | null;
 };
 
 const CODEC: [Ekspor['codec'], string, string][] = [
@@ -55,7 +57,7 @@ type Bagian = 'umum' | 'gambar' | 'suara' | 'lanjutan';
 const kunci = (slug: string) => 'ekspor-bawaan:' + slug;
 const bawaan = (p: Project, slug: string): Ekspor => ({
 	jenis: 'video', codec: 'h264', nama: slug, dari: 0, sampai: p.duration - 1, kualitas: 'crf', crf: null, bitrate: '8M', skala: 1, bisu: false,
-	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 4, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, halus: true,
+	proRes: 'hq', tiapN: 1, loop: null, frameDiam: 0, formatDiam: 'png', formatAudio: 'mp3', bersamaan: 8, formatFrame: 'jpeg', jpegKualitas: 80, pixel: 'yuv420p', fps: null, halus: true,
 });
 
 /** Jendela Ekspor seperti Render di Remotion Studio. */
@@ -227,6 +229,8 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				</div>
 			)}
 			{video && (o.codec === 'h264' || o.codec === 'h265') && saklar('ek-halus', 'Gradasi halus', o.halus, (halus) => set({halus}), 'Menghilangkan garis (banding) di fade dan gradasi. Butuh ffmpeg penuh; render sedikit lebih lama.')}
+			{video && angka('ek-ber-s', 'Render bersamaan', typeof o.bersamaan === 'number' ? o.bersamaan : null, (n) => set({bersamaan: n}), 1, navigator.hardwareConcurrency || 16, {kosong: 'Otomatis', bolehKosong: true,
+				ket: 'Berapa frame dirender sekaligus. Makin tinggi makin cepat, tapi tiap render memakai RAM sendiri: adegan berat (motion blur, fisheye) ±0,75 GB per render. Terlalu tinggi = RAM penuh, komputer tersendat, ekspor bisa gagal di tengah. Laptop ini (16 GB): 8 aman, 12 batas atas, 16 berisiko.'})}
 			<div className="rowp"><label>Bagian video</label>
 				{o.jenis === 'gambar'
 					? <div className="ekbtn"><button type="button" onClick={() => set({frameDiam: frame})}>Pakai frame playhead ({frame})</button></div>
@@ -254,6 +258,12 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 		localStorage.setItem(kunci(slug), JSON.stringify(final));
 		onStart(final);
 	};
+	// Ekspor cepat (uji): untuk cek gerak dan timing. Setengah resolusi, tanpa gradasi halus (tidak ada tahap ProRes kedua),
+	// Motion Blur maks 4 sampel, render bersamaan sesuai isian (kosong = 8). Pengaturan ekspor biasa tidak berubah; file diberi akhiran -uji.
+	const mulaiCepat = () => {
+		if (!valid) return;
+		onStart({...o, jenis: 'video', codec: 'h264', skala: 0.5, halus: false, sampelMaks: 4, bersamaan: o.bersamaan ?? 8, nama: (o.nama.trim() || slug) + '-uji'});
+	};
 
 	return (
 		<div className="dlgback" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -280,6 +290,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				<div className="actions">
 					<small className="ekout">D:\MotionStudioEditor\ekspor\{o.nama.trim() || slug}.{ext}</small>
 					<button type="button" onClick={onClose}>Batal</button>
+					<button type="button" onClick={mulaiCepat} disabled={!valid} title="Setengah resolusi, tanpa gradasi halus, Motion Blur 4 sampel, Render bersamaan sesuai isian di atas. Untuk cek gerak, bukan hasil akhir.">Ekspor cepat (uji)</button>
 					<button type="submit" className="btn-acc" disabled={!valid}>Mulai ekspor</button>
 				</div>
 			</form>

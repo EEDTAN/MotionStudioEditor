@@ -247,7 +247,7 @@ function EfekWrap({l, props, children}: {l: Layer; props: SceneProps; children: 
 	const k = ob?.n('kuat') ?? 0, amount = fe?.n('kuat') ?? 0;
 	let node = children;
 	if (mb && mb.n('sudut') > 0 && (!playing || mb.b('diputar')))
-		node = <HtmlInCanvasMotionBlur width={W} height={H} samples={Math.round(Math.max(2, Math.min(16, mb.n('sampel'))))} shutterAngle={Math.min(360, mb.n('sudut'))}>{node}</HtmlInCanvasMotionBlur>;
+		node = <HtmlInCanvasMotionBlur width={W} height={H} samples={Math.round(Math.max(2, Math.min(props.project.sampelMaks ?? 16, mb.n('sampel'))))} shutterAngle={Math.min(360, mb.n('sudut'))}>{node}</HtmlInCanvasMotionBlur>;
 	if (k || amount) {
 		const sw = swayAt(frame * (ob?.n('cepat') ?? 1)), zoom = 1 + 0.075 * Math.max(Math.abs(k), Math.abs(amount));
 		node = (

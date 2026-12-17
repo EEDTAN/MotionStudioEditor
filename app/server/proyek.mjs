@@ -372,7 +372,8 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	await ensureBrowser();
 	onProgress('Menyiapkan adegan', 0.02);
 	const serveUrl = await bundelProyek(slug, bundle, onProgress);
-	const inputProps = {project};
+	// sampelMaks (Ekspor cepat): batas Jumlah sampel Motion Blur untuk semua layer, tanpa mengubah proyek
+	const inputProps = {project: o.sampelMaks ? {...project, sampelMaks: o.sampelMaks} : project};
 	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur).
 	// disable-accelerated-2d-canvas: Motion Blur menggambar adegan berkali-kali ke kanvas 2D; di GPU cache hurufnya rusak
 	// pada teks besar yang di-zoom (huruf berantakan / bayangan kotak-kotak di MP4). Kanvas 2D di CPU = bersih, sedikit lebih lambat.
