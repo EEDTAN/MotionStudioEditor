@@ -11,7 +11,6 @@ import {kodeLoader} from './kode';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {EksporDialog, type Ekspor} from './EksporDialog';
 import {KurvaTab} from './KurvaTab';
-import {fisheyeDi, TandaPreview, type Tanda} from './IsiAdegan';
 import {bedaProyek, type Editan} from '../model/manual';
 import {RightPanel} from './RightPanel';
 import {dragWin, Timeline, ZMAX, ZMIN} from './Timeline';
@@ -213,7 +212,6 @@ export function App() {
 		uploadMedia(slug, f).then(({src}) => doAdd(type, {name: f.name, src, video: f.type.startsWith('video/')}), (err) => toast('Gagal menyalin file: ' + err.message));
 	};
 	// benda yang dipilih di panel Isi Adegan: digaris hijau di preview
-	const [tanda, setTanda] = useState<Tanda | null>(null);
 	/** Tekan elemen di preview: pilih layer, lalu seret untuk memindahkan (X, Y). */
 	const pickNow = (id: string | null, e: React.PointerEvent) => {
 		setSelId(id);
@@ -446,7 +444,6 @@ export function App() {
 			</header>
 
 			<section className="center" ref={center} aria-label="Preview" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.preview-player, .savedpop')) setSelId(null); }}>
-				<TandaPreview tanda={tanda} fisheye={fisheyeDi(project, frame)} />
 				<div className="viewlabel">Preview Remotion · klik elemen untuk memilih layer</div>
 				{pop && <div key={pop.k} className="savedpop" role="status" aria-live="polite"><b>✓ Tersimpan</b><span>{pop.t}</span></div>}
 				<Player
@@ -467,7 +464,7 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} tandai={setTanda} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} />
 
 			<Timeline
 				project={project}

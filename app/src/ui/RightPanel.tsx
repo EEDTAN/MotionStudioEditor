@@ -5,14 +5,13 @@ import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Pro
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
-import {IsiAdegan, type Tanda} from './IsiAdegan';
 import {IsiOtomatis} from './IsiOtomatis';
 import {Jog} from './Jog';
 import {Icon, type IconName} from './icons';
 import {dragWin} from './Timeline';
 
 type Update = (m: (p: Project) => void, undoable?: boolean) => void;
-type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; kSel: KSel | null; setKSel: (s: KSel | null) => void; toast: (m: string) => void; seek: (f: number) => void; tandai?: (t: Tanda | null) => void; bukaEfek?: () => void};
+type Props = {slug: string | null; project: Project; selId: string | null; frame: number; update: Update; onDelete: () => void; kSel: KSel | null; setKSel: (s: KSel | null) => void; toast: (m: string) => void; seek: (f: number) => void; bukaEfek?: () => void};
 type PanelKey = 'move' | 'color' | 'border' | 'fx' | 'blend' | 'mask' | 'audio';
 type ToolKey = 'move' | 'rotate' | 'scale' | 'skew';
 
@@ -164,7 +163,7 @@ let lastTool: ToolKey = 'move'; // alat terakhir tetap dipakai saat pindah layer
 
 /** Digambar ulang hanya kalau datanya berubah (fungsi di props diabaikan): playhead yang sama = panel yang sama. */
 export const RightPanel = memo(RightPanelBody, (a, b) => (Object.keys(a) as (keyof Props)[]).every((k) => typeof a[k] === 'function' || a[k] === b[k]));
-function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, setKSel, toast, seek, tandai}: Props) {
+function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, setKSel, toast, seek}: Props) {
 	const {urutan, bukaB, ubahBuka, setBuka, seret, setSeret, pindahBagian} = useBagian();
 	const [tool, setToolState] = useState<ToolKey>(lastTool);
 	const [kurva, setKurva] = useState(false); // layar kurva untuk ◆ terpilih (tombol ikon kurva)
@@ -181,7 +180,6 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				<div className="pbody">
 					<div className="plist">
 						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
-						<IsiAdegan slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} />
 							<IsiOtomatis slug={slug} project={project} update={update} />
 					</div>
 				</div>
@@ -439,7 +437,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 		return (
 			<Seksi key={k} id={k} judul={judul} ikon={info ? info[1] : null} terbuka={terbuka} ubahBuka={() => ubahBuka(k)} seret={seret} setSeret={setSeret} pindah={pindahBagian}>
 				{terbuka && (k === 'isi'
-					? <><IsiAdegan l={l} slug={slug} project={project} frame={frame} update={update} seek={seek} tandai={tandai} bukaEfek={() => setBuka('fx', true)} /><IsiOtomatis slug={slug} project={project} update={update} /></>
+					? <IsiOtomatis slug={slug} project={project} update={update} />
 					: build(k, false).body)}
 			</Seksi>
 		);

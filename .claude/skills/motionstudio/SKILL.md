@@ -292,3 +292,14 @@ Bounce landing: give the falling key `{"type": "bounce", "i": 1, "p": {"n": 4, "
 - **Putar per elemen** (`aturDi`): selain `x, y, z, s`, ada `r` (putar Z), `rx`, `ry` (derajat). Dipakai oleh `Layer`/`Layar` di `kode/ios/v3/core.tsx`.
 - **Geser satu item** (teks / lirik / foto): kunci `aturDi` diawali `~` (`~<kunci baris>`), isinya `x,y,z,s,r` + `j` (jenis), `c` (teks atau path foto yang dicari) dan `e` (elemen pemilik `<dunia>/<nama>`). `kode/bantu/penggeser.tsx` (dipasang di `Film`) mencari node-nya di DOM dalam kotak elemen itu dan menggesernya lewat CSS `translate/rotate/scale`. Kunci tanpa `~` menggeser seluruh elemen beserta isinya.
 - **Panel kanan**: tiap bagian (Pindah, Isi Adegan, Warna, Border, Efek, Blending, Mask, Suara) berdiri sendiri: bisa dilipat dan urutannya digeser lewat pegangan ⠿ (disimpan di browser).
+
+## Pustaka adegan app: Teks, Gambar, Elemen, Lirik (2026-12-17, branch mekanisme-app)
+
+Adegan kode memakai `import {Elemen, Teks, Gambar, TeksBerwaktu} from '@motionstudio/adegan'` (jalan di editor dan di render). Komponen ini mendaftar ke panel kanan (Isi Adegan) otomatis; tidak ada skrip pindai dan tidak ada `isi.json`.
+- `<Teks id label>teks</Teks>`, `<Gambar id label src="media/x.png"/>`, `<Elemen id label>...</Elemen>`: `id` unik di satu proyek (mis. "adegan1/judul"). Panel mengubah teks, mengganti foto, dan menggeser/memutar/menskalakan tiap item sendiri-sendiri.
+- Hasil edit disimpan SEKALI di `proyek.json` → `isi` (kunci = id item), bukan di props layer. Jangan salin ke props layer.
+- Teks yang tidak bisa dibungkus komponen (teks SVG, ukuran huruf dihitung dari teks): `useTeks(id, asli)`, `useGambar(id, asli)`.
+- Kerangka sendiri (mesin 3D film): `useEditItem` (item + geseran), atau `useKumpul()` + `<KumpulProvider>` di elemen dan `bacaItem(...)` saat render di bawahnya.
+- Lirik berwaktu: `proyek.json` → `lirik: [{teks, waktu: [frame mulai tiap bagian], akhir}]`; adegan memakai `<TeksBerwaktu baris={i} mode="naik|ketik"/>` atau `useLirik()`; teksnya diedit di panel (bagian Lirik, `isi["lirik/<i>"]`).
+- Film iOS memakai semuanya: elemen id "Dunia/Nama", teks cerita id "Dunia/Elemen/kunci", foto id "foto/<path>", lirik per tempat "lirik/Dunia/Elemen/<baris>". Aset film ada di `media/` (foto, peta, a5, cuplikan, tiktok). Skrip `alat/` lama (jadikan_adegan dll) JANGAN dijalankan ulang: akan menimpa Null yang sudah disetel tangan.
+- Skrip stills dan alat di proyek harus punya alias webpack '@motionstudio/adegan' → app/src/adegan/index.tsx (lihat alat/diam.mjs).

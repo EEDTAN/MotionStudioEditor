@@ -6,7 +6,7 @@
  * sendiri-sendiri. Hasil edit disimpan di tingkat proyek (project.isi, dikunci dengan id) dan diterapkan oleh komponen
  * ini sendiri, jadi preview dan ekspor MP4 sama persis. id harus unik di satu proyek (misalnya "home/judul").
  */
-import {createContext, createElement, useContext, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
+import {createContext, createElement, use, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
 import {Img, staticFile, useCurrentFrame} from 'remotion';
 import type {BarisLirik, ItemEdit} from '../model/project';
 
@@ -80,6 +80,30 @@ export const gayaEdit = (e?: ItemEdit): CSSProperties => {
 
 /** Untuk kerangka sendiri (mis. mesin 3D film): daftarkan item (saat `aktif`) dan kembalikan edit-nya (geser x/y/z, putar r, skala s %) untuk diterapkan sendiri. */
 export const useEditItem = (jenis: JenisItem, id: string, label?: string, aktif = true): ItemEdit | undefined => useDaftar(jenis, id, label, '', aktif).edit;
+/**
+ * Untuk kerangka yang membaca teks / foto lewat fungsi biasa (bukan komponen): pasang `useKumpul()` di tiap elemen dan bungkus
+ * anak-anaknya dengan <KumpulProvider>; lalu panggil `bacaItem(...)` saat render di mana saja di bawahnya. Item yang dibaca
+ * otomatis terdaftar di panel selama elemen itu ada, dan edit-nya dikembalikan.
+ */
+const KumpulCtx = createContext<Map<string, Item> | null>(null);
+export const KumpulProvider = KumpulCtx.Provider;
+export const useKumpul = () => {
+	const pemilik = useContext(PemilikCtx).id;
+	const kumpul = useRef(new Map<string, Item>()).current, ada = useRef(new Map<string, Item>()).current;
+	useLayoutEffect(() => { for (const [k, it] of kumpul) if (!ada.has(k)) { ada.set(k, it); tambah(it); } });
+	useLayoutEffect(() => () => { for (const it of ada.values()) buang(it); ada.clear(); kumpul.clear(); }, [pemilik]); // eslint-disable-line react-hooks/exhaustive-deps
+	return kumpul;
+};
+/** Dipanggil saat render (memakai React `use`, boleh bersyarat): daftarkan item ke pengumpul terdekat dan kembalikan edit-nya. */
+export const bacaItem = (jenis: JenisItem, id: string, label: string, asli: string): ItemEdit | undefined => {
+	const {isi} = use(IsiCtx), kumpul = use(KumpulCtx), pemilik = use(PemilikCtx).id;
+	kumpul?.set(pemilik + '|' + id, {id, jenis, label, asli, pemilik});
+	return isi[id];
+};
+/** Edit satu item tanpa mendaftarkannya. */
+export const bacaEdit = (id: string): ItemEdit | undefined => use(IsiCtx).isi[id];
+/** Lirik proyek (project.lirik) dan teksnya yang berlaku, untuk kerangka yang punya aturan sendiri soal waktu. Dipakai saat render. */
+export const bacaLirikIsi = () => use(IsiCtx);
 /** Versi hook untuk teks yang tidak bisa dibungkus komponen (teks SVG, ukuran huruf dihitung dari isinya): kembalikan teks yang berlaku. */
 export const useTeks = (id: string, asli: string, label?: string) => useDaftar('teks', id, label, asli).edit?.teks ?? asli;
 /** Versi hook untuk foto: kembalikan path yang berlaku (asli atau pengganti dari panel). */

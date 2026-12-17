@@ -3,7 +3,6 @@ import {useDaftarItem, type Item} from '../adegan';
 import {mediaBase, uploadMedia} from '../model/files';
 import type {ItemEdit, Project} from '../model/project';
 import {NumField} from './CurvePanel';
-import {adaIsiLama} from './IsiAdegan';
 import {Jog} from './Jog';
 import {dragWin} from './Timeline';
 
@@ -28,16 +27,15 @@ const JENIS: Record<Item['jenis'], [string, string]> = {teks: ['Teks', 'jt'], fo
  */
 export function IsiOtomatis({slug, project, update}: {slug: string | null; project: Project; update: (m: (p: Project) => void, undoable?: boolean) => void}) {
 	const items = useDaftarItem();
-	const [lama, setLama] = useState<boolean | null>(null);
 	const [cari, setCari] = useState('');
 	const [buka, setBuka] = useState<string | null>(null);
 	const [sibuk, setSibuk] = useState<string | null>(null);
 	const dot = useRef<HTMLDivElement>(null);
-	useEffect(() => { if (slug) adaIsiLama(slug).then(setLama); }, [slug]);
 	// garis hijau di preview pada item yang terbuka
 	useEffect(() => {
 		if (!buka) return;
-		const els = [...document.querySelectorAll<HTMLElement>('[data-ms-item]')].filter((e) => e.dataset.msItem === buka);
+		const [dunia, nama] = buka.split('/');
+		const els = [...document.querySelectorAll<HTMLElement>('[data-ms-item], [data-nama][data-dunia]')].filter((e) => e.dataset.msItem === buka || (e.dataset.dunia === dunia && e.dataset.nama === nama));
 		els.forEach((e) => e.setAttribute('data-ms-pilih', ''));
 		return () => els.forEach((e) => e.removeAttribute('data-ms-pilih'));
 	}, [buka, items]);
@@ -45,9 +43,9 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		const q = cari.trim().toLowerCase();
 		const unik = new Map<string, Item>();
 		for (const it of items) if (!unik.has(it.id)) unik.set(it.id, it);
-		return [...unik.values()].filter((it) => !q || `${it.label} ${it.asli} ${project.isi?.[it.id]?.teks ?? ''}`.toLowerCase().includes(q));
+		return [...unik.values()].sort((a, b) => a.id.localeCompare(b.id)).filter((it) => !q || `${it.label} ${it.asli} ${project.isi?.[it.id]?.teks ?? ''}`.toLowerCase().includes(q));
 	}, [items, cari, project.isi]);
-	if (!slug || (lama !== false && !items.length && !project.lirik?.length)) return null;
+	if (!slug || (!items.length && !project.lirik?.length && !cari)) return null;
 
 	const edit = (it: Item, m: (e: ItemEdit) => ItemEdit, undoable = true) => update((p) => {
 		const isi = {...(p.isi ?? {})}, e = bersih(m({...isi[it.id]}), it.asli);

@@ -34,3 +34,8 @@ Tujuan: teks, lirik, foto, dan elemen di video apa pun otomatis muncul di panel 
 ## Perkiraan
 
 Beberapa sesi kerja. Langkah 0 sampai 2 adalah inti dan bisa dicek lebih dulu. Langkah 3 paling panjang karena film besar dan dicek per Dunia.
+
+## Status (2026-12-17)
+
+Selesai: langkah 0 sampai 4. Film iOS: semua elemen, teks cerita, foto, dan lirik memakai pustaka dan `project.isi` / `project.lirik`; 48 frame acuan cocok. Folder film dirapikan (aset di `media/`, skrip pindai lama di `arsip/alat-isi-lama`).
+Belum: rekam gerak jadi keyframe, panel props berskema (zod), dan perintah pratinjau frame sebagai fitur app (langkah 5). Mesin salinan per tempat di film (Tampak / TempatSalinan) masih dipakai untuk lirik per tempat karena tata letak ikut berubah menurut teks.
