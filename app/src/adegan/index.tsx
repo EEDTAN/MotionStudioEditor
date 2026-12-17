@@ -15,11 +15,11 @@ export type JenisItem = 'teks' | 'foto' | 'elemen';
 export type Item = {id: string; jenis: JenisItem; label: string; asli: string; pemilik: string};
 
 // ---------------------------------------------------------------- konteks dari editor / render
-const IsiCtx = createContext<{isi: Record<string, ItemEdit>; mediaBase?: string; lirik: BarisLirik[]}>({isi: {}, lirik: []});
+const IsiCtx = createContext<{isi: Record<string, ItemEdit>; mediaBase?: string; lirik: BarisLirik[]; rekam?: string[]}>({isi: {}, lirik: []});
 const PemilikCtx = createContext({id: '', awal: 0});
 /** Dipasang oleh Scene di sekeliling semua layer: edit tingkat proyek + alamat media. */
-export const IsiProvider = ({isi, mediaBase, lirik, children}: {isi?: Record<string, ItemEdit>; mediaBase?: string; lirik?: BarisLirik[]; children: ReactNode}) => (
-	<IsiCtx.Provider value={{isi: isi ?? EMPTY, mediaBase, lirik: lirik ?? []}}>{children}</IsiCtx.Provider>
+export const IsiProvider = ({isi, mediaBase, lirik, rekam, children}: {isi?: Record<string, ItemEdit>; mediaBase?: string; lirik?: BarisLirik[]; rekam?: string[]; children: ReactNode}) => (
+	<IsiCtx.Provider value={{isi: isi ?? EMPTY, mediaBase, lirik: lirik ?? [], rekam}}>{children}</IsiCtx.Provider>
 );
 const EMPTY: Record<string, ItemEdit> = {};
 /** Dipasang oleh Scene di sekeliling tiap layer kode: id layer pemilik item di dalamnya. */
@@ -57,7 +57,18 @@ export const useDaftarItem = (): Item[] => useSyncExternalStore((l) => { listene
 
 function useDaftar(jenis: JenisItem, id: string, label: string | undefined, asli: string, aktif = true) {
 	const pemilik = useContext(PemilikCtx).id;
-	const {isi, mediaBase} = useContext(IsiCtx);
+	const {isi, mediaBase, rekam} = useContext(IsiCtx);
+	const frame = useCurrentFrame(), awal = useContext(PemilikCtx).awal;
+	// rekam gerak (npm run rekam): catat letak item ini di layar pada frame proyek ini, dibaca server lewat log browser
+	useLayoutEffect(() => {
+		if (!rekam?.includes(id)) return;
+		const el = [...document.querySelectorAll<HTMLElement>('[data-ms-item]')].find((e) => e.dataset.msItem === id);
+		if (!el) return;
+		// letak relatif ke panggung adegan (.stage), supaya tidak terpengaruh posisi halaman render
+		const r = el.getBoundingClientRect(), st = (el.closest('.stage') ?? document.documentElement).getBoundingClientRect();
+		const tf = getComputedStyle(el).transform, m = new DOMMatrixReadOnly(tf === 'none' ? undefined : tf);
+		console.log('MSREKAM' + JSON.stringify({id, f: frame + awal, x: r.x - st.x, y: r.y - st.y, w: r.width, h: r.height, s: Math.hypot(m.a, m.b), a: (Math.atan2(m.b, m.a) * 180) / Math.PI}));
+	});
 	useLayoutEffect(() => {
 		if (!aktif) return;
 		const it: Item = {id, jenis, label: label ?? id, asli, pemilik};

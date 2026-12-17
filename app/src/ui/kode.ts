@@ -16,3 +16,20 @@ export const kodeLoader = (slug: string) => (src: string) => {
 	if (!cache.has(k)) cache.set(k, lazy(files[k]));
 	return cache.get(k);
 };
+
+/** Satu props adegan yang bisa diatur dari panel (tanpa mengetik JSON). */
+export type PropSkema =
+	| {jenis: 'angka'; nilai: number; label?: string; min?: number; max?: number}
+	| {jenis: 'teks'; nilai: string; label?: string}
+	| {jenis: 'centang'; nilai: boolean; label?: string}
+	| {jenis: 'warna'; nilai: string; label?: string}
+	| {jenis: 'pilih'; nilai: string; pilihan: string[]; label?: string};
+export type Skema = Record<string, PropSkema>;
+
+/** Skema props sebuah file adegan: `export const skema: Skema = {...}` di file itu (kalau ada). Dibaca panel kanan. */
+export const kodeSkema = async (slug: string, src: string): Promise<Skema | null> => {
+	const f = files[`../../../proyek/${slug}/${src}`];
+	if (!f || /(^|\/)(cadangan|draft|arsip)(\/|$)/i.test(src)) return null;
+	const m = (await f()) as Mod & {skema?: Skema};
+	return m.skema ?? null;
+};

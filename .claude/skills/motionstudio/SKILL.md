@@ -303,3 +303,9 @@ Adegan kode memakai `import {Elemen, Teks, Gambar, TeksBerwaktu} from '@motionst
 - Lirik berwaktu: `proyek.json` → `lirik: [{teks, waktu: [frame mulai tiap bagian], akhir}]`; adegan memakai `<TeksBerwaktu baris={i} mode="naik|ketik"/>` atau `useLirik()`; teksnya diedit di panel (bagian Lirik, `isi["lirik/<i>"]`).
 - Film iOS memakai semuanya: elemen id "Dunia/Nama", teks cerita id "Dunia/Elemen/kunci", foto id "foto/<path>", lirik per tempat "lirik/Dunia/Elemen/<baris>". Aset film ada di `media/` (foto, peta, a5, cuplikan, tiktok). Skrip `alat/` lama (jadikan_adegan dll) JANGAN dijalankan ulang: akan menimpa Null yang sudah disetel tangan.
 - Skrip stills dan alat di proyek harus punya alias webpack '@motionstudio/adegan' → app/src/adegan/index.tsx (lihat alat/diam.mjs).
+
+## Alat app: pratinjau frame, rekam gerak, props berskema (2026-12-17)
+
+- **Pratinjau frame:** `npm run frame -- <proyek> 0,120,300 [skala]` (di folder app) → JPG di `proyek/<nama>/pratinjau/frame/fNNNNN.jpg`. Pakai ini untuk mengecek hasil tanpa ekspor video.
+- **Rekam gerak:** `npm run rekam -- <proyek> <id-item> <id-layer-tujuan> [dari] [sampai] [tiap]` mencatat letak satu item pustaka adegan (id `Teks`/`Gambar`/`Elemen`) pada tiap frame, lalu menulis keyframe X, Y, Skala, Rotasi (kurva Linear, sudah disederhanakan) ke layer tujuan di `proyek.json`: layer itu jadi mengikuti item. Letak item diukur relatif ke panggung, rotasi hanya dari transform item itu sendiri (bukan induknya). Layer tujuan harus DI ATAS adegan kode di daftar layer, kalau tidak tertutup latar adegan.
+- **Props berskema:** file adegan boleh menulis `export const skema = {nama: {jenis: 'angka'|'teks'|'centang'|'warna'|'pilih', nilai: <bawaan>, label?, min?, max?, pilihan?}}`. Panel kanan (bagian Warna & Isi pada layer kode) membuat kolom isian dari skema itu; nilai sama dengan bawaan tidak disimpan di props. Komponennya membaca props seperti biasa dan memberi bawaan sendiri.

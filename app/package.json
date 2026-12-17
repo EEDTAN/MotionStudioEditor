@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "ekspor": "node server/ekspor-cli.mjs",
+    "rekam": "node server/rekam-cli.mjs",
+    "frame": "node server/frame-cli.mjs",
     "skill": "node server/sinkron-skill.mjs",
     "pasang-manual": "node server/pasang-manual.mjs",
     "cek": "esbuild src/model/jaga.cek.ts --bundle --platform=node --log-level=error | node"

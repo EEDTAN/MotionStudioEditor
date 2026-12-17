@@ -1,5 +1,6 @@
 import {memo, useEffect, useRef, useState} from 'react';
 import {listKode} from '../model/files';
+import {kodeSkema, type Skema} from './kode';
 import {nilaiDi, perluPilihKey, toggleKey, ubahNilai, type KSel} from '../model/ops';
 import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Prop, type AnyProp} from '../model/project';
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
@@ -127,6 +128,15 @@ function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x:
 	const [txt, setTxt] = useState(() => JSON.stringify(l.props ?? {}, null, 2));
 	const [bad, setBad] = useState(false);
 	useEffect(() => { if (slug) listKode(slug).then(setFiles, () => {}); }, [slug]);
+	// skema props: adegan yang menulis `export const skema` mendapat kolom isian sendiri (angka, teks, centang, warna, pilihan)
+	const [skema, setSkema] = useState<Skema | null>(null);
+	useEffect(() => { setSkema(null); if (slug && l.src) kodeSkema(slug, l.src).then(setSkema, () => setSkema(null)); }, [slug, l.src]);
+	useEffect(() => { setTxt(JSON.stringify(l.props ?? {}, null, 2)); }, [l.props]);
+	const setProp = (k: string, v: unknown, asli: unknown) => edit((x) => {
+		const p = {...(x.props ?? {})};
+		if (v === asli) delete p[k]; else p[k] = v;
+		x.props = p;
+	});
 	const save = () => {
 		try { const v = JSON.parse(txt.trim() || '{}'); setBad(false); edit((x) => { x.props = v; }); } catch { setBad(true); }
 	};
@@ -137,6 +147,23 @@ function KodeBody({l, slug, edit}: {l: Layer; slug: string | null; edit: (m: (x:
 					{[...new Set([l.src ?? '', ...files])].filter(Boolean).map((f) => <option key={f} value={f}>{f}</option>)}
 				</select>
 			</div>
+			{skema ? (
+				<>
+					<div className="sublab">Pengaturan adegan</div>
+					{Object.entries(skema).map(([k, d]) => {
+						const v = (l.props ?? {})[k] ?? d.nilai, nama = d.label ?? k;
+						return (
+							<div className="rowp" key={k}><label>{nama}</label>
+								{d.jenis === 'angka' ? <NumField label={nama} value={Number(v)} min={d.min} max={d.max} onCommit={(n) => setProp(k, n, d.nilai)} />
+									: d.jenis === 'centang' ? <input type="checkbox" aria-label={nama} checked={!!v} onChange={(e) => setProp(k, e.target.checked, d.nilai)} />
+									: d.jenis === 'warna' ? <input type="color" aria-label={nama} value={String(v)} onChange={(e) => setProp(k, e.target.value, d.nilai)} />
+									: d.jenis === 'pilih' ? <select aria-label={nama} value={String(v)} onChange={(e) => setProp(k, e.target.value, d.nilai)}>{d.pilihan.map((o) => <option key={o} value={o}>{o}</option>)}</select>
+									: <input type="text" aria-label={nama} defaultValue={String(v)} key={String(v)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={(e) => { if (e.target.value !== String(v)) setProp(k, e.target.value, d.nilai); }} />}
+							</div>
+						);
+					})}
+				</>
+			) : null}
 			<div className="sublab">Props (JSON)</div>
 			<textarea rows={6} value={txt} aria-label="Props adegan" spellCheck={false} onChange={(e) => setTxt(e.target.value)} onBlur={save} />
 			{bad && <p className="note">Penulisan JSON belum benar, jadi belum disimpan.</p>}

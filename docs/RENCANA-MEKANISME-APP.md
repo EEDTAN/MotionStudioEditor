@@ -38,4 +38,4 @@ Beberapa sesi kerja. Langkah 0 sampai 2 adalah inti dan bisa dicek lebih dulu. L
 ## Status (2026-12-17)
 
 Selesai: langkah 0 sampai 4. Film iOS: semua elemen, teks cerita, foto, dan lirik memakai pustaka dan `project.isi` / `project.lirik`; 48 frame acuan cocok. Folder film dirapikan (aset di `media/`, skrip pindai lama di `arsip/alat-isi-lama`).
-Belum: rekam gerak jadi keyframe, panel props berskema (zod), dan perintah pratinjau frame sebagai fitur app (langkah 5). Mesin salinan per tempat di film (Tampak / TempatSalinan) masih dipakai untuk lirik per tempat karena tata letak ikut berubah menurut teks.
+Langkah 5 selesai: `npm run frame` (pratinjau frame), `npm run rekam` (rekam gerak jadi keyframe), dan panel props berskema (`export const skema` di file adegan; skema ditulis polos, tanpa zod). Mesin salinan per tempat di film (Tampak / TempatSalinan) masih dipakai untuk lirik per tempat karena tata letak ikut berubah menurut teks.

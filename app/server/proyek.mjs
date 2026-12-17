@@ -149,6 +149,119 @@ function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu
 	});
 }
 
+/** Bundel Remotion untuk satu proyek (adegan kode, media lewat staticFile, alias pustaka adegan); dipakai ekspor dan pratinjau frame. */
+async function bundelProyek(slug, bundle, onProgress = () => {}) {
+	return bundle({
+		entryPoint: path.join(APP, 'src', 'render', 'index.ts'),
+		publicDir: dirOf(slug), // media proyek dibaca lewat staticFile('media/...')
+		outDir: path.join(TMP, 'bundle-' + slug),
+		onProgress: (p) => onProgress('Menyiapkan adegan', 0.02 + (p / 100) * 0.08),
+		// adegan kode: file di proyek/<nama>/kode/ ikut dibundel, dan paket npm-nya dicari di node_modules editor
+		webpackOverride: (c) => ({
+			...c,
+			resolve: {...c.resolve, modules: [path.join(APP, 'node_modules'), 'node_modules'], alias: {...c.resolve?.alias, '@kode-proyek': kodeDir(slug), '@motionstudio/adegan': path.join(APP, 'src', 'adegan', 'index.tsx')}},
+		}),
+	});
+}
+
+/** Sederhanakan garis nilai (Ramer-Douglas-Peucker): titik [frame, nilai] yang perlu jadi keyframe supaya simpangan <= toleransi. */
+const sederhana = (t, tol) => {
+	if (t.length < 3) return t;
+	const [a, b] = [t[0], t[t.length - 1]];
+	let jauh = -1, idx = 0;
+	for (let i = 1; i < t.length - 1; i++) {
+		const lin = a[1] + ((b[1] - a[1]) * (t[i][0] - a[0])) / (b[0] - a[0] || 1), d = Math.abs(t[i][1] - lin);
+		if (d > jauh) { jauh = d; idx = i; }
+	}
+	return jauh <= tol ? [a, b] : [...sederhana(t.slice(0, idx + 1), tol).slice(0, -1), ...sederhana(t.slice(idx), tol)];
+};
+
+/**
+ * Rekam gerak: catat letak satu item pustaka adegan (Elemen / Teks / Gambar, id item) pada tiap frame, lalu tulis sebagai keyframe
+ * (X, Y, Skala %, Rotasi) ke layer lain `layerId` di proyek.json: layer itu jadi mengikuti item. Garis disederhanakan sampai
+ * simpangan kecil, kurva antar keyframe Linear. o.dari / o.sampai / o.tiap (frame) membatasi rentang dan kerapatan cuplikan.
+ */
+export async function rekamGerak(slug, itemId, layerId, onProgress = () => {}, o = {}) {
+	const {bundle} = await import('@remotion/bundler');
+	const {renderStill, selectComposition, ensureBrowser, openBrowser} = await import('@remotion/renderer');
+	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
+	const target = (project.layers ?? []).find((l) => l.id === layerId);
+	if (!target) throw new Error('Layer tujuan tidak ada: ' + layerId);
+	const dari = Math.max(0, o.dari ?? 0), sampai = Math.min(project.duration - 1, o.sampai ?? project.duration - 1), tiap = Math.max(1, o.tiap ?? 2);
+	const frames = [];
+	for (let f = dari; f <= sampai; f += tiap) frames.push(f);
+	if (frames[frames.length - 1] !== sampai) frames.push(sampai);
+	onProgress('Menyiapkan browser render', 0);
+	await ensureBrowser();
+	const serveUrl = await bundelProyek(slug, bundle, (st, p) => onProgress(st, p * 0.3));
+	const inputProps = {project: {...project, rekam: [itemId]}}, chromiumOptions = {gl: 'angle'};
+	const browser = await openBrowser('chrome', {chromiumOptions});
+	const cat = new Map();
+	try {
+		const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions, puppeteerInstance: browser});
+		for (const [i, f] of frames.entries()) {
+			await renderStill({composition, serveUrl, inputProps, chromiumOptions, puppeteerInstance: browser, frame: f, output: path.join(TMP, 'rekam-' + slug + '.jpg'), overwrite: true, imageFormat: 'jpeg', jpegQuality: 20, scale: 0.1,
+				onBrowserLog: (l) => { if (l.text.startsWith('MSREKAM')) { const d = JSON.parse(l.text.slice(7)); if (d.id === itemId) cat.set(d.f, d); } }});
+			onProgress('Merekam gerak', 0.3 + ((i + 1) / frames.length) * 0.65);
+		}
+	} finally {
+		await browser.close({silent: true});
+	}
+	const titik = [...cat.values()].filter((d) => d.f >= dari && d.f <= sampai).sort((a, b) => a.f - b.f);
+	if (titik.length < 2) throw new Error(`Item "${itemId}" tidak ditemukan di frame ${dari}–${sampai} (id harus sama dengan id di adegan, dan item harus tampil).`);
+	const s0 = titik[0].s || 1;
+	const W = project.width, H = project.height, lin = {type: 'cubic', i: 0, p: [0, 0, 1, 1]};
+	const seri = {
+		x: titik.map((d) => [d.f, d.x + d.w / 2 - W / 2]), y: titik.map((d) => [d.f, d.y + d.h / 2 - H / 2]),
+		scale: titik.map((d) => [d.f, (d.s / s0) * 100]), rot: titik.map((d) => [d.f, d.a]),
+	};
+	const tol = {x: 0.6, y: 0.6, scale: 0.5, rot: 0.4};
+	target.keys ??= {};
+	let jumlah = 0;
+	for (const [prop, t] of Object.entries(seri)) {
+		const ks = sederhana(t, tol[prop]).map(([f, v]) => ({f, v: Math.round(v * 100) / 100, ease: structuredClone(lin)}));
+		// properti yang tidak bergerak tidak diberi keyframe: cukup nilai dasarnya
+		if (ks.length === 2 && Math.abs(ks[0].v - ks[1].v) <= tol[prop]) { (target.base ??= {})[prop] = ks[0].v; delete target.keys[prop]; continue; }
+		target.keys[prop] = ks; jumlah += ks.length;
+	}
+	await fs.writeFile(fileOf(slug), JSON.stringify(project, null, '\t'));
+	onProgress('Selesai', 1);
+	return {frame: titik.length, keyframe: jumlah, awal: titik[0]};
+}
+
+/**
+ * Pratinjau frame: render beberapa frame proyek jadi JPG di proyek/<slug>/pratinjau/frame/ (cek cepat tanpa ekspor video).
+ * frames = [nomor frame]; o.skala (bawaan 0.5), o.mutu (JPEG, bawaan 90). Mengembalikan daftar path.
+ */
+export async function renderFrame(slug, frames, onProgress = () => {}, o = {}) {
+	const {bundle} = await import('@remotion/bundler');
+	const {renderStill, selectComposition, ensureBrowser, openBrowser} = await import('@remotion/renderer');
+	const project = JSON.parse(await fs.readFile(fileOf(slug), 'utf8'));
+	const akhir = project.duration - 1;
+	const daftar = [...new Set(frames.map(Number))].filter((f) => Number.isSafeInteger(f) && f >= 0 && f <= akhir);
+	if (!daftar.length) throw new Error(`Tidak ada frame yang valid (0 sampai ${akhir}).`);
+	onProgress('Menyiapkan browser render', 0);
+	await ensureBrowser();
+	const serveUrl = await bundelProyek(slug, bundle, (st, p) => onProgress(st, p * 0.5));
+	const inputProps = {project}, chromiumOptions = {gl: 'angle'};
+	const browser = await openBrowser('chrome', {chromiumOptions});
+	const out = path.join(dirOf(slug), 'pratinjau', 'frame');
+	await fs.mkdir(out, {recursive: true});
+	const hasil = [];
+	try {
+		const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions, puppeteerInstance: browser});
+		for (const [i, f] of daftar.entries()) {
+			const output = path.join(out, 'f' + String(f).padStart(5, '0') + '.jpg');
+			await renderStill({composition, serveUrl, inputProps, chromiumOptions, puppeteerInstance: browser, frame: f, output, overwrite: true, imageFormat: 'jpeg', jpegQuality: o.mutu ?? 90, scale: o.skala > 0 ? o.skala : 0.5});
+			hasil.push(output);
+			onProgress('Merender frame', 0.5 + ((i + 1) / daftar.length) * 0.5);
+		}
+	} finally {
+		await browser.close({silent: true});
+	}
+	return hasil;
+}
+
 /**
  * Render proyek dengan Remotion ke D:\MotionStudioEditor\ekspor\<nama>.<ext>. Pengaturan `o` (jendela Ekspor, semua boleh kosong):
  * jenis video | gambar | audio · codec h264 | h265 | vp9 | prores | gif · nama · dari, sampai (frame) · kualitas crf | bitrate,
@@ -208,17 +321,7 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	onProgress('Menyiapkan browser render', 0);
 	await ensureBrowser();
 	onProgress('Menyiapkan adegan', 0.02);
-	const serveUrl = await bundle({
-		entryPoint: path.join(APP, 'src', 'render', 'index.ts'),
-		publicDir: dirOf(slug), // media proyek dibaca lewat staticFile('media/...')
-		outDir: path.join(TMP, 'bundle-' + slug),
-		onProgress: (p) => onProgress('Menyiapkan adegan', 0.02 + (p / 100) * 0.08),
-		// adegan kode: file di proyek/<nama>/kode/ ikut dibundel, dan paket npm-nya dicari di node_modules editor
-		webpackOverride: (c) => ({
-			...c,
-			resolve: {...c.resolve, modules: [path.join(APP, 'node_modules'), 'node_modules'], alias: {...c.resolve?.alias, '@kode-proyek': kodeDir(slug), '@motionstudio/adegan': path.join(APP, 'src', 'adegan', 'index.tsx')}},
-		}),
-	});
+	const serveUrl = await bundelProyek(slug, bundle, onProgress);
 	const inputProps = {project};
 	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur)
 	const chromiumOptions = {gl: 'angle'};
