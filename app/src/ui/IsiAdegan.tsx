@@ -167,7 +167,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	if (!slug || !isi || !l || !isi.pakai.includes(l.src ?? '')) return null;
 
 	const p = (l.props ?? {}) as {cerita?: Record<string, string>; lirik?: string[]; ganti?: Record<string, string>; semuaFotoBisaDiganti?: boolean; teksDi?: Record<string, Tempat>; aturDi?: Record<string, Atur>};
-	const aturDi = p.aturDi ?? {};
+	const aturDi = (project.isi ?? {}) as Record<string, Atur>; // geseran elemen = project.isi (sama dengan pustaka adegan)
 	const cerita = p.cerita ?? {}, ganti = p.ganti ?? {}, teksDi = p.teksDi ?? {};
 	const semuaFotoBisaDiganti = p.semuaFotoBisaDiganti !== false;
 	const lirik = p.lirik?.length ? p.lirik : isi.lirikAsli;
@@ -182,16 +182,13 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 		tulis((q) => { const td = {...((q.teksDi as Record<string, Tempat>) ?? {})}; td[tempat] = m({...td[tempat]}); q.teksDi = td; });
 	const tulis = (m: (q: Record<string, unknown>) => void) =>
 		update((pr) => { for (const x of pr.layers) if (x.type === 'kode' && isi.pakai.includes(x.src ?? '')) m((x.props ??= {})); });
-	/** Geseran satu elemen di semua layer kode film; nilai bawaan (0, skala 100) tidak disimpan. */
+	/** Geseran satu elemen, disimpan di project.isi (kunci "<dunia>/<elemen>"); nilai bawaan (0, skala 100) tidak disimpan. */
 	const tulisAtur = (tempat: string, m: (a: Atur) => Atur, undoable = true) =>
 		update((pr) => {
-			for (const x of pr.layers) {
-				if (x.type !== 'kode' || !isi.pakai.includes(x.src ?? '')) continue;
-				const q = (x.props ??= {}), ad = {...((q.aturDi as Record<string, Atur>) ?? {})};
-				const a = Object.fromEntries(Object.entries(m({...ad[tempat]})).filter(([k, v]) => v !== (k === 's' ? 100 : 0)));
-				if (Object.keys(a).length) ad[tempat] = a; else delete ad[tempat];
-				q.aturDi = ad;
-			}
+			const isiP = {...(pr.isi ?? {})};
+			const a = Object.fromEntries(Object.entries(m({...isiP[tempat]})).filter(([k, v]) => v !== (k === 's' ? 100 : 0)));
+			if (Object.keys(a).length) isiP[tempat] = {...isiP[tempat], ...a}; else delete isiP[tempat];
+			if (Object.keys(isiP).length) pr.isi = isiP; else delete pr.isi;
 		}, undoable);
 	const ketik = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); };
 	const fps = project.fps;
@@ -205,14 +202,14 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 	/** Penggerak satu elemen: X, Y, Z (px) dan Skala (%), seperti Pindah & Transformasi; berlaku sepanjang film. */
 	const penggerak = (tempat: string, item?: {k: string; j: string; c: string}) => {
 		// item = satu teks / lirik / foto: geserannya disimpan sendiri (kunci "~...") dan hanya item itu yang bergeser
-		const kunciA = item ? '~' + item.k : tempat;
+		const kunciA = tempat;
 		const a = aturDi[kunciA] ?? {};
 		const v = {x: a.x ?? 0, y: a.y ?? 0, z: a.z ?? 0, s: a.s ?? 100, r: a.r ?? 0, rx: a.rx ?? 0, ry: a.ry ?? 0};
 		const bulat = (n: number) => Math.round(n * 10) / 10;
-		const tulisA = (m: (x: Atur) => Atur, first = true) => tulisAtur(kunciA, (x) => (item ? {...m(x), j: item.j, c: item.c, e: tempat} : m(x)), first);
+		const tulisA = (m: (x: Atur) => Atur, first = true) => tulisAtur(kunciA, m, first);
 		const set = (k: KunciAngka, n: number, first = true) => tulisA((x) => ({...x, [k]: bulat(n)}), first);
 		// semua pengaturan langsung tampil: posisi, putar, skala
-		const KOLOM: [KunciAngka, string, number, number][] = [['x', 'X', -1e5, 1e5], ['y', 'Y', -1e5, 1e5], ['z', 'Z (maju/mundur)', -1e5, 1e5], ['r', 'Putar °', -3600, 3600], ['rx', 'Putar X °', -3600, 3600], ['ry', 'Putar Y °', -3600, 3600], ['s', 'Skala %', 1, 2000]];
+		const KOLOM: [KunciAngka, string, number, number][] = [['x', 'X', -1e5, 1e5], ['y', 'Y', -1e5, 1e5], ['z', 'Z (maju/mundur)', -1e5, 1e5], ['r', 'Putar °', -3600, 3600], ['s', 'Skala %', 1, 2000]];
 		const padDown = (e: React.PointerEvent<HTMLDivElement>) => {
 			const [kx, ky, kf] = ['x', 'y', 2] as [KunciAngka, KunciAngka, number], pad = e.currentTarget, x0 = e.clientX, y0 = e.clientY, b = {...v};
 			let first = true;
@@ -231,7 +228,7 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 			<div className="gerak">
 				<div className="bracket"><i /><i /><i /><i />
 					<div className="vals">
-						{KOLOM.filter(([k]) => !item || (k !== 'rx' && k !== 'ry')).map(([k, lab, lo, hi]) => (
+						{KOLOM.map(([k, lab, lo, hi]) => (
 							<div className="vb" key={k}>
 								<NumField label={lab} value={v[k] ?? 0} min={lo} max={hi} onCommit={(n) => set(k, n)} />
 								<Jog label={'Geser ' + lab} value={v[k] ?? 0} step={1} min={lo} max={hi} onDrag={(n, first) => set(k, n, first)} />
@@ -327,14 +324,13 @@ export function IsiAdegan({l: dipilih, slug, project, frame, update, seek, tanda
 					if ((e.target as HTMLElement).closest('input, button, a, select, textarea')) { if (b.k !== sorotK) ke(b.d.tampil); return; }
 					const buka = aturBarisK === b.k;
 					setPilihEl(null);
-					setAturBarisK(buka || !b.own ? null : b.k);
+					setAturBarisK(null);
 					setSorotK(buka ? null : b.k);
 					if (!buka) ke(b.d.tampil);
 				}}>
 				{b.el}
 				<Letaknya letak={b.d.letak} fps={fps} seek={seek} />
 			</div>
-			{aturBarisK === b.k && b.own ? <div className="kgerak isi-item-gerak">{penggerak(b.own, {k: b.k, j: b.jenis, c: b.dom})}</div> : null}
 			</Fragment>
 		);
 		/** Folder satu kelompok: nama, tombol buka di bawahnya, lalu penggerak + teks / lirik / foto + elemen di dalamnya. */

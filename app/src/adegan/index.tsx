@@ -55,14 +55,15 @@ export const daftarItemSekarang = () => snapshot;
 /** Item yang sedang tergambar di preview (dipakai panel kanan editor). */
 export const useDaftarItem = (): Item[] => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => snapshot, () => snapshot);
 
-function useDaftar(jenis: JenisItem, id: string, label: string | undefined, asli: string) {
+function useDaftar(jenis: JenisItem, id: string, label: string | undefined, asli: string, aktif = true) {
 	const pemilik = useContext(PemilikCtx).id;
 	const {isi, mediaBase} = useContext(IsiCtx);
 	useLayoutEffect(() => {
+		if (!aktif) return;
 		const it: Item = {id, jenis, label: label ?? id, asli, pemilik};
 		tambah(it);
 		return () => buang(it);
-	}, [id, jenis, label, asli, pemilik]);
+	}, [id, jenis, label, asli, pemilik, aktif]);
 	return {edit: isi[id] as ItemEdit | undefined, mediaBase};
 }
 
@@ -77,6 +78,8 @@ export const gayaEdit = (e?: ItemEdit): CSSProperties => {
 	return g;
 };
 
+/** Untuk kerangka sendiri (mis. mesin 3D film): daftarkan item (saat `aktif`) dan kembalikan edit-nya (geser x/y/z, putar r, skala s %) untuk diterapkan sendiri. */
+export const useEditItem = (jenis: JenisItem, id: string, label?: string, aktif = true): ItemEdit | undefined => useDaftar(jenis, id, label, '', aktif).edit;
 /** Versi hook untuk teks yang tidak bisa dibungkus komponen (teks SVG, ukuran huruf dihitung dari isinya): kembalikan teks yang berlaku. */
 export const useTeks = (id: string, asli: string, label?: string) => useDaftar('teks', id, label, asli).edit?.teks ?? asli;
 /** Versi hook untuk foto: kembalikan path yang berlaku (asli atau pengganti dari panel). */
