@@ -6,24 +6,28 @@
  * sendiri-sendiri. Hasil edit disimpan di tingkat proyek (project.isi, dikunci dengan id) dan diterapkan oleh komponen
  * ini sendiri, jadi preview dan ekspor MP4 sama persis. id harus unik di satu proyek (misalnya "home/judul").
  */
-import {createContext, createElement, useContext, useLayoutEffect, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
-import {Img, staticFile} from 'remotion';
-import type {ItemEdit} from '../model/project';
+import {createContext, createElement, useContext, useLayoutEffect, useMemo, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
+import {Img, staticFile, useCurrentFrame} from 'remotion';
+import type {BarisLirik, ItemEdit} from '../model/project';
 
 export type {ItemEdit};
 export type JenisItem = 'teks' | 'foto' | 'elemen';
 export type Item = {id: string; jenis: JenisItem; label: string; asli: string; pemilik: string};
 
 // ---------------------------------------------------------------- konteks dari editor / render
-const IsiCtx = createContext<{isi: Record<string, ItemEdit>; mediaBase?: string}>({isi: {}});
-const PemilikCtx = createContext('');
+const IsiCtx = createContext<{isi: Record<string, ItemEdit>; mediaBase?: string; lirik: BarisLirik[]}>({isi: {}, lirik: []});
+const PemilikCtx = createContext({id: '', awal: 0});
 /** Dipasang oleh Scene di sekeliling semua layer: edit tingkat proyek + alamat media. */
-export const IsiProvider = ({isi, mediaBase, children}: {isi?: Record<string, ItemEdit>; mediaBase?: string; children: ReactNode}) => (
-	<IsiCtx.Provider value={{isi: isi ?? EMPTY, mediaBase}}>{children}</IsiCtx.Provider>
+export const IsiProvider = ({isi, mediaBase, lirik, children}: {isi?: Record<string, ItemEdit>; mediaBase?: string; lirik?: BarisLirik[]; children: ReactNode}) => (
+	<IsiCtx.Provider value={{isi: isi ?? EMPTY, mediaBase, lirik: lirik ?? []}}>{children}</IsiCtx.Provider>
 );
 const EMPTY: Record<string, ItemEdit> = {};
 /** Dipasang oleh Scene di sekeliling tiap layer kode: id layer pemilik item di dalamnya. */
-export const PemilikProvider = ({id, children}: {id: string; children: ReactNode}) => <PemilikCtx.Provider value={id}>{children}</PemilikCtx.Provider>;
+/** `awal` = frame proyek saat frame 0 layer ini, supaya lirik (waktu proyek) bisa dibaca dari frame layer. */
+export const PemilikProvider = ({id, awal = 0, children}: {id: string; awal?: number; children: ReactNode}) => {
+	const v = useMemo(() => ({id, awal}), [id, awal]);
+	return <PemilikCtx.Provider value={v}>{children}</PemilikCtx.Provider>;
+};
 
 // ---------------------------------------------------------------- daftar item yang sedang tampil
 const items = new Map<string, {item: Item; n: number}>();
@@ -52,7 +56,7 @@ export const daftarItemSekarang = () => snapshot;
 export const useDaftarItem = (): Item[] => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l); }; }, () => snapshot, () => snapshot);
 
 function useDaftar(jenis: JenisItem, id: string, label: string | undefined, asli: string) {
-	const pemilik = useContext(PemilikCtx);
+	const pemilik = useContext(PemilikCtx).id;
 	const {isi, mediaBase} = useContext(IsiCtx);
 	useLayoutEffect(() => {
 		const it: Item = {id, jenis, label: label ?? id, asli, pemilik};
@@ -98,4 +102,50 @@ const alamat = (src: string, base?: string) => (/^(blob:|data:|https?:|\/)/.test
 export const Gambar = ({id, label, style, className, src, alt = ''}: Dasar & {src: string; alt?: string}) => {
 	const {edit, mediaBase} = useDaftar('foto', id, label, src);
 	return <Img data-ms-item={id} className={className} alt={alt} src={alamat(edit?.src ?? src, mediaBase)} style={{...style, ...gayaEdit(edit)}} />;
+};
+
+// ---------------------------------------------------------------- lirik berwaktu
+export type Baris = {i: number; teks: string; kata: string[]; /** frame proyek tiap kata mulai */ on: number[]; mulai: number; akhir: number};
+/** Kata disebar sepanjang waktu nyanyi baris (rumus sama dengan film iOS): baris satu kata mulai di waktu[0]. */
+export const bangunBaris = (b: BarisLirik, i: number, teks: string): Baris => {
+	const kata = teks.trim() ? teks.trim().split(/\s+/) : [''], n = b.waktu.length, m = kata.length;
+	const on = kata.map((_, j) => {
+		if (n <= 1 || m === 1) return b.waktu[0] ?? 0;
+		const p = (j * (n - 1)) / (m - 1), k = Math.min(n - 2, Math.floor(p));
+		return Math.round(b.waktu[k] + (b.waktu[k + 1] - b.waktu[k]) * (p - k));
+	});
+	return {i, teks, kata, on, mulai: on[0], akhir: b.akhir};
+};
+/** Semua baris lirik proyek dengan teks yang berlaku (asli atau hasil edit di panel). */
+export const useLirik = (): Baris[] => {
+	const {lirik, isi} = useContext(IsiCtx);
+	return useMemo(() => lirik.map((b, i) => bangunBaris(b, i, isi[`lirik/${i}`]?.teks ?? b.teks)), [lirik, isi]);
+};
+/** Frame proyek sekarang (bukan frame layer): dipakai untuk membandingkan dengan waktu lirik. */
+export const useFrameProyek = () => useCurrentFrame() + useContext(PemilikCtx).awal;
+/** Berapa kata baris ini yang sudah mulai pada frame proyek f. */
+export const kataMulai = (b: Baris, f: number) => b.on.filter((t) => f >= t).length;
+
+/** Baris lirik yang muncul kata demi kata: mode "naik" (tiap kata naik dan memudar masuk) atau "ketik" (huruf demi huruf). */
+export const TeksBerwaktu = ({baris, mode = 'naik', style, className}: {baris: number; mode?: 'naik' | 'ketik'; style?: CSSProperties; className?: string}) => {
+	const b = useLirik()[baris], f = useFrameProyek();
+	if (!b) return null;
+	if (mode === 'ketik') {
+		let out = '';
+		b.kata.forEach((w, j) => {
+			if (f < b.on[j]) return;
+			const lama = Math.max(1, Math.min(((b.on[j + 1] ?? b.akhir) - b.on[j]) * 0.8, 3.4 * (w.length + 1)));
+			const t = (j ? ' ' : '') + w;
+			out += t.slice(0, Math.ceil(t.length * Math.min(1, (f - b.on[j]) / lama)));
+		});
+		return <span className={className} style={{whiteSpace: 'pre', ...style}}>{out}</span>;
+	}
+	return (
+		<span className={className} style={style}>
+			{b.kata.map((w, j) => {
+				const k = Math.max(0, Math.min(1, (f - b.on[j]) / 12));
+				return <span key={j} style={{display: 'inline-block', opacity: k, transform: `translateY(${(1 - k) * 24}px)`}}>{w}{j < b.kata.length - 1 ? '\u00a0' : ''}</span>;
+			})}
+		</span>
+	);
 };

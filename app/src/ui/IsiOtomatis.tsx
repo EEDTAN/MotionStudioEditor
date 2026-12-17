@@ -47,7 +47,7 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		for (const it of items) if (!unik.has(it.id)) unik.set(it.id, it);
 		return [...unik.values()].filter((it) => !q || `${it.label} ${it.asli} ${project.isi?.[it.id]?.teks ?? ''}`.toLowerCase().includes(q));
 	}, [items, cari, project.isi]);
-	if (!slug || (lama !== false && !items.length)) return null;
+	if (!slug || (lama !== false && !items.length && !project.lirik?.length)) return null;
 
 	const edit = (it: Item, m: (e: ItemEdit) => ItemEdit, undoable = true) => update((p) => {
 		const isi = {...(p.isi ?? {})}, e = bersih(m({...isi[it.id]}), it.asli);
@@ -133,10 +133,32 @@ export function IsiOtomatis({slug, project, update}: {slug: string | null; proje
 		);
 	};
 
+	const lirik = project.lirik ?? [];
+	const ketikLirik = (i: number, t: string) => update((p) => {
+		const isi = {...(p.isi ?? {})}, k = `lirik/${i}`;
+		if (t === lirik[i].teks) delete isi[k]; else isi[k] = {...isi[k], teks: t};
+		if (Object.keys(isi).length) p.isi = isi; else delete p.isi;
+	});
+	const q = cari.trim().toLowerCase();
 	return (
 		<div className="isi-otomatis">
 			<div className="sublab">Isi adegan (otomatis)</div>
 			{tampil.length || cari ? <input type="search" className="isi-cari" placeholder="Cari teks, foto, atau elemen…" value={cari} onChange={(e) => setCari(e.target.value)} /> : null}
+			{lirik.length ? (
+				<>
+					<div className="sublab">Lirik ({lirik.length} baris)</div>
+					{lirik.map((b, i) => {
+						const t = project.isi?.[`lirik/${i}`]?.teks ?? b.teks;
+						if (q && !t.toLowerCase().includes(q)) return null;
+						return (
+							<div key={i} className="isirow">
+								<label htmlFor={'lirik-' + i}><i className="jl">Lirik</i>{i + 1} · f{b.waktu[0]}</label>
+								<input id={'lirik-' + i} type="text" defaultValue={t} key={t} onKeyDown={ketik} onBlur={(ev) => { if (ev.target.value !== t) ketikLirik(i, ev.target.value); }} />
+							</div>
+						);
+					})}
+				</>
+			) : null}
 			{tampil.length ? tampil.map(baris) : <p className="note">{cari ? 'Tidak ada yang cocok.' : 'Belum ada item di frame ini. Item muncul otomatis dari komponen Teks, Gambar, dan Elemen (import dari @motionstudio/adegan) yang sedang tampil. Geser playhead ke bagian yang menampilkannya.'}</p>}
 		</div>
 	);

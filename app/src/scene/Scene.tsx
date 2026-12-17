@@ -68,7 +68,7 @@ function Inner({l, src, fps, kode, tx}: {l: Layer; src?: string; fps: number; ko
 		return (
 			<Sequence from={l.start} durationInFrames={l.end - l.start + 1} layout="none">
 				<Sequence from={-(l.offset ?? 0)} layout="none">
-					<Suspense fallback={null}><PemilikProvider id={l.id}><C {...l.props} /></PemilikProvider></Suspense>
+					<Suspense fallback={null}><PemilikProvider id={l.id} awal={l.start - (l.offset ?? 0)}><C {...l.props} /></PemilikProvider></Suspense>
 				</Sequence>
 			</Sequence>
 		);
@@ -220,7 +220,7 @@ function Bungkus({l, props, children}: {l: Layer; props: SceneProps; children: R
 	if (!C || frame < l.start || frame >= l.end + 1) return <>{children}</>;
 	return (
 		<Suspense fallback={children}>
-			<AbsoluteFill><PemilikProvider id={l.id}><C {...l.props}>{children}</C></PemilikProvider></AbsoluteFill>
+			<AbsoluteFill><PemilikProvider id={l.id} awal={0}><C {...l.props}>{children}</C></PemilikProvider></AbsoluteFill>
 		</Suspense>
 	);
 }
@@ -301,7 +301,7 @@ export function Scene(props: SceneProps) {
 					<Html5Audio src={resolveSrc(l.src!, props.mediaBase)} trimBefore={l.offset || undefined} volume={volumeOf(l, project.fps)} />
 				</Sequence>
 			))}
-			<IsiProvider isi={project.isi} mediaBase={props.mediaBase}><Layers list={top} props={props} /></IsiProvider>
+			<IsiProvider isi={project.isi} lirik={project.lirik} mediaBase={props.mediaBase}><Layers list={top} props={props} /></IsiProvider>
 		</AbsoluteFill>
 	);
 }
