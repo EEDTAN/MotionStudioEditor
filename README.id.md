@@ -54,9 +54,9 @@ Klik sebuah ◆ di timeline untuk memilihnya, dan playhead loncat ke sana. Panel
 
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Kelompok tombol Potong, Keyframe, dan layer di atas timeline" width="88%"></p>
 
-### Atur ekspor sebelum merender
+### Ekspor seperti Remotion Studio
 
-Pilih gambar diam, video, atau audio saja. Lalu atur format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), rentang frame, kualitas, skala, dan lainnya, seperti Render di Remotion Studio. Pengaturan terakhir diingat per proyek.
+Pilih gambar diam, video, atau audio saja. Lalu atur format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), rentang frame, kualitas, skala, dan lainnya di tab-tabnya, seperti Render di Remotion Studio. Seluruh rentang dirender Remotion dalam satu kali jalan. Kamu bisa memulai beberapa render sekaligus: semuanya masuk antrean yang menampilkan jumlah frame dan sisa waktu, dan tiap render bisa dibatalkan atau diulang. Pengaturan terakhir diingat per proyek.
 
 #### Panduan cepat memilih pengaturan ekspor
 
@@ -67,11 +67,13 @@ Pilih gambar diam, video, atau audio saja. Lalu atur format (MP4 H.264/H.265, We
 | **FPS hasil** | Banyaknya frame keluaran per detik. | Kosongkan agar sama dengan FPS proyek. Biasanya tidak perlu diubah. |
 | **Skala resolusi** | Mengalikan lebar dan tinggi hasil. | **1×** untuk kualitas asli; 0,5× untuk file lebih ringan; di atas 1× hanya jika memang membutuhkan resolusi lebih besar. |
 | **CRF / Bitrate** | Cara mengatur kualitas dan ukuran video. CRF mengutamakan kualitas; bitrate mengatur laju data. | Gunakan **CRF bawaan** terlebih dahulu. Untuk H.264, nilai sekitar 18–23 biasanya merupakan titik awal yang baik. Angka CRF lebih kecil berarti kualitas lebih tinggi dan file lebih besar. |
-| **Render bersamaan** | Jumlah proses render paralel, bukan jumlah frame atau durasi video. | **4** adalah pilihan awal yang seimbang. Kamu juga bisa mengosongkan kolom agar Remotion memilih otomatis, memasukkan jumlah tab secara manual, atau memakai persentase CPU seperti 50% / 100%. Jumlah manual maksimum mengikuti jumlah thread CPU yang tersedia di komputer, bukan angka tetap 16. Menaikkan jumlah proses dapat mempercepat render, tetapi juga meningkatkan pemakaian RAM dan CPU. |
+| **Render bersamaan** | Jumlah tab yang merender frame bersamaan. | Kosongkan supaya otomatis: jumlahnya mengikuti thread CPU dan RAM bebas, paling banyak 3 kalau Fisheye atau Motion Blur menyala. Angka (4) atau persentase (50%) juga boleh. Terlalu banyak tab malah lebih lambat. |
+| **Batas tunggu per frame** | Berapa detik render menunggu satu frame siap sebelum dianggap gagal. | **120** cukup. Naikkan kalau ekspor gagal dengan pesan timeout. |
+| **Haluskan gradasi** | Tahap tambahan yang mengurangi garis-garis di fade dan gradasi gelap. | Biarkan mati. Nyalakan kalau garisnya terlihat; render jadi lebih lama dan butuh ffmpeg penuh. |
 | **Tanpa suara** | Mematikan audio pada hasil video. | Biarkan nonaktif agar audio timeline ikut masuk. |
 | **Format gambar sementara** | Format frame perantara sebelum video disusun. | JPEG lebih cepat untuk video biasa. PNG dipilih saat perlu mempertahankan transparansi. |
 
-Opsi **Gambar & kualitas** berisi skala, kualitas JPEG, profil ProRes, dan format warna. Untuk penggunaan biasa, biarkan pilihan format warna pada **YUV 4:2:0 · 8-bit** karena paling kompatibel. Opsi 10-bit, 4:4:4, dan transparansi lebih cocok untuk alur kerja khusus.
+Tab **Gambar** berisi skala, kualitas JPEG, profil ProRes, dan format warna. Untuk penggunaan biasa, biarkan pilihan format warna pada **YUV 4:2:0 · 8-bit** karena paling kompatibel. Opsi 10-bit, 4:4:4, dan transparansi lebih cocok untuk alur kerja khusus.
 
 <p align="center"><img src="docs/screenshots/ekspor.png" alt="Jendela Ekspor berisi format, nama file, dan rentang frame" width="88%"></p>
 
@@ -125,15 +127,15 @@ Tekan **Ekspor…** di kanan atas.
 
 ### 2. Pilih lalu mulai
 
-Pilih jenis hasilnya (1) dan rentang frame (2), lalu tekan **Mulai ekspor** (3).
+Pilih jenis hasilnya (1) dan rentang frame (2), lalu tekan **Render video** (3).
 
-<p align="center"><img src="docs/screenshots/tutorial/ekspor-2.png" alt="Jendela Ekspor: jenis hasil, frame akhir, tombol Mulai ekspor" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-2.png" alt="Jendela Ekspor: jenis hasil, frame akhir, tombol Render video" width="88%"></p>
 
 ### 3. Selesai
 
-Kotak kecil menunjukkan kemajuan ekspor, lalu letak file-nya setelah selesai. **Tampilkan di folder** membukanya di File Explorer.
+Antrean di kiri atas menunjukkan kemajuannya. Setelah selesai, **Tampilkan di folder** membuka file-nya di File Explorer, dan **Render ulang** menjalankannya lagi dengan pengaturan yang sama.
 
-<p align="center"><img src="docs/screenshots/tutorial/ekspor-3.png" alt="Kotak Ekspor selesai dengan tombol Tampilkan di folder" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-3.png" alt="Antrean render yang sudah selesai dengan tombol Tampilkan di folder" width="88%"></p>
 
 ---
 
@@ -200,7 +202,7 @@ Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi H
 - Proyek **tersimpan otomatis**. Setiap editan yang tersimpan memunculkan pop-up kecil "✓ Tersimpan" di pojok kanan bawah preview, berisi apa yang diubah (misalnya "Latar Home → X"). Foto, video, dan lagu disalin ke folder proyek.
 - **Editan manual tetap ikut.** Semua yang kamu ubah di editor dicatat di `editan-manual.json` di folder proyek. Kalau proyek diubah atau dibangun ulang dari terminal, editan itu dipasang lagi (`npm run pasang-manual -- <nama-folder-proyek>`). Setiap kali proyek berubah dari terminal, muncul notifikasi kecil: berapa layer yang berubah, berapa editan manualmu yang tetap, dan mana yang tertimpa.
 - Untuk audio dan video ada **Volume** dan **Fade** masuk/keluar.
-- **Ekspor** lewat tombol Ekspor atau dari terminal. Tombol Ekspor membuka jendela pengaturan dulu, seperti Render di Remotion Studio. Pilihannya: jenis (video, gambar diam, atau audio saja), format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), nama file, rentang frame (bisa dari posisi playhead), kualitas (CRF atau bitrate), skala, tanpa suara, profil ProRes, pixel format, pengaturan GIF (ambil tiap n frame, jumlah putaran), dan jumlah render bersamaan. Pengaturan terakhir diingat per proyek.
+- **Ekspor** lewat tombol Ekspor atau dari terminal. Tombol Ekspor membuka jendela pengaturan dulu, seperti Render di Remotion Studio. Pilihannya: jenis (video, gambar diam, atau audio saja), format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), nama file, rentang frame (bisa dari posisi playhead), kualitas (CRF atau bitrate), skala, tanpa suara, profil ProRes, pixel format, pengaturan GIF (ambil tiap n frame, jumlah putaran), jumlah render bersamaan, dan batas tunggu per frame. Beberapa render bisa diantrekan. Pengaturan terakhir diingat per proyek.
 
 ## Cara memasang
 
@@ -225,7 +227,7 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 2. Tambah layer dengan tombol **+**. Pilih layer, lalu atur di panel kanan. Lebar panel kanan dan tinggi timeline bisa diubah dengan menyeret garis pembatasnya.
 3. Pindahkan playhead, ubah nilai, lalu tekan ◆ untuk keyframe. Klik garis di antara dua ◆ untuk membuka kurva.
 4. Untuk gerakan kamera, tambah **Null**. Setiap Null untuk satu gerakan.
-5. Tekan **Ekspor**, atur pilihannya, lalu tekan **Mulai ekspor**. Hasilnya ada di folder `ekspor`.
+5. Tekan **Ekspor**, atur pilihannya, lalu tekan **Render video**. Hasilnya ada di folder `ekspor`.
 
 ### Tombol pintas
 
@@ -255,7 +257,7 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 
 Setiap proyek adalah satu file, `proyek/<nama>/proyek.json`, berisi layer, keyframe, kurva, dan efek. File ini boleh diubah dari luar editor. Kalau editornya sedang terbuka, perubahan langsung muncul di preview dalam sekitar satu detik, dan bisa dibatalkan dengan Ctrl+Z.
 
-Repo ini membawa skill untuk [Claude Code](https://claude.com/claude-code) di `.claude/skills/motionstudio/SKILL.md`. Isinya format file proyek, aturan kamera Null, dan contoh resep, jadi Claude bisa diminta langsung, misalnya: "di proyek video-baru, tambah judul yang masuk dengan kurva Bounce di detik 2".
+Repo ini membawa skill untuk [Claude Code](https://claude.com/claude-code) di `.claude/skills/motionstudio/SKILL.md`. Isinya format file proyek, aturan kamera Null, dan contoh resep, ditambah dua panduan dari film yang sudah jadi (`gerak-hidup.md` untuk gerak yang tidak kaku, `kolase.md` untuk film kolase kertas dan lirik), jadi Claude bisa diminta langsung, misalnya: "di proyek video-baru, tambah judul yang masuk dengan kurva Bounce di detik 2".
 
 Ekspor dari terminal:
 

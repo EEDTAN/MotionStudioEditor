@@ -2,14 +2,14 @@ import {Player, type PlayerRef} from '@remotion/player';
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {addKeysAt, addLayer, byId, canCut, copyKeys, cutLayer, cutLeft, cutRight, dupLayer, keyTargets, pasteKeys, removeLayer, ubahNilai, nilaiDi, perluPilihKey, type CutMode, type KeyClip, nilaiAkhirNull, jagaSesudah, allKeyRefs, removeKeyRefs, type KSel} from '../model/ops';
 import {isNull, propLabel, TYPE, valueAt, type AnyProp, type LayerType} from '../model/project';
-import {createProject, exportStatus, cancelExport, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type ExportJob, catatManual, cekManual} from '../model/files';
+import {createProject, exportStatus, aturRender, listKode, listProjects, loadProject, mediaBase, openExportFolder, saveProject, startExport, uploadMedia, type RenderJob, catatManual, cekManual} from '../model/files';
 import {sampleProject, type Project} from '../model/project';
 import {useProject} from '../model/store';
 import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
 import {Icon, Logo} from './icons';
 import {hangatkan, kodeLoader} from './kode';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
-import {EksporDialog, type Ekspor} from './EksporDialog';
+import {Antrean, EksporDialog, type Ekspor} from './EksporDialog';
 import {KurvaTab} from './KurvaTab';
 import {bedaProyek, type Editan} from '../model/manual';
 import {RightPanel} from './RightPanel';
@@ -64,7 +64,7 @@ export function App() {
 		el.classList.add('on');
 		dragWin((m) => setTata((t) => ({...t, [k]: Math.round(Math.max(lo, Math.min(hi, v0 - ((k === 'kanan' ? m.clientX : m.clientY) - a))))})), () => el.classList.remove('on'));
 	};
-	const [exp, setExp] = useState<ExportJob | null>(null);
+	const [renders, setRenders] = useState<RenderJob[]>([]);
 	const skipSave = useRef(true); // perubahan yang datang dari file (buka / diubah dari luar) tidak perlu ditulis balik
 	const [menu, setMenu] = useState<string | null>(null);
 	const [ctx, setCtx] = useState<{x: number; y: number} | null>(null); // menu klik kanan layer
@@ -340,33 +340,24 @@ export function App() {
 	// tombol Ekspor membuka jendela pengaturan dulu; ekspor mulai dari jendela itu
 	const [ekspor, setEkspor] = useState(false);
 	const [kurvaTab, setKurvaTab] = useState(false);
-	// status ekspor ada di server: tanyakan dulu, supaya ekspor yang masih berjalan (mis. sesudah halaman dimuat ulang) tampil lagi
-	const doExport = async () => {
-		if (!slug || exp?.state === 'jalan') return;
-		const s = await exportStatus().catch(() => null);
-		if (s?.state === 'jalan') setExp(s);
-		else setEkspor(true);
-	};
-	// halaman dimuat ulang (HMR / file kode berubah) saat ekspor berjalan: kotak progres muncul lagi
-	useEffect(() => { exportStatus().then((s) => { if (s.state === 'jalan') setExp(s); }, () => {}); }, []);
+	const doExport = () => { if (slug) setEkspor(true); };
+	// antrean ada di server: halaman dimuat ulang saat render berjalan, daftarnya muncul lagi
+	useEffect(() => { exportStatus().then(setRenders, () => {}); }, []);
 	const mulaiEkspor = async (o: Ekspor) => {
 		if (!slug) return;
 		setEkspor(false);
 		try {
 			await saveProject(slug, project);
 			setSaved(true);
-			setExp(await startExport(slug, o));
-		} catch (e) {
-			// ditolak karena masih ada ekspor berjalan: tampilkan ekspor itu, bukan pesan gagal
-			const s = await exportStatus().catch(() => null);
-			setExp(s?.state === 'jalan' ? s : {state: 'gagal', error: (e as Error).message});
-		}
+			setRenders(await startExport(slug, o));
+		} catch (e) { toast('Ekspor gagal dimulai: ' + (e as Error).message); }
 	};
+	const merender = renders.some((r) => r.state === 'jalan' || r.state === 'antre');
 	useEffect(() => {
-		if (exp?.state !== 'jalan') return;
-		const t = setInterval(() => exportStatus().then(setExp, () => {}), 700);
+		if (!merender) return;
+		const t = setInterval(() => exportStatus().then(setRenders, () => {}), 700);
 		return () => clearInterval(t);
-	}, [exp?.state]);
+	}, [merender]);
 
 	// preview sebesar mungkin di area tengah, mengikuti rasio proyek (tegak, lebar, atau kotak)
 	const scale = Math.max(0.05, Math.min(box.w / project.width, box.h / project.height));
@@ -453,7 +444,7 @@ export function App() {
 					items={[['Bingkai semua Null', showAllNull ? 'nyala' : 'mati', () => setShowAllNull((v) => !v)], ['Preview layar penuh', '', () => player.current?.requestFullscreen()]]} />
 				<button className="menu-tab" aria-pressed={kurvaTab} title="Coba kurva gerak, lihat pratinjaunya, lalu salin untuk dikirim" onClick={() => setKurvaTab((v) => !v)}>Kurva</button>
 				<div className="projname">Proyek: <b>{project.name}</b> · {project.width}×{project.height} · {project.fps} fps · {Math.round((DUR / project.fps) * 10) / 10} detik<span className="saved" role="status">{saved ? 'Tersimpan' : 'Menyimpan…'}</span></div>
-				<button className="btn-acc" onClick={doExport} disabled={exp?.state === 'jalan'}>{exp?.state === 'jalan' ? 'Mengekspor…' : 'Ekspor…'}</button>
+				<button className="btn-acc" onClick={doExport}>Ekspor…</button>
 			</header>
 
 			<section className="center" ref={center} aria-label="Preview" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('.preview-player, .savedpop')) setSelId(null); }}>
@@ -551,18 +542,7 @@ export function App() {
 			{dlg && <ProjectDialog mode={dlg} project={project} slug={slug} onClose={() => setDlg(null)} onSubmit={(st) => submitDlg(st).catch((e) => toast('Gagal: ' + e.message))} onOpen={(s) => openSlug(s).catch((e) => toast('Gagal membuka: ' + e.message))} />}
 			{kurvaTab && <KurvaTab fps={project.fps} onClose={() => setKurvaTab(false)} toast={toast} />}
 			{ekspor && slug && <EksporDialog project={project} slug={slug} frame={frame} onClose={() => setEkspor(false)} onStart={mulaiEkspor} />}
-			{exp && exp.state !== 'idle' && (
-				<div className="exportbox" role="status" aria-live="polite">
-					<div className="top">
-						<b>{exp.state === 'jalan' ? 'Mengekspor…' : exp.state === 'selesai' ? 'Ekspor selesai' : exp.state === 'batal' ? 'Ekspor dibatalkan' : 'Ekspor gagal'}</b>
-						{exp.state !== 'jalan' && <button aria-label="Tutup" onClick={() => setExp(null)}>✕</button>}
-					</div>
-					{exp.state === 'jalan' && <><div className="bar2"><i style={{width: `${Math.round((exp.progress ?? 0) * 100)}%`}} /></div><p>{exp.stage} · {Math.round((exp.progress ?? 0) * 100)}%</p>
-						<button style={{marginTop: 8}} disabled={exp.stage === 'Membatalkan'} onClick={() => cancelExport().then(setExp, () => {})}>Batalkan ekspor</button></>}
-					{exp.state === 'selesai' && <><p>{exp.out}</p><button style={{marginTop: 8}} onClick={() => openExportFolder()}>Tampilkan di folder</button></>}
-					{exp.state === 'gagal' && <p className="err">{exp.error}</p>}
-				</div>
-			)}
+			<Antrean daftar={renders} atur={(aksi, id) => aturRender(aksi, id).then(setRenders, (e) => toast('Gagal: ' + e.message))} />
 			<div className={'toast' + (toastMsg ? ' show' : '')} role="status" aria-live="polite">{toastMsg}</div>
 		</div>
 	);

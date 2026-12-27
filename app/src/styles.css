@@ -242,8 +242,11 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .dlg .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .saved { color: var(--dim); font-size: 12px; margin-left: 10px; }
 
-/* ---- kotak ekspor (Langkah 7) */
-.exportbox { position: fixed; left: 24px; top: 58px; width: 320px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; z-index: 90; box-shadow: 0 12px 36px rgba(0,0,0,.5); }
+/* ---- antrean render */
+.exportbox { position: fixed; left: 24px; top: 58px; width: 320px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; z-index: 45; box-shadow: 0 12px 36px rgba(0,0,0,.5); max-height: 60vh; overflow: auto; }
+.exportbox .render + .render { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.exportbox .aksi { display: flex; gap: 6px; margin-top: 8px; }
+.exportbox .aksi:empty { display: none; }
 .exportbox .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .exportbox .bar2 { height: 6px; border-radius: 3px; background: #2a2d45; margin: 10px 0 6px; overflow: hidden; }
 .exportbox .bar2 i { display: block; height: 100%; background: var(--acc); }
@@ -373,14 +376,11 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .ekbtn { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 12px 180px; }
 .ekbtn button { font-size: 12px; padding: 4px 8px; }
 .dlg form.ekspor .actions, .dlg.ekspor .actions { flex-wrap: wrap; }
-.ekcache { flex-basis: 100%; order: -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .dlg .actions > .tanya { align-self: center; margin: 0 6px 0 -2px; }
 .tanya.kiri:hover::after, .dlg .actions > .tanya:hover::after, .dlg .actions > .tanya:focus-visible::after { left: auto; right: 0; top: auto; bottom: 24px; }
-.ekbeda { font-size: 12px; color: #f5c26b; display: flex; align-items: center; }
 .tanya { position: relative; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); color: var(--dim); font-size: 11px; font-weight: 700; cursor: help; vertical-align: middle; }
 .tanya:hover, .tanya:focus-visible { color: var(--text); border-color: var(--acc); outline: none; }
 .tanya:hover::after, .tanya:focus-visible::after { content: attr(data-tip); position: absolute; left: 22px; top: -6px; z-index: 50; width: max-content; max-width: 280px; padding: 8px 10px; border-radius: 8px; background: #11131d; border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 400; line-height: 1.45; white-space: normal; box-shadow: 0 8px 24px rgba(0,0,0,.45); pointer-events: none; }
-.ekbeda.ok { color: var(--acc); }
 .ekout { margin-right: auto; color: var(--dim); align-self: center; font-size: 11px; word-break: break-all; }
 
 /* pop-up kecil "Tersimpan" di pojok kanan bawah preview setiap editan di editor tersimpan */
@@ -435,9 +435,6 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .isi-tools .isi-search{flex:1;min-width:0;width:100%;box-sizing:border-box}
 .isi-tools .isi-filter{flex:0 0 auto;max-width:112px}
 .isi-empty{opacity:.65;font-size:12px;padding:10px 2px}
-.eklanjut { margin: 6px 0 10px; background: transparent !important; border-color: transparent; color: var(--dim); text-align: left; }
-.eklanjut:hover { color: var(--acc); }
-.eksimpel { margin-bottom: 4px; }
 .ekbtn button[aria-pressed=true] { background: var(--acc-soft) !important; color: var(--acc); }
 /* panel kanan: bagian mandiri (lipat + geser urutan) */
 .pstack { display: grid; gap: 8px; align-content: start; }

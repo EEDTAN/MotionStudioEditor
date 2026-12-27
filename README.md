@@ -56,9 +56,9 @@ Click a ◆ in the timeline to select it. The playhead jumps there. The right pa
 
 <p align="center"><img src="docs/screenshots/keyframe.png" alt="Cut, Keyframe and Layer button groups above the timeline" width="88%"></p>
 
-### Export settings before you render
+### Export like Remotion Studio
 
-Pick a still image, a video or audio only. Then choose the format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), the frame range, quality, scale and more, much like Render in Remotion Studio. The last settings are remembered per project.
+Pick a still image, a video or audio only. Then choose the format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), the frame range, quality, scale and more in tabs, much like Render in Remotion Studio. The whole range is rendered in one Remotion pass. You can start several renders: they wait in a queue that shows the frame count and the time left, and each one can be cancelled or rendered again. The last settings are remembered per project.
 
 <p align="center"><img src="docs/screenshots/ekspor.png" alt="Export window with format, file name and frame range" width="88%"></p>
 
@@ -112,15 +112,15 @@ Press **Ekspor…** at the top right.
 
 ### 2. Choose and start
 
-Pick the kind of output (1) and the frame range (2), then press **Mulai ekspor** (3).
+Pick the kind of output (1) and the frame range (2), then press **Render video** (3).
 
 <p align="center"><img src="docs/screenshots/tutorial/ekspor-2.png" alt="Export window: output type, end frame, start button" width="88%"></p>
 
 ### 3. Done
 
-A card shows the progress and, when it finishes, where the file is. **Tampilkan di folder** opens it in File Explorer.
+The queue at the top left shows the progress. When the render is done, **Tampilkan di folder** opens the file in File Explorer and **Render ulang** runs it again with the same settings.
 
-<p align="center"><img src="docs/screenshots/tutorial/ekspor-3.png" alt="Export finished card with Show in folder" width="88%"></p>
+<p align="center"><img src="docs/screenshots/tutorial/ekspor-3.png" alt="Render queue with a finished render and Show in folder" width="88%"></p>
 
 ---
 
@@ -180,7 +180,7 @@ On the first export Remotion downloads a browser for rendering (about 100 MB) in
 
 Each project is one file, `proyek/<name>/proyek.json`, holding layers, keyframes, curves and effects. You can change it outside the editor. If the editor is open, the change shows up in the preview in about a second and can be undone with Ctrl+Z.
 
-This repo ships a skill for [Claude Code](https://claude.com/claude-code) in `.claude/skills/motionstudio/SKILL.md` with the file format, the camera rules and recipes.
+This repo ships a skill for [Claude Code](https://claude.com/claude-code) in `.claude/skills/motionstudio/SKILL.md` with the file format, the camera rules and recipes, plus two guides from finished films: `gerak-hidup.md` (motion that does not feel stiff) and `kolase.md` (paper-collage and lyric films).
 
 ```bash
 cd app

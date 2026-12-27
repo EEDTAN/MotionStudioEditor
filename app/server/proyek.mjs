@@ -8,7 +8,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {execFile, spawn} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import {bacaManual, catatManual, cekManual} from './manual.mjs';
 import {fileURLToPath} from 'node:url';
 
@@ -105,10 +104,30 @@ export const kodeFiles = async (slug) => {
 
 const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d) => c.push(d)); req.on('end', () => ok(Buffer.concat(c))); req.on('error', no); });
 
-// ---------------------------------------------------------------- ekspor MP4 (Langkah 7)
-let job = {state: 'idle'};
+// ---------------------------------------------------------------- ekspor (render Remotion + antrean)
 let daftarJob = {state: 'idle'};
-let batalJob = {}; // diisi exportProject: cancel() menghentikan ekspor yang berjalan
+/** Antrean render seperti panel Renders di Remotion Studio: dikerjakan satu per satu, hasil lama tetap tampil sampai dihapus. */
+let antrean = [], nomorJob = 0, antreanJalan = false;
+const lihatJob = ({opsi, batalkan, ...j}) => j;
+async function jalankanAntrean() {
+	if (antreanJalan) return;
+	antreanJalan = true;
+	try {
+		for (let j; (j = antrean.find((x) => x.state === 'antre')); ) {
+			const batal = {}, mulai = Date.now();
+			j.batalkan = () => { batal.sudah = true; j.stage = 'Membatalkan'; batal.cancel?.(); };
+			Object.assign(j, {state: 'jalan', stage: 'Mulai', progress: 0});
+			try {
+				const out = await exportProject(j.slug, (stage, progress, info) => { if (!batal.sudah) Object.assign(j, {stage, progress, ...info}); }, j.opsi, batal);
+				Object.assign(j, {state: 'selesai', progress: 1, out});
+			} catch (e) {
+				console.error(e);
+				Object.assign(j, batal.sudah ? {state: 'batal'} : {state: 'gagal', error: String(e?.message ?? e)});
+			}
+			j.lama = Date.now() - mulai;
+		}
+	} finally { antreanJalan = false; }
+}
 const EXT = {h264: 'mp4', h265: 'mp4', vp9: 'webm', prores: 'mov', gif: 'gif', mp3: 'mp3', wav: 'wav', aac: 'aac', png: 'png', jpeg: 'jpg'};
 const CRF = new Set(['h264', 'h265', 'vp9']); // codec yang memakai CRF / bitrate
 const PRESET = {lambat: 'slow', sedang: 'medium', cepat: 'veryfast'}; // Kecepatan encode -> preset x264/x265
@@ -155,50 +174,6 @@ function haluskan(ff, masuk, keluar, {codec, crf, bitrate, pix, fps, detik, bisu
 		pr.on('close', (c) => (batal.sudah ? no(new Error('Ekspor dibatalkan')) : c === 0 ? ok() : no(new Error('ffmpeg gagal: ' + err.slice(-400)))));
 	});
 }
-
-/** Jalankan ffmpeg (tanpa progres); batal.cancelFfmpeg menghentikannya. */
-function jalankanFf(ff, args, batal) {
-	return new Promise((ok, no) => {
-		const pr = spawn(ff, ['-y', '-hide_banner', '-loglevel', 'error', ...args], {windowsHide: true});
-		let err = '';
-		batal.cancelFfmpeg = () => pr.kill();
-		pr.stderr.on('data', (d) => { err += d; });
-		pr.on('error', no);
-		pr.on('close', (c) => (batal.sudah ? no(new Error('Ekspor dibatalkan')) : c === 0 ? ok() : no(new Error('ffmpeg gagal: ' + err.slice(-400)))));
-	});
-}
-
-/** Sidik isi folder: nama, ukuran, dan waktu ubah setiap file (media) atau isi file .js (bundel kode). */
-async function sidikFolder(dir, isi = false) {
-	const h = createHash('sha1');
-	const jalan = async (d) => {
-		for (const e of (await fs.readdir(d, {withFileTypes: true}).catch(() => [])).sort((a, b) => a.name.localeCompare(b.name))) {
-			const f = path.join(d, e.name);
-			if (e.isDirectory()) { if (!(isi && e.name === 'public')) await jalan(f); }
-			else if (isi) { if (/\.js$/.test(e.name)) h.update(e.name).update(await fs.readFile(f)); }
-			else { const st = await fs.stat(f); h.update(path.relative(dir, f) + '|' + st.size + '|' + st.mtimeMs + '\n'); }
-		}
-	};
-	await jalan(dir);
-	return h.digest('hex');
-}
-
-/** Ekspor bertahap: panjang satu potongan (frame). Cache potongan disimpan di TMP/potongan-<proyek>, dibuang sesudah 7 hari tidak dipakai. */
-const POTONG = 120, CACHE_HARI = 7, SETELAN = 'setelan-terakhir.json';
-
-/** Salinan layer dengan keyframe yang berpengaruh di rentang [a, b] saja: kunci di dalamnya plus satu kunci tepat sebelum dan sesudah. */
-const potongKunci = (l, a, b) => {
-	if (!l.keys) return l;
-	const keys = {};
-	for (const [k, v] of Object.entries(l.keys)) {
-		if (!Array.isArray(v)) { keys[k] = v; continue; }
-		let i = 0, j = v.length - 1;
-		while (i + 1 < v.length && v[i + 1].f <= a) i++;
-		while (j - 1 >= 0 && v[j - 1].f >= b) j--;
-		keys[k] = v.slice(i, j + 1);
-	}
-	return {...l, keys};
-};
 
 /** Bundel Remotion untuk satu proyek (adegan kode, media lewat staticFile, alias pustaka adegan); dipakai ekspor dan pratinjau frame. */
 async function bundelProyek(slug, bundle, onProgress = () => {}, nama = 'bundle') {
@@ -365,8 +340,11 @@ export async function daftarIsiVideo(slug, onProgress = () => {}, o = {}) {
 /**
  * Render proyek dengan Remotion ke D:\MotionStudioEditor\ekspor\<nama>.<ext>. Pengaturan `o` (jendela Ekspor, semua boleh kosong):
  * jenis video | gambar | audio · codec h264 | h265 | vp9 | prores | gif · nama · dari, sampai (frame) · kualitas crf | bitrate,
- * crf, bitrate ('8M') · skala · bisu · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
- * formatAudio mp3 | wav | aac · bersamaan · formatFrame jpeg | png · jpegKualitas · pixel · fps (video selain GIF; kosong = fps proyek).
+ * crf, bitrate ('8M') · skala · bisu · bitrateSuara · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
+ * formatAudio mp3 | wav | aac · formatFrame jpeg | png · jpegKualitas · pixel · fps (video selain GIF; kosong = fps proyek) ·
+ * bersamaan (angka, '50%', null = otomatis) · batasTunggu (detik per frame) · kecepatan lambat | sedang | cepat · gpu (NVENC, butuh bitrate) ·
+ * halus (tahap tambahan gradfun lewat ffmpeg penuh) · sampelMaks (batas sampel Motion Blur) · kanvasCpu (kanvas digambar CPU: lambat, hanya kalau huruf rusak).
+ * Satu kali renderMedia untuk seluruh rentang, seperti Remotion. onProgress(tahap, 0..1, {dirender, disusun, total, sisa}).
  */
 export async function exportProject(slug, onProgress = () => {}, o = {}, batal = {}) {
 	const {bundle} = await import('@remotion/bundler');
@@ -379,15 +357,17 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const jenis = o.jenis ?? 'video';
 	// Remotion accepts an integer up to the available CPU thread count, a percentage, or null for automatic.
 	const cpuThreads = Math.max(1, os.cpus().length);
-	let renderConcurrency = o.bersamaan === undefined ? 4 : o.bersamaan;
+	let renderConcurrency = o.bersamaan ?? null;
+	// otomatis = rumus Remotion (setengah thread, paling banyak 8), dibatasi RAM bebas. Fisheye / Motion Blur digambar kartu grafis: diukur di
+	// RTX 2050 4 GB, 3 tab paling cepat; lebih dari itu tab saling menunggu dan totalnya malah melambat.
+	const adaEfek = (...jenis) => (project.layers ?? []).some((l) => l.visible !== false && l.effects?.some((e) => jenis.includes(e.type) && e.on !== false));
+	if (renderConcurrency === null) renderConcurrency = Math.max(1, Math.min(adaEfek('fisheye', 'mblur') ? 3 : 8, Math.round(cpuThreads / 2), Math.floor(os.freemem() / 1.2e9)));
 	if (typeof renderConcurrency === 'string' && /^\d+$/.test(renderConcurrency)) renderConcurrency = Number(renderConcurrency);
-	if (renderConcurrency !== null) {
-		if (typeof renderConcurrency === 'string' && renderConcurrency.endsWith('%')) {
-			const percent = Number(renderConcurrency.slice(0, -1));
-			if (!Number.isInteger(percent) || percent < 1 || percent > 100) throw new Error('Persentase Render Bersamaan harus antara 1% dan 100%.');
-		} else if (!Number.isSafeInteger(renderConcurrency) || renderConcurrency < 1 || renderConcurrency > cpuThreads) {
-			throw new Error('Render Bersamaan harus antara 1 dan ' + cpuThreads + ' thread CPU pada komputer ini, atau gunakan persentase 1%–100%.');
-		}
+	if (typeof renderConcurrency === 'string' && renderConcurrency.endsWith('%')) {
+		const percent = Number(renderConcurrency.slice(0, -1));
+		if (!Number.isInteger(percent) || percent < 1 || percent > 100) throw new Error('Persentase Render Bersamaan harus antara 1% dan 100%.');
+	} else if (!Number.isSafeInteger(renderConcurrency) || renderConcurrency < 1 || renderConcurrency > cpuThreads) {
+		throw new Error('Render Bersamaan harus antara 1 dan ' + cpuThreads + ' thread CPU pada komputer ini, atau gunakan persentase 1%–100%.');
 	}
 	// Frame ekspor boleh melewati durasi proyek. Komposisi render diperpanjang sementara,
 	// tanpa menyimpan perubahan ke proyek asli. Layer yang semula mencapai frame terakhir
@@ -425,10 +405,11 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	// sampelMaks (Ekspor cepat): batas Jumlah sampel Motion Blur untuk semua layer, tanpa mengubah proyek
 	const inputProps = {project: o.sampelMaks ? {...project, sampelMaks: o.sampelMaks} : project};
 	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur).
-	// disable-accelerated-2d-canvas: Motion Blur menggambar adegan berkali-kali ke kanvas 2D; di GPU cache hurufnya rusak
-	// pada teks besar yang di-zoom (huruf berantakan / bayangan kotak-kotak di MP4). Kanvas 2D di CPU = bersih, sedikit lebih lambat.
-	const chromiumOptions = {gl: 'angle', flags: {'disable-accelerated-2d-canvas': true}};
-	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions});
+	// kanvasCpu: kanvas 2D (Fisheye / Motion Blur) digambar CPU. Dulu bawaan karena huruf besar pernah rusak di kartu grafis (17 Des 2026);
+	// dengan Motion Blur satu frame jadi 5-9 detik dan ekspor kena batas tunggu, jadi sekarang hanya pilihan.
+	const chromiumOptions = {gl: 'angle', ...(o.kanvasCpu ? {flags: {'disable-accelerated-2d-canvas': true}} : {})};
+	const timeoutInMilliseconds = Math.max(30, o.batasTunggu ?? 120) * 1000;
+	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions, timeoutInMilliseconds});
 	cekBatal();
 	const codec = jenis === 'gambar' ? (o.formatDiam ?? 'png') : jenis === 'audio' ? (o.formatAudio ?? 'mp3') : (o.codec ?? 'h264');
 	const nama = path.basename(String(o.nama ?? '')).replace(/[<>:"|?*]/g, '_').trim() || slug;
@@ -436,110 +417,47 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	const skala = o.skala > 0 ? o.skala : 1;
 	if (jenis === 'gambar') {
 		onProgress('Merender gambar', 0.5);
-		await renderStill({composition, serveUrl, inputProps, chromiumOptions, frame: o.frameDiam ?? 0, output: out, overwrite: true, cancelSignal,
+		await renderStill({composition, serveUrl, inputProps, chromiumOptions, frame: o.frameDiam ?? 0, output: out, overwrite: true, cancelSignal, timeoutInMilliseconds,
 			imageFormat: codec, scale: skala, ...(codec === 'jpeg' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {})});
 		return out;
 	}
 	const video = jenis === 'video', gif = codec === 'gif';
 	const akhir = composition.durationInFrames - 1, dari = Math.max(0, o.dari ?? 0), sampai = Math.min(akhir, o.sampai ?? akhir);
-	// Gradasi halus (bawaan menyala): tanpa ini frame JPEG + H.264 8-bit membuat fade dan gradasi bergaris.
-	const ff = video && !gif && (codec === 'h264' || codec === 'h265') && o.halus !== false ? await cariFfmpeg() : null;
+	const total = sampai - dari + 1, h26 = codec === 'h264' || codec === 'h265', fpsLain = o.fps > 0 && o.fps !== composition.fps;
+	// Gradasi halus (pilihan): dirender ke ProRes dulu, lalu tahap kedua gradfun. Tanpa ffmpeg penuh jalur biasa yang dipakai.
+	const ff = video && h26 && o.halus ? await cariFfmpeg() : null;
 	const perantara = ff ? path.join(TMP, 'perantara-' + slug + '.mov') : null;
-	const rentang = dari > 0 || sampai < akhir ? {frameRange: [dari, sampai]} : {};
-	const progres = ff ? (p) => onProgress('Merender', 0.1 + p * 0.75) : (p) => onProgress('Merender', 0.1 + p * 0.9);
-	// Ekspor bertahap (otomatis, MP4): video dipotong per POTONG frame. Potongan yang isinya sama dengan ekspor sebelumnya (kode
-	// adegan, media, pengaturan, dan layer yang aktif di rentang itu beserta induknya) dipakai lagi dari cache; hanya potongan
-	// yang berubah dirender. Suara dirender sekali untuk seluruh rentang, lalu semuanya disambung ffmpeg tanpa encode ulang.
-	// Frame perantara mode halus: PNG (bawaan) atau JPEG 95 (lebih cepat). Kecepatan encode jalur biasa: preset x264 Remotion.
-	const perantaraFrame = o.perantara === 'jpeg' ? {imageFormat: 'jpeg', jpegQuality: 95} : {imageFormat: 'png'};
-	const presetRemotion = codec === 'h264' && PRESET[o.kecepatan] ? {x264Preset: PRESET[o.kecepatan]} : {};
-	const fpsLain = o.fps > 0 && o.fps !== composition.fps;
-	const ffSambung = video && (codec === 'h264' || codec === 'h265') && (ff || !fpsLain) ? ff ?? (await cariFfmpeg()) : null;
-	if (ffSambung) {
-		const halus = !!ff;
-		const dirC = path.join(TMP, 'potongan-' + slug);
-		await fs.mkdir(dirC, {recursive: true});
-		const sidik = {kode: await sidikFolder(serveUrl, true), media: await sidikFolder(path.join(dirOf(slug), 'media')), v: 1,
-			opsi: {codec, halus, skala, crf: o.crf, kualitas: o.kualitas, bitrate: o.bitrate, pixel: o.pixel, formatFrame: o.formatFrame, jpegKualitas: o.jpegKualitas, kecepatan: o.kecepatan, perantara: o.perantara},
-			umum: {...inputProps.project, layers: undefined}};
-		const semua = inputProps.project.layers ?? [], byId = new Map(semua.map((l) => [l.id, l]));
-		const potongan = [];
-		for (let a = dari; a <= sampai; ) {
-			const b = Math.min(sampai, (Math.floor(a / POTONG) + 1) * POTONG - 1);
-			const pakai = new Set();
-			for (const l of semua) if ((l.start ?? 0) <= b + 2 && (l.end ?? Infinity) >= a - 2) for (let x = l; x && !pakai.has(x.id); x = byId.get(x.parent)) pakai.add(x.id);
-			const kunci = createHash('sha1').update(JSON.stringify({...sidik, a, b, layers: semua.filter((l) => pakai.has(l.id)).map((l) => potongKunci(l, a - 2, b + 2))})).digest('hex').slice(0, 24);
-			potongan.push({a, b, file: path.join(dirC, kunci + (halus ? '.mov' : '.mp4'))});
-			a = b + 1;
-		}
-		const perlu = potongan.filter((p) => !existsSync(p.file));
-		const total = perlu.reduce((n, p) => n + p.b - p.a + 1, 0) || 1, porsi = halus ? 0.7 : 0.8;
-		let selesai = 0;
-		for (const p of perlu) {
+	const pakaiBitrate = CRF.has(codec) && o.kualitas === 'bitrate' && o.bitrate, porsi = ff ? 0.75 : 0.9;
+	const png = o.formatFrame === 'png' || !!ff;
+	try {
+		await renderMedia({
+			composition, serveUrl, inputProps, chromiumOptions, timeoutInMilliseconds, cancelSignal, concurrency: renderConcurrency, overwrite: true, frameRange: [dari, sampai],
+			muted: gif || (video && !!o.bisu), ...(o.bitrateSuara && codec !== 'wav' && !gif ? {audioBitrate: o.bitrateSuara} : {}),
+			...(video ? {scale: skala, imageFormat: png ? 'png' : 'jpeg', ...(png ? {} : {jpegQuality: o.jpegKualitas ?? 90}), colorSpace: 'bt709'} : {}),
+			...(ff
+				? {codec: 'prores', proResProfile: 'hq', pixelFormat: 'yuv422p10le', outputLocation: perantara, audioCodec: 'pcm-16', audioBitrate: undefined}
+				: {
+					codec, outputLocation: out,
+					...(video && !gif && codec !== 'prores' && o.pixel ? {pixelFormat: o.pixel} : {}),
+					...(pakaiBitrate ? {videoBitrate: o.bitrate} : CRF.has(codec) && o.crf != null ? {crf: o.crf} : {}),
+					...(h26 && o.gpu && pakaiBitrate ? {hardwareAcceleration: 'if-possible'} : h26 && PRESET[o.kecepatan] ? {x264Preset: PRESET[o.kecepatan]} : {}),
+					...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
+					...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
+					// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
+					...(video && !gif && fpsLain
+						? {ffmpegOverride: ({args}) => (args.includes('copy') ? args : [...args.slice(0, -1), '-r', String(o.fps), args.at(-1)])} // langkah yang meng-encode video (bukan yang menyalin)
+						: {}),
+				}),
+			onProgress: ({progress, renderedFrames, encodedFrames, renderEstimatedTime, stitchStage}) => onProgress(
+				!video ? 'Merender suara' : stitchStage === 'muxing' ? 'Menggabungkan suara' : renderedFrames < total && !gif ? 'Merender' : 'Menyusun video',
+				0.1 + progress * porsi, {dirender: renderedFrames, disusun: encodedFrames, total, sisa: renderEstimatedTime}),
+		});
+		if (ff) {
 			cekBatal();
-			const sementara = p.file.replace(/(\.\w+)$/, '-tmp$1'), n = p.b - p.a + 1;
-			await renderMedia({
-				composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, frameRange: [p.a, p.b], muted: true, scale: skala, outputLocation: sementara,
-				...(halus
-					? {codec: 'prores', proResProfile: 'hq', pixelFormat: 'yuv422p10le', ...perantaraFrame}
-					: {codec, imageFormat: o.formatFrame ?? 'jpeg', ...presetRemotion,
-						...(o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
-						...(o.pixel ? {pixelFormat: o.pixel} : {}),
-						...(o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
-						...(o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {})}),
-				onProgress: ({progress}) => onProgress('Merender', 0.1 + (porsi * (selesai + progress * n)) / total),
-			});
-			await fs.rename(sementara, p.file);
-			selesai += n;
+			await haluskan(ff, perantara, out, {codec, crf: pakaiBitrate ? null : o.crf, bitrate: pakaiBitrate ? o.bitrate : null, pix: o.pixel ?? 'yuv420p', fps: o.fps, gpu: !!o.gpu, kecepatan: o.kecepatan, detik: total / composition.fps, bisu: !!o.bisu},
+				(p) => onProgress('Menghaluskan gradasi', 0.85 + p * 0.15, {sisa: 0}), batal);
 		}
-		for (const p of potongan) await fs.utimes(p.file, new Date(), new Date()).catch(() => {});
-		cekBatal();
-		onProgress('Menyambung potongan', 0.1 + porsi);
-		const suara = o.bisu ? null : path.join(TMP, 'suara-' + slug + '.wav');
-		if (suara) await renderMedia({composition, serveUrl, inputProps, chromiumOptions, overwrite: true, cancelSignal, frameRange: [dari, sampai], codec: 'wav', outputLocation: suara});
-		const daftar = path.join(TMP, 'sambung-' + slug + '.txt');
-		await fs.writeFile(daftar, potongan.map((p) => `file '${p.file.replace(/\\/g, '/')}'`).join('\n'));
-		const sambungan = halus ? perantara : out;
-		try {
-			await jalankanFf(ffSambung, ['-f', 'concat', '-safe', '0', '-i', daftar, ...(suara ? ['-i', suara, '-map', '0:v', '-map', '1:a', '-c:a', halus ? 'pcm_s16le' : 'aac', ...(halus ? [] : ['-b:a', '192k'])] : ['-map', '0:v']),
-				'-c:v', 'copy', '-t', String((sampai - dari + 1) / composition.fps), ...(halus ? [] : ['-movflags', '+faststart']), sambungan], batal);
-		} finally { await fs.rm(daftar, {force: true}); if (suara) await fs.rm(suara, {force: true}); }
-		// cache lama (tidak dipakai CACHE_HARI hari) dibuang
-		for (const e of await fs.readdir(dirC).catch(() => [])) {
-			const f = path.join(dirC, e), st = await fs.stat(f).catch(() => null);
-			if (st && e !== SETELAN && (Date.now() - st.mtimeMs > CACHE_HARI * 864e5 || e.includes('-tmp'))) await fs.rm(f, {force: true});
-		}
-		// setelan ekspor ini, untuk tombol "Samakan dengan ekspor terakhir" (supaya potongan cache terpakai lagi)
-		await fs.writeFile(path.join(dirC, SETELAN), JSON.stringify(o, null, '\t'));
-	} else await renderMedia({
-		// bersamaan 4 (bawaan): adegan kode yang berat (motion blur, fisheye) memakan sekitar 6 GB RAM pada 8
-		composition, serveUrl, inputProps, chromiumOptions, concurrency: renderConcurrency, overwrite: true, cancelSignal, ...rentang,
-		...(ff
-			// perantara hampir tanpa kehilangan: frame PNG -> ProRes 10-bit (di-encode ke MP4 pada tahap 2)
-			? {codec: 'prores', outputLocation: perantara, proResProfile: 'hq', pixelFormat: 'yuv422p10le', ...perantaraFrame, scale: skala, muted: !!o.bisu}
-			: {
-				codec, outputLocation: out, ...presetRemotion,
-				...(video ? {scale: skala, muted: gif || !!o.bisu, imageFormat: o.formatFrame ?? 'jpeg'} : {}),
-				...(video && o.formatFrame !== 'png' && o.jpegKualitas != null ? {jpegQuality: o.jpegKualitas} : {}),
-				...(video && !gif && o.pixel ? {pixelFormat: o.pixel} : {}),
-				...(CRF.has(codec) && o.kualitas === 'bitrate' && o.bitrate ? {videoBitrate: o.bitrate} : {}),
-				...(CRF.has(codec) && o.kualitas !== 'bitrate' && o.crf != null ? {crf: o.crf} : {}),
-				...(codec === 'prores' ? {proResProfile: o.proRes ?? 'hq'} : {}),
-				...(gif ? {everyNthFrame: o.tiapN ?? 1, numberOfGifLoops: o.loop ?? null} : {}),
-				// fps lain: frame proyek tetap dirender, ffmpeg membuang / mengulang frame saat menyusun (durasi dan kecepatan tetap)
-				...(video && !gif && o.fps > 0 && o.fps !== composition.fps
-					? {ffmpegOverride: ({args}) => (args.includes('copy') ? args : [...args.slice(0, -1), '-r', String(o.fps), args.at(-1)])} // langkah yang meng-encode video (bukan yang menyalin)
-					: {}),
-			}),
-		onProgress: ({progress}) => progres(progress),
-	});
-	if (ff) {
-		try {
-			onProgress('Menghaluskan gradasi', 0.85);
-			await haluskan(ff, perantara, out, {codec, crf: o.kualitas !== 'bitrate' ? o.crf : null, bitrate: o.kualitas === 'bitrate' ? o.bitrate : null,
-				pix: o.pixel ?? 'yuv420p', fps: o.fps, gpu: !!o.gpu, kecepatan: o.kecepatan, detik: (sampai - dari + 1) / composition.fps, bisu: !!o.bisu}, (p) => onProgress('Menghaluskan gradasi', 0.85 + p * 0.15), batal);
-		} finally { await fs.rm(perantara, {force: true}); }
-	}
+	} finally { if (perantara) await fs.rm(perantara, {force: true}); }
 	return out;
 }
 
@@ -650,11 +568,6 @@ export function proyekPlugin() {
 					const slug = q.get('slug');
 					switch (`${req.method} ${url.pathname}`) {
 						case 'GET /api/proyek': return json(await list());
-						case 'GET /api/ekspor/terakhir': {
-							// null kalau belum pernah ekspor video atau potongan cache-nya sudah terbuang (tombol Ekspor perbaikan nonaktif)
-							const dirC = path.join(TMP, 'potongan-' + slug), ada = (await fs.readdir(dirC).catch(() => [])).some((e) => /^[0-9a-f]{24}\.(mov|mp4)$/.test(e));
-							return json(ada ? JSON.parse(await fs.readFile(path.join(dirC, SETELAN), 'utf8').catch(() => 'null')) : null);
-						}
 						case 'GET /api/proyek/isi': {
 							const text = await fs.readFile(fileOf(slug), 'utf8');
 							written.set(slug, text);
@@ -737,25 +650,31 @@ export function proyekPlugin() {
 							return json(daftarJob);
 						}
 						case 'GET /api/daftar-isi': return json(daftarJob);
+						// antrean render: tambah, lihat, batalkan (?id), hapus dari daftar (?id; file hasilnya tetap ada)
 						case 'POST /api/ekspor': {
-							if (job.state === 'jalan') return json({error: 'Masih ada ekspor yang berjalan'}, 409);
 							const opsi = JSON.parse((await body(req)).toString('utf8') || '{}');
-							job = {state: 'jalan', slug, stage: 'Mulai', progress: 0};
-							batalJob = {};
-							const b = batalJob;
-							exportProject(slug, (stage, progress) => Object.assign(job, {stage, progress}), opsi, b)
-								.then((out) => { job = {state: 'selesai', slug, out, progress: 1}; })
-								.catch((e) => { job = b.sudah ? {state: 'batal', slug} : {state: 'gagal', slug, error: String(e?.message ?? e)}; });
-							return json(job);
+							antrean.push({id: ++nomorJob, slug, nama: String(opsi.nama ?? '').trim() || slug, state: 'antre', opsi});
+							jalankanAntrean();
+							return json(antrean.map(lihatJob));
+						}
+						case 'GET /api/ekspor': return json(antrean.map(lihatJob));
+						case 'POST /api/ekspor/batal': {
+							const j = antrean.find((x) => x.id === Number(q.get('id')));
+							if (j?.state === 'jalan') j.batalkan(); else if (j?.state === 'antre') j.state = 'batal';
+							return json(antrean.map(lihatJob));
+						}
+						case 'POST /api/ekspor/ulang': {
+							const j = antrean.find((x) => x.id === Number(q.get('id')));
+							if (j && j.state !== 'jalan' && j.state !== 'antre') { antrean = antrean.filter((x) => x !== j); antrean.push({id: ++nomorJob, slug: j.slug, nama: j.nama, state: 'antre', opsi: j.opsi}); jalankanAntrean(); }
+							return json(antrean.map(lihatJob));
+						}
+						case 'POST /api/ekspor/hapus': {
+							antrean = antrean.filter((x) => x.id !== Number(q.get('id')) || x.state === 'jalan');
+							return json(antrean.map(lihatJob));
 						}
 						// editan manual dari editor (lihat manual.mjs): dicatat, dan dicek setelah proyek diubah dari terminal
 						case 'POST /api/proyek/manual': return json({jumlah: await catatManual(dirOf(slug), JSON.parse((await body(req)).toString('utf8')))});
 						case 'GET /api/proyek/manual/cek': return json(cekManual(JSON.parse(await fs.readFile(fileOf(slug), 'utf8')), await bacaManual(dirOf(slug))));
-						case 'GET /api/ekspor': return json(job);
-						case 'POST /api/ekspor/batal': {
-							if (job.state === 'jalan') { batalJob.cancel?.(); batalJob.sudah = true; job.stage = 'Membatalkan'; }
-							return json(job);
-						}
 						case 'GET /api/font': return json(await fonts());
 						case 'GET /api/kode': return json(await kodeFiles(slug));
 						case 'GET /api/kode/cadangan': {
@@ -789,7 +708,8 @@ export function proyekPlugin() {
 						}
 						case 'POST /api/buka-folder': {
 							// tampilkan file hasil ekspor di File Explorer
-							spawn('explorer', job.out ? ['/select,', job.out] : [EKSPOR], {detached: true, stdio: 'ignore'}).unref();
+							const out = antrean.find((x) => x.id === Number(q.get('id')))?.out;
+							spawn('explorer', out ? ['/select,', out] : [EKSPOR], {detached: true, stdio: 'ignore'}).unref();
 							return json({ok: true});
 						}
 					}
