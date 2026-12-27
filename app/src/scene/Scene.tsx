@@ -1,9 +1,9 @@
 import {HtmlInCanvasMotionBlur} from '@remotion/motion-blur';
 import {Suspense, type ComponentType} from 'react';
 import type React from 'react';
-import {AbsoluteFill, getRemotionEnvironment, Html5Audio, Html5Video, HtmlInCanvas, Img, Internals, Sequence, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, getRemotionEnvironment, Html5Audio, Html5Video, HtmlInCanvas, Internals, Sequence, staticFile, useCurrentFrame} from 'remotion';
 import {childrenCached, FX, fxGet, gradCss, isNull, spanOf, valueAt, type Layer, type Project, type Prop} from '../model/project';
-import {IsiProvider, PemilikProvider} from '../adegan';
+import {Foto, IsiProvider, PemilikProvider} from '../adegan';
 import {fisheye} from './fisheye';
 import {pakaiFont} from './fonts';
 import './scene.css';
@@ -65,11 +65,10 @@ function Inner({l, src, fps, kode, tx}: {l: Layer; src?: string; fps: number; ko
 		const C = l.src ? kode?.(l.src) : null;
 		if (!C) return <div style={{...full, display: 'grid', placeItems: 'center', border: '4px dashed rgba(255,255,255,.4)', color: 'rgba(255,255,255,.6)', fontSize: 40}}>File kode tidak ditemukan: {l.src}</div>;
 		// frame di dalam adegan = frame sejak awal batang + offset (bagian yang dilewati saat dipotong)
+		const isi = <Suspense fallback={null}><PemilikProvider id={l.id} awal={l.start - (l.offset ?? 0)}><C {...l.props} /></PemilikProvider></Suspense>;
 		return (
 			<Sequence from={l.start} durationInFrames={l.end - l.start + 1} layout="none">
-				<Sequence from={-(l.offset ?? 0)} layout="none">
-					<Suspense fallback={null}><PemilikProvider id={l.id} awal={l.start - (l.offset ?? 0)}><C {...l.props} /></PemilikProvider></Suspense>
-				</Sequence>
+				{l.offset ? <Sequence from={-l.offset} layout="none">{isi}</Sequence> : isi}
 			</Sequence>
 		);
 	}
@@ -120,7 +119,7 @@ function Inner({l, src, fps, kode, tx}: {l: Layer; src?: string; fps: number; ko
 				<Html5Video src={src} trimBefore={l.offset || undefined} volume={volumeOf(l, fps)} style={{...full, objectFit: 'contain', display: 'block'}} />
 			</Sequence>
 		);
-	if (l.type === 'gambar' && src) return <Img src={src} alt="" draggable={false} style={{...full, objectFit: l.fit ?? 'contain', display: 'block'}} />;
+	if (l.type === 'gambar' && src) return <Foto src={src} alt="" draggable={false} style={{...full, objectFit: l.fit ?? 'contain', display: 'block'}} />;
 	if (l.type === 'gambar') return <div style={{...full, display: 'grid', placeItems: 'center', border: '4px dashed rgba(255,255,255,.4)', color: 'rgba(255,255,255,.6)', fontSize: 40}}>Gambar</div>;
 	return <div style={full} />;
 }

@@ -1,4 +1,5 @@
 import {lazy, type ComponentType} from 'react';
+import type {Project} from '../model/project';
 
 type Mod = {default: ComponentType<Record<string, unknown>>};
 // File lama di root kode/ tetap didukung. Cadangan tidak pernah dimuat sebagai layer aktif.
@@ -15,6 +16,16 @@ export const kodeLoader = (slug: string) => (src: string) => {
 	if (!files[k]) return null;
 	if (!cache.has(k)) cache.set(k, lazy(files[k]));
 	return cache.get(k);
+};
+
+/** Siapkan kode adegan dan gambar proyek (urut waktu tampil) sebelum diputar, supaya pratinjau tidak tersendat saat sesuatu pertama kali muncul. */
+export const hangatkan = async (slug: string, project: Project, base: string, batal: () => boolean) => {
+	const src = new Set<string>();
+	for (const l of project.layers.slice().sort((a, b) => a.start - b.start)) {
+		if (l.type === 'kode' && l.src) void files[`../../../proyek/${slug}/${l.src}`]?.().catch(() => {});
+		for (const s of [l.type === 'gambar' && !l.video ? l.src : undefined, ...Object.values(l.props ?? {})]) if (typeof s === 'string' && /^[\w-].*\.(webp|png|jpe?g)$/i.test(s)) src.add(s);
+	}
+	for (const s of src) { if (batal()) return; const im = new Image(); im.src = base + s.split('/').map(encodeURIComponent).join('/'); await im.decode().catch(() => {}); }
 };
 
 /** Satu props adegan yang bisa diatur dari panel (tanpa mengetik JSON). */

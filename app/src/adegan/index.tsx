@@ -6,8 +6,8 @@
  * sendiri-sendiri. Hasil edit disimpan di tingkat proyek (project.isi, dikunci dengan id) dan diterapkan oleh komponen
  * ini sendiri, jadi preview dan ekspor MP4 sama persis. id harus unik di satu proyek (misalnya "home/judul").
  */
-import {createContext, createElement, use, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type CSSProperties, type ReactNode} from 'react';
-import {Img, staticFile, useCurrentFrame} from 'remotion';
+import {createContext, createElement, use, useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentProps, type CSSProperties, type ReactNode} from 'react';
+import {getRemotionEnvironment, Img, staticFile, useCurrentFrame} from 'remotion';
 import type {BarisLirik, ItemEdit} from '../model/project';
 
 export type {ItemEdit};
@@ -31,6 +31,8 @@ function CatatIsi() {
 	useLayoutEffect(() => { console.log('MSISI' + JSON.stringify({f, items: daftar})); });
 	return null;
 }
+/** Gambar di dalam adegan. Di pratinjau editor = <img> biasa: <Img> Remotion menghitung satu Sequence penuh per gambar tiap frame. Render tetap <Img> (menunggu gambar siap). */
+export const Foto = (p: Pick<ComponentProps<'img'>, 'alt' | 'className' | 'draggable' | 'style'> & {src: string; 'data-ms-item'?: string}) => (getRemotionEnvironment().isPlayer ? <img {...p} /> : <Img {...p} />);
 const EMPTY: Record<string, ItemEdit> = {};
 /** Dipasang oleh Scene di sekeliling tiap layer kode: id layer pemilik item di dalamnya. */
 /** `awal` = frame proyek saat frame 0 layer ini, supaya lirik (waktu proyek) bisa dibaca dari frame layer. */
@@ -151,10 +153,16 @@ const alamat = (src: string, base?: string) => (/^(blob:|data:|https?:|\/)/.test
 /** Foto yang bisa digeser dan diganti dari panel. `src` = path relatif di proyek (misalnya "media/foto.png"). */
 export const Gambar = ({id, label, style, className, src, alt = ''}: Dasar & {src: string; alt?: string}) => {
 	const {edit, mediaBase} = useDaftar('foto', id, label, src);
-	return <Img data-ms-item={id} className={className} alt={alt} src={alamat(edit?.src ?? src, mediaBase)} style={{...style, ...gayaEdit(edit)}} />;
+	return <Foto data-ms-item={id} className={className} alt={alt} src={alamat(edit?.src ?? src, mediaBase)} style={{...style, ...gayaEdit(edit)}} />;
 };
 
 // ---------------------------------------------------------------- lirik berwaktu
+/** Bungkus gambar satu baris lirik (project.lirik ke-`baris`): barisnya muncul di panel dan bisa digeser / diputar / diskalakan, di mana pun ia dipakai. */
+export const ElemenLirik = ({baris, label, style, className, children}: {baris: number; label?: string; style?: CSSProperties; className?: string; children?: ReactNode}) => {
+	const b = useContext(IsiCtx).lirik[baris], id = `lirik/${baris}`;
+	const {edit} = useDaftar('teks', id, label ?? `Baris ${baris + 1}`, b?.teks ?? '', !!b);
+	return <div data-ms-item={id} className={className} style={{...style, ...gayaEdit(edit)}}>{children}</div>;
+};
 export type Baris = {i: number; teks: string; kata: string[]; /** frame proyek tiap kata mulai */ on: number[]; mulai: number; akhir: number};
 /** Kata disebar sepanjang waktu nyanyi baris (rumus sama dengan film iOS): baris satu kata mulai di waktu[0]. */
 export const bangunBaris = (b: BarisLirik, i: number, teks: string): Baris => {
@@ -178,8 +186,10 @@ export const kataMulai = (b: Baris, f: number) => b.on.filter((t) => f >= t).len
 
 /** Baris lirik yang muncul kata demi kata: mode "naik" (tiap kata naik dan memudar masuk) atau "ketik" (huruf demi huruf). */
 export const TeksBerwaktu = ({baris, mode = 'naik', style, className}: {baris: number; mode?: 'naik' | 'ketik'; style?: CSSProperties; className?: string}) => {
-	const b = useLirik()[baris], f = useFrameProyek();
+	const b = useLirik()[baris], f = useFrameProyek(), id = `lirik/${baris}`;
+	const g = gayaEdit(useDaftar('teks', id, `Baris ${baris + 1}`, useContext(IsiCtx).lirik[baris]?.teks ?? '', !!b).edit);
 	if (!b) return null;
+	if (Object.keys(g).length) style = {display: 'inline-block', ...style, ...g}; // translate / scale tidak berlaku pada span biasa
 	if (mode === 'ketik') {
 		let out = '';
 		b.kata.forEach((w, j) => {
@@ -188,10 +198,10 @@ export const TeksBerwaktu = ({baris, mode = 'naik', style, className}: {baris: n
 			const t = (j ? ' ' : '') + w;
 			out += t.slice(0, Math.ceil(t.length * Math.min(1, (f - b.on[j]) / lama)));
 		});
-		return <span className={className} style={{whiteSpace: 'pre', ...style}}>{out}</span>;
+		return <span data-ms-item={id} className={className} style={{whiteSpace: 'pre', ...style}}>{out}</span>;
 	}
 	return (
-		<span className={className} style={style}>
+		<span data-ms-item={id} className={className} style={style}>
 			{b.kata.map((w, j) => {
 				const k = Math.max(0, Math.min(1, (f - b.on[j]) / 12));
 				return <span key={j} style={{display: 'inline-block', opacity: k, transform: `translateY(${(1 - k) * 24}px)`}}>{w}{j < b.kata.length - 1 ? '\u00a0' : ''}</span>;

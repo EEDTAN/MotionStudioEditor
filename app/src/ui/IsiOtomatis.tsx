@@ -35,7 +35,9 @@ function KolomTeks({id, label, nilai, simpan}: {id: string; label: React.ReactNo
 	return (
 		<>
 			<label htmlFor={id}>{label}</label>
-			{bagian.map((x, i) => (i % 2 ? null : (
+			{bagian.map((x, i) => (i % 2 ? null : x.includes('\n') ? ( // kolom satu baris membuang pindah barisnya
+				<textarea key={i + ':' + x} id={i ? id + '-' + i : id} rows={Math.min(8, x.split('\n').length + 1)} defaultValue={x} aria-label={bagian.length > 1 ? `Bagian ${i / 2 + 1}` : undefined} onBlur={(e) => ubah(i, e.target.value)} />
+			) : (
 				<input key={i + ':' + x} id={i ? id + '-' + i : id} type="text" defaultValue={x} aria-label={bagian.length > 1 ? `Bagian ${i / 2 + 1}` : undefined} onKeyDown={ketik} onBlur={(e) => ubah(i, e.target.value)} />
 			)))}
 		</>
@@ -188,7 +190,7 @@ export function IsiOtomatis({slug, project, frame, update, seek}: {slug: string 
 						</div>
 					</div>
 					<div className="pad" aria-label="Seret untuk menggeser item ini" onPointerDown={padDown}><div className="dot" ref={dot} /><span>Seret di sini untuk menggeser (X, Y)</span></div>
-					{Object.keys(e).length ? <button type="button" onClick={() => edit(it, () => ({}))}>Kembalikan ke aslinya</button> : null}
+					{KOLOM.some(([k]) => e[k] !== undefined) ? <button type="button" onClick={() => edit(it, ({teks, src}) => ({teks, src}))} title="Teks dan foto yang sudah diganti tidak ikut berubah">Kembalikan posisi dan ukuran</button> : null}
 				</div>
 			</div>
 		);
@@ -280,11 +282,8 @@ export function IsiOtomatis({slug, project, frame, update, seek}: {slug: string 
 	};
 
 	const lirik = project.lirik ?? [];
-	const ketikLirik = (i: number, t: string) => update((p) => {
-		const isi = {...(p.isi ?? {})}, k = `lirik/${i}`;
-		if (t === lirik[i].teks) delete isi[k]; else isi[k] = {...isi[k], teks: t};
-		if (Object.keys(isi).length) p.isi = isi; else delete p.isi;
-	});
+	/** Baris lirik sebagai item: editnya tersimpan di kunci yang sama dengan yang dipakai adegan. */
+	const itemLirik = (i: number): Item => ({id: `lirik/${i}`, jenis: 'teks', label: `Baris ${i + 1}`, asli: lirik[i].teks, pemilik: '', induk: '~daftar'});
 	const lirikTampil = filter === 'semua' || filter === 'lirik' ? lirik.map((b, i) => ({b, i, t: project.isi?.[`lirik/${i}`]?.teks ?? b.teks})).filter((x) => !q || x.t.toLowerCase().includes(q)) : [];
 	const jalan = job?.state === 'jalan';
 	const isiFolder = folders.map(folder).filter(Boolean);
@@ -309,16 +308,24 @@ export function IsiOtomatis({slug, project, frame, update, seek}: {slug: string 
 				{lirikTampil.length ? (
 					<details className="isifolder" open={menyaring}>
 						<summary>Lirik lagu <small>({lirik.length} baris, berlaku di semua tempat)</small></summary>
-						{lirikTampil.map(({b, i, t}) => (
-							<div key={i} className="isirow">
-								<KolomTeks id={'lirik-' + i} label={<><i className="jl">Lirik</i>Baris {i + 1} · {(b.waktu[0] / fps).toFixed(1)} dtk</>} nilai={t} simpan={(v) => ketikLirik(i, v)} />
-							</div>
-						))}
+						{lirikTampil.map(({b, i, t}) => {
+							const it = itemLirik(i), k = kunciDari(it), terbuka = buka === k, lihat = () => seek(Math.min(b.waktu[b.waktu.length - 1] + 20, b.akhir));
+							return (
+								<div key={i}>
+									<div className={'isirow' + (terbuka ? ' pilih' : '')} title="Klik untuk menggeser, memutar, atau mengubah ukuran lirik ini"
+										onClick={(ev) => { if ((ev.target as HTMLElement).closest('input, button, textarea')) return; setBuka(terbuka ? null : k); if (!terbuka) lihat(); }}>
+										<KolomTeks id={'lirik-' + i} label={<><i className="jl">Lirik</i>Baris {i + 1} · {(b.waktu[0] / fps).toFixed(1)} dtk</>} nilai={t} simpan={(v) => edit(it, (x) => ({...x, teks: v}))} />
+										<div className="letak"><button type="button" aria-expanded={terbuka} onClick={() => { setBuka(terbuka ? null : k); if (!terbuka) lihat(); }}>{terbuka ? '▾ Tutup' : '▸ Geser / skala'}</button></div>
+									</div>
+									{terbuka ? mover(it) : null}
+								</div>
+							);
+						})}
 					</details>
 				) : null}
 				{!isiFolder.length && !lirikTampil.length ? <p className="isi-empty">{menyaring ? 'Tidak ada yang cocok.' : jalan ? 'Daftar sedang dibuat…' : 'Belum ada isi. Item muncul dari komponen Teks, Gambar, dan Elemen (import dari @motionstudio/adegan).'}</p> : null}
 			</div>
-			<p className="note">Setiap folder berisi kelompok elemen. Klik nama kelompok untuk menggeser / memutar / menskalakannya; tombol di bawahnya membuka teks, lirik, dan fotonya. Klik sebuah isian untuk mengatur posisinya sendiri dan melihatnya di preview; klik waktunya untuk melompat ke saat itu. Setiap tempat punya isiannya sendiri. Kalau kode adegan berubah, tekan Perbarui.</p>
+			<p className="note">Setiap folder berisi kelompok elemen. Klik nama kelompok untuk menggeser / memutar / menskalakannya; tombol di bawahnya membuka teks, lirik, dan fotonya. Klik sebuah isian untuk mengatur posisinya sendiri dan melihatnya di preview; klik waktunya untuk melompat ke saat itu. Setiap baris di Lirik lagu punya tombol Geser / skala. Setiap tempat punya isiannya sendiri. Kalau kode adegan berubah, tekan Perbarui.</p>
 		</div>
 	);
 }

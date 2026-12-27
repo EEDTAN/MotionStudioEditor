@@ -29,6 +29,11 @@ if (opsi === '--cek') {
 	for (const e of hilang) console.log('hilang  ' + tulis(e));
 	process.exit(0);
 }
+// teks, lirik, foto, dan letak yang diisi pengguna di panel (isi) tidak dikenal pembangun: bawa dari proyek yang sekarang
+if (dari) {
+	const kini = JSON.parse(await fs.readFile(fileOf(slug), 'utf8').catch(() => '{}')).isi;
+	if (kini) P.isi = {...P.isi, ...kini};
+}
 const {diubah, hilang} = pasangManual(P, ed);
 if (diubah.length || dari) await fs.writeFile(ke ?? fileOf(slug), JSON.stringify(P, null, '\t'));
 if (dari && dari !== ke) await fs.rm(dari);

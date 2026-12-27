@@ -7,7 +7,7 @@ import {sampleProject, type Project} from '../model/project';
 import {useProject} from '../model/store';
 import {Scene, textFont, textPad, type SceneProps} from '../scene/Scene';
 import {Icon, Logo} from './icons';
-import {kodeLoader} from './kode';
+import {hangatkan, kodeLoader} from './kode';
 import {ProjectDialog, type DialogMode, type Settings} from './ProjectDialog';
 import {EksporDialog, type Ekspor} from './EksporDialog';
 import {KurvaTab} from './KurvaTab';
@@ -437,6 +437,7 @@ export function App() {
 	const pickRef = useRef(pickNow);
 	pickRef.current = pickNow;
 	const onPick = useCallback((id: string | null, e: React.PointerEvent) => pickRef.current(id, e), []);
+	useEffect(() => { if (!slug) return; let batal = false; void hangatkan(slug, projRef.current, mediaBase(slug), () => batal); return () => { batal = true; }; }, [slug]);
 	const inputProps = useMemo<SceneProps>(() => ({project, selId, showAllNull, onPick, mediaBase: slug ? mediaBase(slug) : '', kode}), [project, selId, showAllNull, onPick, slug, kode]);
 
 	return (
@@ -476,7 +477,7 @@ export function App() {
 				/>
 			</section>
 
-			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={frame} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} />
+			<RightPanel key={selId ?? ''} slug={slug} project={project} selId={selId} frame={playing ? Math.floor(frame / 15) * 15 : frame /* saat diputar cukup 4× per detik: panelnya berat digambar ulang */} update={update} onDelete={doDelete} kSel={kSel} setKSel={setKSel} toast={toast} seek={seek} />
 
 			<Timeline
 				project={project}

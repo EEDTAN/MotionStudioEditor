@@ -3,7 +3,7 @@
  * Semua kurva mulai di 0 (keyframe A) dan selesai di 1 (keyframe B). Sama persis dengan mockup yang disetujui.
  */
 export type Params = Record<string, number>;
-export type CurveType = 'cubic' | 'bounce' | 'elastic' | 'cyclic' | 'random' | 'steps' | 'esteps';
+export type CurveType = 'cubic' | 'bounce' | 'elastic' | 'pegas' | 'cyclic' | 'random' | 'steps' | 'esteps';
 export type Ease = {
 	type: CurveType;
 	/** indeks preset, -1 = kustom */
@@ -86,6 +86,21 @@ export const KURVA: Record<Exclude<CurveType, 'cubic'>, Kind> = {
 			{x: 1 / (2 * n), y: 0.12, stem: [1 / (2 * n), 1 + o / 100], drag: (x) => ({n: 1 / (2 * Math.max(0.02, x))})},
 		],
 	},
+	pegas: {
+		// pegas sungguhan: berangkat lembut dari diam, lewat sedikit, lalu mengalun kembali (Elastic langsung melesat)
+		name: 'Pegas', grp: 'wave',
+		params: [['n', 'Jumlah ayunan', 0.5, 6, 0.5], ['o', 'Lewat tujuan (%)', 1, 35, 1]],
+		presets: [['Pegas mengalir', {n: 1, o: 6}], ['Pegas membal', {n: 1.5, o: 12}], ['Pegas kenyal', {n: 2.5, o: 25}]],
+		fn: ({n, o}, t) => {
+			const d = -2 * n * Math.log(o / 100), w = 2 * Math.PI * n, f = (x: number) => 1 - Math.exp(-d * x) * (Math.cos(w * x) + (d / w) * Math.sin(w * x));
+			const u = t ** 1.35; // awalnya diperhalus supaya tidak menyentak
+			return f(u) + (1 - f(1)) * u;
+		},
+		handles: ({n, o}) => [
+			{x: 0.06, y: 1 + o / 100, line: true, drag: (_x, y) => ({o: (y - 1) * 100})},
+			{x: (1 / (2 * n)) ** (1 / 1.35), y: 0.12, stem: [(1 / (2 * n)) ** (1 / 1.35), 1 + o / 100], drag: (x) => ({n: 1 / (2 * Math.max(0.02, x) ** 1.35)})},
+		],
+	},
 	cyclic: {
 		name: 'Cyclic', grp: 'wave',
 		params: [['m', 'Jumlah bolak-balik', 1, 15, 1]],
@@ -131,7 +146,7 @@ export const KURVA: Record<Exclude<CurveType, 'cubic'>, Kind> = {
 
 export const GRUP = {
 	cubic: ['Cubic Bezier', ['cubic']],
-	wave: ['Pantul & Gelombang', ['bounce', 'elastic', 'cyclic', 'random']],
+	wave: ['Pantul & Gelombang', ['bounce', 'elastic', 'pegas', 'cyclic', 'random']],
 	steps: ['Steps', ['steps', 'esteps']],
 } as const;
 
