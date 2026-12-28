@@ -201,7 +201,7 @@ Untuk hal yang tidak bisa dibuat dengan layer biasa, seperti tampilan aplikasi H
 - **Proyek Baru** dengan ukuran siap pakai: TikTok/Reels 1080×1920, YouTube 1920×1080, Kotak, atau Instagram 4:5. Ukuran lain bisa diketik sendiri.
 - Proyek **tersimpan otomatis**. Setiap editan yang tersimpan memunculkan pop-up kecil "✓ Tersimpan" di pojok kanan bawah preview, berisi apa yang diubah (misalnya "Latar Home → X"). Foto, video, dan lagu disalin ke folder proyek.
 - **Editan manual tetap ikut.** Semua yang kamu ubah di editor dicatat di `editan-manual.json` di folder proyek. Kalau proyek diubah atau dibangun ulang dari terminal, editan itu dipasang lagi (`npm run pasang-manual -- <nama-folder-proyek>`). Setiap kali proyek berubah dari terminal, muncul notifikasi kecil: berapa layer yang berubah, berapa editan manualmu yang tetap, dan mana yang tertimpa.
-- Untuk audio dan video ada **Volume** dan **Fade** masuk/keluar.
+- Untuk audio dan video ada **Volume** dan **Fade** masuk/keluar. Audio yang ditandai **Ini suara latar** punya pengatur sendiri (**Suara Latar**): satu penggeser untuk semuanya dan satu untuk tiap suara.
 - **Ekspor** lewat tombol Ekspor atau dari terminal. Tombol Ekspor membuka jendela pengaturan dulu, seperti Render di Remotion Studio. Pilihannya: jenis (video, gambar diam, atau audio saja), format (MP4 H.264/H.265, WebM VP9, MOV ProRes, GIF, PNG/JPEG, MP3/WAV/AAC), nama file, rentang frame (bisa dari posisi playhead), kualitas (CRF atau bitrate), skala, tanpa suara, profil ProRes, pixel format, pengaturan GIF (ambil tiap n frame, jumlah putaran), jumlah render bersamaan, dan batas tunggu per frame. Beberapa render bisa diantrekan. Pengaturan terakhir diingat per proyek.
 
 ## Cara memasang
@@ -257,7 +257,7 @@ Saat ekspor pertama, Remotion mengunduh browser untuk merender (sekitar 100 MB) 
 
 Setiap proyek adalah satu file, `proyek/<nama>/proyek.json`, berisi layer, keyframe, kurva, dan efek. File ini boleh diubah dari luar editor. Kalau editornya sedang terbuka, perubahan langsung muncul di preview dalam sekitar satu detik, dan bisa dibatalkan dengan Ctrl+Z.
 
-Repo ini membawa skill untuk [Claude Code](https://claude.com/claude-code) di `.claude/skills/motionstudio/SKILL.md`. Isinya format file proyek, aturan kamera Null, dan contoh resep, ditambah dua panduan dari film yang sudah jadi (`gerak-hidup.md` untuk gerak yang tidak kaku, `kolase.md` untuk film kolase kertas dan lirik), jadi Claude bisa diminta langsung, misalnya: "di proyek video-baru, tambah judul yang masuk dengan kurva Bounce di detik 2".
+Repo ini membawa skill untuk [Claude Code](https://claude.com/claude-code) di `.claude/skills/motionstudio/SKILL.md`. Isinya format file proyek, aturan kamera Null, dan contoh resep, ditambah tiga panduan dari film yang sudah jadi (`gerak-hidup.md` untuk gerak yang tidak kaku, `kolase.md` untuk film kolase kertas dan lirik, `bug.md` untuk bug yang pernah terjadi dan cara mencegahnya), jadi Claude bisa diminta langsung, misalnya: "di proyek video-baru, tambah judul yang masuk dengan kurva Bounce di detik 2".
 
 Ekspor dari terminal:
 

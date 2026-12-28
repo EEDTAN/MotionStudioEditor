@@ -173,14 +173,14 @@ On the first export Remotion downloads a browser for rendering (about 100 MB) in
 - **Effects**: Gaussian Blur, Glow, Shadow, Typewriter, Brightness & Contrast, Saturation, Hue Shift. Every number setting takes keyframes and curves.
 - **Effect Layer** for everything below it: camera shake, fisheye, motion blur and vignette, plus colour and blur.
 - **Fonts** from every font installed on your PC, plus Inter. Weight, italic, alignment, letter and line spacing.
-- **Audio and video**: volume and fade in/out.
+- **Audio and video**: volume and fade in/out. Audio marked as background sound gets its own mixer (**Suara Latar**): one slider for all, one per sound.
 - **Code scenes**: write a React/Remotion component in `proyek/<name>/kode/` and it becomes a layer. Its timing, cuts, camera Nulls, effects and masks stay editable in the editor. A project can also have a **Scene Content** panel, where text and photos inside a code scene are swapped from the right panel, grouped per world and following the playhead.
 
 ## Edit from the terminal
 
 Each project is one file, `proyek/<name>/proyek.json`, holding layers, keyframes, curves and effects. You can change it outside the editor. If the editor is open, the change shows up in the preview in about a second and can be undone with Ctrl+Z.
 
-This repo ships a skill for [Claude Code](https://claude.com/claude-code) in `.claude/skills/motionstudio/SKILL.md` with the file format, the camera rules and recipes, plus two guides from finished films: `gerak-hidup.md` (motion that does not feel stiff) and `kolase.md` (paper-collage and lyric films).
+This repo ships a skill for [Claude Code](https://claude.com/claude-code) in `.claude/skills/motionstudio/SKILL.md` with the file format, the camera rules and recipes, plus three guides from finished films: `gerak-hidup.md` (motion that does not feel stiff), `kolase.md` (paper-collage and lyric films) and `bug.md` (bugs that already happened and how to prevent them).
 
 ```bash
 cd app

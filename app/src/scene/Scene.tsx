@@ -29,10 +29,10 @@ export type SceneProps = {
 /** Alamat file media: path relatif di proyek.json ("media/foto.png") diubah sesuai tempat adegan dijalankan. */
 const resolveSrc = (src: string, base?: string) => (/^(blob:|data:|https?:|\/)/.test(src) ? src : base !== undefined ? base + src.split('/').map(encodeURIComponent).join('/') : staticFile(src));
 
-/** Volume per frame (f dihitung dari awal batang): volume % dengan fade masuk/keluar dalam detik. */
-const volumeOf = (l: Layer, fps: number) => (f: number) => {
+/** Volume per frame (f dihitung dari awal batang): volume % (x keras semua suara latar) dengan fade masuk/keluar dalam detik. */
+const volumeOf = (l: Layer, fps: number, latar = 100) => (f: number) => {
 	const len = l.end - l.start + 1, fi = (l.fadeIn ?? 0) * fps, fo = (l.fadeOut ?? 0) * fps;
-	return ((l.volume ?? 100) / 100) * (fi > 0 ? Math.min(1, f / fi) : 1) * (fo > 0 ? Math.min(1, Math.max(0, (len - 1 - f) / fo)) : 1);
+	return ((l.volume ?? 100) / 100) * (l.latar ? latar / 100 : 1) * (fi > 0 ? Math.min(1, f / fi) : 1) * (fo > 0 ? Math.min(1, Math.max(0, (len - 1 - f) / fo)) : 1);
 };
 
 /** Gambar mask: SVG putih (terlihat) / hitam (tersembunyi), dipakai sebagai mask-image layer. */
@@ -245,7 +245,8 @@ function EfekWrap({l, props, children}: {l: Layer; props: SceneProps; children: 
 	const ob = get('ombang'), fe = get('fisheye'), mb = get('mblur'), vg = get('vignette');
 	const k = ob?.n('kuat') ?? 0, amount = fe?.n('kuat') ?? 0;
 	let node = children;
-	if (mb && mb.n('sudut') > 0 && (!playing || mb.b('diputar')))
+	// di pratinjau (diputar maupun dijeda) hanya kalau saklarnya menyala: peramban bisa menumpuk sisa gambar antar salinan adegan yang rumit. Ekspor selalu memakainya
+	if (mb && mb.n('sudut') > 0 && (!getRemotionEnvironment().isPlayer || mb.b('diputar')))
 		node = <HtmlInCanvasMotionBlur width={W} height={H} samples={Math.round(Math.max(2, Math.min(props.project.sampelMaks ?? 16, mb.n('sampel'))))} shutterAngle={Math.min(360, mb.n('sudut'))}>{node}</HtmlInCanvasMotionBlur>;
 	if (k || amount) {
 		const sw = swayAt(frame * (ob?.n('cepat') ?? 1)), zoom = 1 + 0.075 * Math.max(Math.abs(k), Math.abs(amount));
@@ -297,7 +298,7 @@ export function Scene(props: SceneProps) {
 		<AbsoluteFill style={{background: '#000'}} onPointerDown={onPick ? (e) => onPick(null, e) : undefined}>
 			{project.layers.filter((l) => l.type === 'audio' && l.src && l.visible).map((l) => (
 				<Sequence key={l.id} from={l.start} durationInFrames={l.end - l.start + 1} layout="none">
-					<Html5Audio src={resolveSrc(l.src!, props.mediaBase)} trimBefore={l.offset || undefined} volume={volumeOf(l, project.fps)} />
+					<Html5Audio src={resolveSrc(l.src!, props.mediaBase)} trimBefore={l.offset || undefined} volume={volumeOf(l, project.fps, project.volumeLatar)} />
 				</Sequence>
 			))}
 			<IsiProvider isi={project.isi} lirik={project.lirik} rekam={project.rekam} catat={project.catatIsi} mediaBase={props.mediaBase}><Layers list={top} props={props} /></IsiProvider>

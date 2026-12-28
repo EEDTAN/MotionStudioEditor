@@ -88,6 +88,11 @@ input[type=color] { width: 48px; height: 28px; padding: 0 2px; background: #1d1f
 .pad.drag .dot { transition: none; }
 .rowp { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .rowp label { color: var(--dim); }
+.aturvol { display: grid; grid-template-columns: 1fr 80px; gap: 8px; align-items: center; margin: 4px 0 10px; }
+.aturvol input[type=range] { width: 100%; accent-color: var(--acc); }
+.latar summary { cursor: pointer; margin-bottom: 8px; }
+.latar details button { background: none; border: 0; padding: 0; text-align: left; color: var(--dim); }
+.latar details button.kini { color: var(--acc); }
 .sect { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
 .sect h3 { margin: 0 0 8px; font-size: 12px; color: var(--dim); font-weight: 600; }
 .fx { background: #202233; border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; margin-bottom: 8px; }

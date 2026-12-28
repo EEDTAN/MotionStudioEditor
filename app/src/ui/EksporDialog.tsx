@@ -223,7 +223,7 @@ export function EksporDialog({project, slug, frame, onClose, onStart}: {project:
 				{video && pilih('ek-ff', 'Format gambar sementara', o.formatFrame, [['jpeg', 'JPEG (lebih cepat, tidak transparan)'], ['png', 'PNG (lebih berat, dukung transparansi)']], (formatFrame) => set({formatFrame}), 'Format frame perantara sebelum video disusun. JPEG biasanya lebih cepat untuk MP4 biasa.')}
 				{h26 && pilih('ek-kec', 'Kecepatan menyusun video', o.kecepatan, [['lambat', 'Lambat (file paling kecil)'], ['sedang', 'Sedang'], ['cepat', 'Cepat (file sedikit lebih besar)']], (kecepatan) => set({kecepatan}))}
 				{h26 && saklar('ek-gpu', 'Susun video dengan kartu grafis', o.gpu, (gpu) => set({gpu, ...(gpu ? {kualitas: 'bitrate'} : {})}), 'Butuh kartu grafis yang mendukung (NVIDIA). Kualitasnya diatur dengan Bitrate di tab Gambar, bukan CRF.')}
-				{o.jenis !== 'audio' && saklar('ek-cpu', 'Gambar efek dengan CPU', o.kanvasCpu, (kanvasCpu) => set({kanvasCpu}), 'Jauh lebih lambat. Nyalakan hanya kalau huruf di hasil ekspor terlihat rusak saat Motion Blur menyala.')}
+				{o.jenis !== 'audio' && saklar('ek-cpu', 'Gambar efek dengan CPU', o.kanvasCpu, (kanvasCpu) => set({kanvasCpu}), 'Lebih lambat. Motion Blur selalu memakainya supaya huruf tidak rusak; nyalakan sendiri hanya kalau huruf rusak padahal cuma Fisheye yang menyala.')}
 			</>
 		),
 	};

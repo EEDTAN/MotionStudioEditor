@@ -59,6 +59,8 @@ export type Layer = {
 	lineHeight?: number;
 	/** audio & video: volume % (100 = asli) dan fade dalam detik */
 	volume?: number;
+	/** audio: suara latar, kerasnya ikut dikali Project.volumeLatar */
+	latar?: boolean;
 	fadeIn?: number;
 	fadeOut?: number;
 	/** audio & video: berapa frame awal file yang dilewati (bertambah saat dipotong kiri) */
@@ -76,7 +78,7 @@ export type Layer = {
 export type ItemEdit = {x?: number; y?: number; z?: number; r?: number; s?: number; teks?: string; src?: string};
 /** Satu baris lirik: teks, waktu (frame proyek) mulai tiap bagian yang dinyanyikan, dan frame akhir slot baris ini. Kata disebar sepanjang `waktu`. */
 export type BarisLirik = {teks: string; waktu: number[]; akhir: number};
-export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]; /** edit item adegan, dikunci dengan id item */ isi?: Record<string, ItemEdit>; /** hanya saat rekam gerak (tidak disimpan): id item yang posisinya dicatat tiap frame lewat console */ rekam?: string[]; /** hanya saat membuat daftar isi seluruh video (tidak disimpan) */ catatIsi?: boolean; /** lirik berwaktu: teksnya diedit di panel (isi['lirik/<i>'].teks), dibaca adegan lewat useLirik() */ lirik?: BarisLirik[]; /** hanya saat ekspor (tidak disimpan): batas jumlah sampel Motion Blur */ sampelMaks?: number};
+export type Project = {name: string; width: number; height: number; fps: number; duration: number; uid: number; layers: Layer[]; /** keras semua layer audio bertanda `latar`, % (kosong = 100) */ volumeLatar?: number; /** edit item adegan, dikunci dengan id item */ isi?: Record<string, ItemEdit>; /** hanya saat rekam gerak (tidak disimpan): id item yang posisinya dicatat tiap frame lewat console */ rekam?: string[]; /** hanya saat membuat daftar isi seluruh video (tidak disimpan) */ catatIsi?: boolean; /** lirik berwaktu: teksnya diedit di panel (isi['lirik/<i>'].teks), dibaca adegan lewat useLirik() */ lirik?: BarisLirik[]; /** hanya saat ekspor (tidak disimpan): batas jumlah sampel Motion Blur */ sampelMaks?: number};
 
 export const TYPE: Record<LayerType, {label: string; color: string}> = {
 	null: {label: 'Null', color: 'var(--c-null)'},
@@ -212,11 +214,11 @@ export const FX: Record<string, FxDef> = {
 	},
 	mblur: {
 		name: 'Motion Blur', cat: 'Seluruh video', main: 'sudut', seluruh: true,
-		note: 'Gerakan cepat jadi kabur seperti kamera asli. Berat: adegan digambar beberapa kali per frame. Ekspor MP4 selalu memakainya; di editor tampil saat berhenti.',
+		note: 'Gerakan cepat jadi kabur seperti kamera asli. Berat: adegan digambar beberapa kali per frame. Ekspor MP4 selalu memakainya. Di editor hanya tampil kalau saklar di bawah menyala; pada adegan yang ramai gambarnya bisa berantakan di sana, hasil ekspornya tetap bersih.',
 		params: [
 			{k: 'sudut', name: 'Sudut rana', kind: 'angka', def: 180, unit: '°', min: 0, max: 360},
 			{k: 'sampel', name: 'Jumlah sampel', kind: 'angka', def: 8, unit: '', min: 2, max: 16},
-			{k: 'diputar', name: 'Tampil saat diputar di editor', kind: 'saklar', def: true},
+			{k: 'diputar', name: 'Tampil di pratinjau editor', kind: 'saklar', def: true},
 		],
 	},
 	vignette: {

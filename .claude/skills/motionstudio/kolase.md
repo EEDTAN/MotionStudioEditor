@@ -81,10 +81,21 @@ A code change that is not visible yet needs a changed scene file or a reload, no
 5. Keep the previous builder in `arsip/`. Users do ask for an older layout back.
 6. Refresh the panel list afterwards: `POST /api/daftar-isi?slug=<project>`. Do not render at the same moment.
 
+- A lyric word is completely absent until it is sung: no outline, faint "unlit" copy or empty ribbon. Its ribbon or plate unrolls about 20 frames before the word. Two exceptions: colourful cut-paper letters lie there from the start and only straighten when sung, and a written letter whose ink changes colour.
+
 ## 8b. Background sound under a song
 
-- Few places only, where the object on screen really makes that sound (paper, night, waves, rain). Sound everywhere was refused as too busy.
-- Level it against the song at the same seconds: about 15 to 17 dB lower, crickets 21 dB lower. Bake fades and level into the file, one audio layer per sound, volume 100, so the user can turn each one up or down.
+- One quiet sound per scene, made by an object on screen (birds, hooves, night air, pen, waves, pencil ticks, rain, wings, fire, box). The first try had sounds in four places only and was too quiet to notice; the user then asked for one in every scene. No letter-opening rustle, and no synthetic cricket chirps: they sound like tinkling. Shimmer on a ring was rejected too: sound the action (book opens, door opens, box opens), not the sparkle.
+- Level against the song at the same seconds: faint but still audible. All clips brought to the same loudness (-26 LUFS), then each about 12 to 18 dB under the song, adjustable by the user in the Suara Latar mixer (`latar`, `volumeLatar`), peaks under -18 dB. Louder mixes (8 to 15 dB lower) were rejected as annoying. Prefer real recordings with the hiss cut off (sea: 120 to 2600 Hz) over synthetic noise, and no paper rustle.
+- Smooth transitions: fades of 1 to 1.6 s, each sound starts 0.5 to 1 s before the previous one ends, and every sound has a steady bed under its clicks or chirps (air, hiss, wind), otherwise it seems to cut out. Measure the sum every 0.4 s: neighbours should differ by about 10 dB at most.
+- Wing flaps only for the one bird that matters (the dove carrying the photo). Flaps for every visible bird were tried and rejected.
+- Hooves ended up almost inaudible (about 27 dB under the song): a repeating beat stands out more than its level suggests.
+- Sounds of moving things follow the motion data (hoof beats from the carriage distance, pencil from the word times), one audio layer per sound, fades baked in, so the user can turn each one up or down. Once they have, their values stay.
+
+## 8c. Legs and other joints
+
+- Do not cut a silhouette's legs into rotating strips: they come apart from the belly. Cut the body along its belly line and draw the legs as jointed parts (hip, knee or hock, fetlock, hoof) solved from where the hoof has to be. A planted hoof moves back exactly as fast as the ground; diagonal legs move together in a trot.
+- Anything that will come off the wall has the same soft shadow as its neighbours while it still hangs there; the shadow slides away and softens as it lifts.
 
 ## 9. Checks before every report
 

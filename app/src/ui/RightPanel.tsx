@@ -6,6 +6,7 @@ import {BLENDS, isNull, PROPS, TYPE, valueAt, type Layer, type Project, type Pro
 import {CurvePanel, NumField, type Seg} from './CurvePanel';
 import {FontPicker} from './FontPicker';
 import {FxPanel} from './FxPanel';
+import {SuaraLatar} from './SuaraLatar';
 import {IsiOtomatis} from './IsiOtomatis';
 import {Jog} from './Jog';
 import {Icon, type IconName} from './icons';
@@ -207,6 +208,7 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 				<div className="pbody">
 					<div className="plist">
 						<p className="note">Belum ada layer yang dipilih. Klik batang layer di timeline atau klik elemennya di preview.</p>
+							<SuaraLatar project={project} frame={frame} update={update} seek={seek} />
 							<IsiOtomatis slug={slug} project={project} frame={frame} update={update} seek={seek} />
 					</div>
 				</div>
@@ -264,6 +266,8 @@ function RightPanelBody({slug, project, selId, frame, update, onDelete, kSel, se
 			<div className="rowp"><label>Fade masuk (detik)</label><NumField label="Fade masuk" value={l.fadeIn ?? 0} min={0} onCommit={(v) => edit((x) => { x.fadeIn = v; })} /></div>
 			<div className="rowp"><label>Fade keluar (detik)</label><NumField label="Fade keluar" value={l.fadeOut ?? 0} min={0} onCommit={(v) => edit((x) => { x.fadeOut = v; })} /></div>
 			<p className="note">100% = volume asli (0 = tanpa suara). Fade membuat suara naik pelan di awal batang dan turun pelan di akhir batang. Kalau batangnya dipotong, bagian kedua melanjutkan lagu dari titik potong.</p>
+			{l.type === 'audio' && <label className="switch"><input type="checkbox" checked={!!l.latar} onChange={(e) => edit((x) => { x.latar = e.target.checked || undefined; })} />Ini suara latar</label>}
+			{l.latar && <SuaraLatar project={project} frame={frame} update={update} seek={seek} />}
 		</div>
 	);
 

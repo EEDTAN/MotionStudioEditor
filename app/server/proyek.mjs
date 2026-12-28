@@ -343,7 +343,7 @@ export async function daftarIsiVideo(slug, onProgress = () => {}, o = {}) {
  * crf, bitrate ('8M') · skala · bisu · bitrateSuara · proRes · tiapN, loop (GIF; null = selamanya) · frameDiam, formatDiam png | jpeg ·
  * formatAudio mp3 | wav | aac · formatFrame jpeg | png · jpegKualitas · pixel · fps (video selain GIF; kosong = fps proyek) ·
  * bersamaan (angka, '50%', null = otomatis) · batasTunggu (detik per frame) · kecepatan lambat | sedang | cepat · gpu (NVENC, butuh bitrate) ·
- * halus (tahap tambahan gradfun lewat ffmpeg penuh) · sampelMaks (batas sampel Motion Blur) · kanvasCpu (kanvas digambar CPU: lambat, hanya kalau huruf rusak).
+ * halus (tahap tambahan gradfun lewat ffmpeg penuh) · sampelMaks (batas sampel Motion Blur) · kanvasCpu (kanvas digambar CPU: lambat; otomatis kalau ada Motion Blur).
  * Satu kali renderMedia untuk seluruh rentang, seperti Remotion. onProgress(tahap, 0..1, {dirender, disusun, total, sisa}).
  */
 export async function exportProject(slug, onProgress = () => {}, o = {}, batal = {}) {
@@ -405,9 +405,10 @@ export async function exportProject(slug, onProgress = () => {}, o = {}, batal =
 	// sampelMaks (Ekspor cepat): batas Jumlah sampel Motion Blur untuk semua layer, tanpa mengubah proyek
 	const inputProps = {project: o.sampelMaks ? {...project, sampelMaks: o.sampelMaks} : project};
 	// angle = WebGL lewat GPU, dibutuhkan adegan kode yang memakai HtmlInCanvas (fisheye, motion blur).
-	// kanvasCpu: kanvas 2D (Fisheye / Motion Blur) digambar CPU. Dulu bawaan karena huruf besar pernah rusak di kartu grafis (17 Des 2026);
-	// dengan Motion Blur satu frame jadi 5-9 detik dan ekspor kena batas tunggu, jadi sekarang hanya pilihan.
-	const chromiumOptions = {gl: 'angle', ...(o.kanvasCpu ? {flags: {'disable-accelerated-2d-canvas': true}} : {})};
+	// Kanvas 2D digambar CPU: selalu untuk Motion Blur, pilihan (kanvasCpu) untuk Fisheye saja. Di kartu grafis Motion Blur minta cetakan huruf baru untuk tiap
+	// sampel, simpanan huruf Chrome penuh, dan huruf di video berlubang atau tertukar (Love Story, 28 Des 2026). Tidak mempan: browser baru tiap 120 frame,
+	// Skia Graphite, miring perspektif. CPU 1-2 detik per frame; 4 tab ke atas menghabiskan RAM 16 GB.
+	const chromiumOptions = {gl: 'angle', ...(o.kanvasCpu || adaEfek('mblur') ? {flags: {'disable-accelerated-2d-canvas': true}} : {})};
 	const timeoutInMilliseconds = Math.max(30, o.batasTunggu ?? 120) * 1000;
 	const composition = await selectComposition({serveUrl, id: 'Proyek', inputProps, chromiumOptions, timeoutInMilliseconds});
 	cekBatal();
