@@ -46,6 +46,9 @@ If `proyek/love-story/` exists on this PC, it is the worked example: `alat/susun
 - No lyrics on busy pictures such as a map.
 - Read the user's own `isi` (text, x, y, s) before redesigning a lyric. Those values stay, so divide your own size by their scale.
 
+- Cut-out letters must be readable from the first moment they are in frame (small offsets only). Letters scattered across the paper before the word is sung were reported as a text bug. Keep an apostrophe on the same scrap as the letter after it, and use capital I and L (small ones read as 1).
+- Name plates: leave room for the tails of y and g above the second line.
+
 ## 6. Paper and props
 
 - **Simulate paper, don't fake it with formulas.** Folds from sine waves were rejected three times. A small mass-point simulation (glue letting go from one corner, natural curl, wind) baked to JSON and drawn with WebGL was accepted. Paper starts to float only after the last corner is free.
@@ -64,6 +67,7 @@ The user judges by the preview, so check both.
 | SVG gradient shows one flat colour | CSS gradient with `clip-path: path()` |
 | A nested `<canvas>` is shifted | Show it as an image, or make its CSS size equal its pixel size and scale with a transform |
 | The back of a two-sided card shows through | Switch sides by angle in code; `backface-visibility` does not work inside the lens canvas |
+| Paused picture has faint ghost shapes, or a photo shines through black | Motion Blur in the paused preview only. Playing and rendering are clean; check with Motion Blur off before hunting for a scene bug |
 | Playback stutters | Use `Foto` instead of `Img` for many small images |
 
 A code change that is not visible yet needs a changed scene file or a reload, not another redesign.
@@ -76,6 +80,11 @@ A code change that is not visible yet needs a changed scene file or a reload, no
 4. If lyric pieces are removed, move the `isi` keys along by matching text and time.
 5. Keep the previous builder in `arsip/`. Users do ask for an older layout back.
 6. Refresh the panel list afterwards: `POST /api/daftar-isi?slug=<project>`. Do not render at the same moment.
+
+## 8b. Background sound under a song
+
+- Few places only, where the object on screen really makes that sound (paper, night, waves, rain). Sound everywhere was refused as too busy.
+- Level it against the song at the same seconds: about 15 to 17 dB lower, crickets 21 dB lower. Bake fades and level into the file, one audio layer per sound, volume 100, so the user can turn each one up or down.
 
 ## 9. Checks before every report
 

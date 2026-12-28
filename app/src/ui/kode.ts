@@ -22,7 +22,9 @@ export const kodeLoader = (slug: string) => (src: string) => {
 export const hangatkan = async (slug: string, project: Project, base: string, batal: () => boolean) => {
 	const src = new Set<string>();
 	for (const l of project.layers.slice().sort((a, b) => a.start - b.start)) {
-		if (l.type === 'kode' && l.src) void files[`../../../proyek/${slug}/${l.src}`]?.().catch(() => {});
+		// simpan komponennya langsung: lazy() yang kodenya sudah ada pun tetap menunda satu giliran, dan saat diputar giliran itu telat (benda hilang sebentar)
+		const k = `../../../proyek/${slug}/${l.src}`;
+		if (l.type === 'kode' && l.src) void files[k]?.().then((m) => { if (!cache.has(k)) cache.set(k, m.default); }).catch(() => {});
 		for (const s of [l.type === 'gambar' && !l.video ? l.src : undefined, ...Object.values(l.props ?? {})]) if (typeof s === 'string' && /^[\w-].*\.(webp|png|jpe?g)$/i.test(s)) src.add(s);
 	}
 	for (const s of src) { if (batal()) return; const im = new Image(); im.src = base + s.split('/').map(encodeURIComponent).join('/'); await im.decode().catch(() => {}); }
