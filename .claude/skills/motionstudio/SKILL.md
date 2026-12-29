@@ -11,6 +11,10 @@ MotionStudioEditor is a layer-and-keyframe video editor (Alight Motion style) bu
 
 **Paper-collage film, lyric film with one continuous camera, or a project rebuilt by a script? Read [kolase.md](kolase.md) too.** It holds the lessons of a finished 36-second film: choosing objects, camera timing, lyrics as objects, preview-versus-render traps, and installing without losing the user's edits.
 
+**The user names a style, an earlier film or a reference video ("style 1", "like project 2", "combine them")? Read [gaya.md](gaya.md) before designing anything.** Style means camera movement, layered animation and how the world grows out of the song. It never means reusing the objects of that film.
+
+**Fast dark photo edit (PMV), scrapbook collage, kinetic typography, camera whips? Read [kolase-gelap.md](kolase-gelap.md) too.**
+
 **Building, installing or rendering anything? Read [bug.md](bug.md) too.** It lists the bugs that already happened (symptom, cause, prevention) and the checklist to go through before you report. Add new ones there.
 
 ## Where things are

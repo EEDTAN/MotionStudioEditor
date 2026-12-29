@@ -44,6 +44,11 @@ Read this before building, installing or rendering a project, and go through the
 - Volumes the user has set stay. Change only the sound they name; the other sliders are not yours.
 - On Windows, sound piped out of ffmpeg can look silent. Decode to a `.wav` file and read that.
 
+- **Black flashes in the studio preview only** (2026-12-30, 0.1 to 0.4 s, at the start, middle or end of a full-screen layer): a root layer with `blend` (`screen`) under a fisheye Layer Efek. Fix: normal blend with lower opacity. Stills and renders do not show it; measure a full playback with `kilas.py` (example in `proyek/sweet-but-psycho/alat/`), and test the detector on frames that are known to be black.
+- **Studio preview empty, render fine, console says a `kode/` file "does not provide an export"** (2026-12-30): the dev server read the file at the moment it was being written and kept an empty version. Fix: `touch` the helper file, wait 2 s, then `touch` the scenes that import it. Prevention: write to a temporary name and rename. Always play the preview in the studio after installing; stills use a fresh bundle and never show this.
+- **Preview slow (19 images per second)** (2026-12-30): too many layers alive at once, most of them off screen, plus a 19000 px gradient layer. Fix: end layers when the camera has left them, keep big layers near 4000 px, and memo parts that do not change. Measure with `laju_putar.py` (no recorder running) and compare with a project the user already plays.
+- **`kilas.py` reports dark frames at random places** (2026-12-30): false alarm. The film had faded out and restarted, and the frame number was guessed between the last and the first frame. The version in `proyek/sweet-but-psycho/alat/` skips the restart.
+
 ## Knowledge
 
 - An old rule that the user has overturned is a bug too. When a decision changes, correct the line in the guide instead of adding a second line that says the opposite.

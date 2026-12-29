@@ -1,5 +1,7 @@
 # Paper-collage films set to a song: what one 36-second film taught us
 
+Paper, polaroids, roses and the castle were chosen for that one song. For another song keep the method (one canvas, objects from the lyrics, nonstop camera) and choose a new material and new objects, see [gaya.md](gaya.md).
+
 Read this before a collage film (letters, maps, photos, flowers, cut-out paper), a lyric film that flows through one continuous world, or any project built by a script. It comes from about 40 review rounds on one film (1080x1080, 60 fps, 2157 frames). The rules are general; the numbers are the ones the user accepted. For motion inside a scene, [gerak-hidup.md](gerak-hidup.md) still applies.
 
 If `proyek/love-story/` exists on this PC, it is the worked example: `alat/susun.py` builds the project, the scenes are in `kode/adegan/`. Projects are not in Git, so do not count on it elsewhere.
